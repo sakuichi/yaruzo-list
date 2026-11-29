@@ -23,6 +23,7 @@
     <li><a href="#bulk">　2.3.1 まとめて登録</a></li>
     <li><a href="#sharetoday">　2.5.1 今日やったことのシェア</a></li>
     <li><a href="#photo">　2.5.2 完了時の写真</a></li>
+    <li><a href="#avoid">　2.7 やらないこと</a></li>
     <li><a href="#theme">3. テーマ</a></li>
     <li><a href="#visit">4. ログボ</a></li>
     <li><a href="#onboard">5. 初回体験</a></li>
@@ -54,6 +55,7 @@
 <tr><td class="id">N-9</td><td>「1日」の区切りは朝4時（ログボ・履歴・今週の集計すべて共通）。週の始まりは月曜</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-10</td><td>「データはこの端末の中だけに保存され、外部に送信されない」ことを画面で伝える。表示場所：チュートリアル1ステップ目、ホーム画面追加ガイド、設定画面の先頭、一覧の最下部（リストをスクロールした末尾に小さく出す。画面に常に表示はしない）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-11</td><td>色弱への配慮：分野を色だけで示さない（タブに分野名とアイコン、「すべて」タブの行にもアイコン：仕事・学校＝かばん、プライベート＝家）。P型・D型・T型の見え方をシミュレーションし、2色の色差がP型・D型で60以上、T型で40以上のものだけを使う（T型は非常にまれで、分野名とアイコンでも区別できるため基準を緩める）。文字色は白地とのコントラスト比4.5以上、チェックの枠・帯は3以上</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-12</td><td>テスト：ロジックは単体テスト（Vitest）、画面の動きはE2Eテスト（Playwright。PC＝Chromium、iPhone相当＝WebKit）。どちらも実装より先に書く。GitHub上の自動処理では、テストとE2Eが通ったときだけ公開する</td><td class="st"><span class="b ok">確定</span></td></tr>
 </table>
 
 <h2 id="item">2. やりたいこと（項目）</h2>
@@ -195,6 +197,21 @@
 <tr><td class="id">P-8</td><td>「今日やったこと」のシェアに写真も含める。シェア前の確認画面で、写真ごとにも付け外しできる（仕事・学校の項目の写真のオン・オフは S-2 と同じ扱い）。写真は位置情報を取り除いたもの（P-4）を送る。PCなど写真を共有メニューで送れない環境では、文章だけをコピーする</td><td class="st"><span class="b ok">確定</span></td></tr>
 </table>
 
+<h3 id="avoid">2.7 やらないこと（段階4）</h3>
+<p>やめたいことを登録し、やらなかった日にチェックする。「やりたいこと」とは性質が違うので、決め方を分ける。</p>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">A-1</td><td>分野タブに「やらないこと」を追加する。並びは すべて／仕事・学校／プライベート／やらないこと</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-2</td><td>やめたいこと（例：間食、二度寝）を登録する。分野（仕事・学校／プライベート）と時間区分（5分／時間あり）は持たない。このタブでは時間フィルタを隠す</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-3</td><td>「今日はやらなかった」に、その日のうちならいつでもチェックできる。朝4時になると自動でチェックが外れる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-4</td><td>単発／またやるは選ばない（毎日続くもの）。代わりに「卒業」（もう登録しておかなくても大丈夫）を選べる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-5</td><td>色は使わず、墨色と専用のアイコンで示す（3色目を足すと、色弱への配慮の基準 N-11 を満たす配色がほとんど作れなくなるため）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-6</td><td>やってしまった日は何も記録しない。責めない。数えるのは「やらなかった日」だけ（例：「今週は二度寝しなかった日が5日」）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-7</td><td>「すべて」タブには出さない（性質が違うものを混ぜないため）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">A-8</td><td>積み上げ時間には入れない。今日やったことのシェアでは、初期状態でオフ</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">A-9</td><td>翌朝に開いたとき「昨日は二度寝しなかった？」と聞く（段階5のあいさつと組み合わせる）</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
 <h2 id="theme">3. テーマ（長期目標）</h2>
 <table>
 <tr><th>ID</th><th>内容</th><th>状態</th></tr>
@@ -268,10 +285,11 @@
 <h2 id="order">8. 作る順番</h2>
 <table>
 <tr><th>段階</th><th>内容</th></tr>
-<tr><td>1</td><td>一覧・登録・まとめて登録・編集・削除・完了／またやる・元に戻す・フィルタ・並び順・タグ・URL・保存</td></tr>
-<tr><td>2</td><td>PWA（manifest、Service Worker、ホーム画面追加ガイド、Android共有、iPhone貼り付け）＋ GitHub Actions で公開</td></tr>
+<tr><td>1-1</td><td>一覧・1件ずつの登録・完了／またやる・元に戻す・削除・分野タブ・時間フィルタ・並び順・スワイプ・入力欄の開閉・保存</td></tr>
+<tr><td>1-2</td><td>編集画面・タグ（候補・プリセット）・URL（貼り付け時の自動判定）・まとめて登録</td></tr>
+<tr><td>2</td><td>PWA（manifest、Service Worker、ホーム画面追加ガイド、Android共有、iPhone貼り付け）、設定画面（配色・データ削除・ガイドの再表示）。公開は機能ができてから承認を得て行う</td></tr>
 <tr><td>3</td><td>履歴（日付一覧・記録削除・単発の復活・今週やった数・積み上げ換算）</td></tr>
-<tr><td>4</td><td>テーマ（レベル1）、平日・休日（<a href="#weekday">2.2.1</a>）</td></tr>
+<tr><td>4</td><td>テーマ（レベル1）、平日・休日（<a href="#weekday">2.2.1</a>）、やらないこと（<a href="#avoid">2.7</a>）。大きければ 4-1・4-2 に分ける</td></tr>
 <tr><td>5</td><td>ログボ（連続・おやすみ・通算・最高・あいさつバナー・スタンプ）</td></tr>
 <tr><td>6</td><td>チュートリアル</td></tr>
 <tr><td>7</td><td>今日やったことのシェア（<a href="#sharetoday">2.5.1</a>）</td></tr>

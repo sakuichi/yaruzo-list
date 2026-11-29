@@ -25,6 +25,8 @@
     <li><a href="#data">2. 保存データの形</a></li>
     <li><a href="#flows">3. 主な処理の流れ</a></li>
     <li><a href="#deploy">4. 公開の流れ</a></li>
+    <li><a href="#stage1-1">5. 段階1-1の処理フロー</a></li>
+    <li><a href="#stage1-2">6. 段階1-2の処理フロー（設計案）</a></li>
   </ol>
 </nav>
 <main>
@@ -89,6 +91,7 @@ flowchart LR
     Tutorial["チュートリアル&lt;br/&gt;src/ui/tutorial.ts"]
     Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
     Toast["トースト・バナー&lt;br/&gt;src/ui/toast.ts"]
+    Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
   end
 
   Store -->|"AppState"| List
@@ -98,6 +101,8 @@ flowchart LR
   Store -->|"通知 {文言, 元に戻す}"| Toast
 
   List -->|"完了・フィルタ・並び順"| Store
+  List -->|"行タップ"| Sheet
+  Sheet -->|"complete / delete"| Store
   Form -->|"addItem"| Store
   Bulk -->|"addItems（複数）"| Store
   Detail -->|"editItem / deleteItem"| Store
@@ -272,6 +277,107 @@ flowchart LR
 <li>Vite の <code>base</code> は <code>/yaruzo-list/</code></li>
 <li>Service Worker のスコープは <code>/yaruzo-list/</code>。キャッシュ名は <code>yaruzo-list-</code> で始め、古いキャッシュを消すときもこの接頭辞のものだけにする</li>
 </ul>
+<h2 id="stage1-1">5. 段階1-1の処理フロー（実装済み・検収待ち）</h2>
+<p>段階1の前半（一覧・1件ずつの登録・完了／またやる・元に戻す・削除・分野タブ・時間フィルタ・並び順・スワイプ・保存）で作る箱。<b>太枠</b>は構成図（1-2）になかった新しい箱。</p>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["エントリ（部品をつなぐ・トーストを出す）&lt;br/&gt;src/main.ts"]
+  Store["状態の保持と保存・元に戻す・読み直し&lt;br/&gt;src/state/store.ts"]
+  LS[("localStorage&lt;br/&gt;yaruzo-list:data")]
+  List["一覧・タブ・フィルタ・スワイプ&lt;br/&gt;src/ui/listView.ts"]
+  Form["入力欄（開閉・1件登録）&lt;br/&gt;src/ui/entryForm.ts"]
+  Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
+  Toast["トースト（元に戻す）&lt;br/&gt;src/ui/toast.ts"]
+  Items["項目の追加・完了・削除&lt;br/&gt;src/domain/items.ts"]
+  Logs["完了の記録&lt;br/&gt;src/domain/logs.ts"]
+  Query["絞り込み・並び替え&lt;br/&gt;src/domain/listQuery.ts"]
+  Day["日付（朝4時区切り）&lt;br/&gt;src/domain/day.ts"]
+
+  LS -->|"保存JSON（ほかのタブの保存は storage イベントで読み直す）"| Store
+  Store -->|"AppState"| LS
+  Store -->|"AppState（変わるたびに通知）"| Main
+  Main -->|"AppState"| List
+  Main -->|"AppState"| Form
+  List -->|"items + タブ・フィルタ・並び順"| Query
+  Query -->|"表示する並び"| List
+  List -->|"最終実施日時"| Day
+  List -->|"行タップ・スワイプ"| Main
+  Main -->|"項目"| Sheet
+  Sheet -->|"完了 once / repeat・削除"| Main
+  Form -->|"登録 {title, area, size}・開閉"| Main
+  Main -->|"dispatch / undo"| Store
+  Main -->|"{文言, 元に戻す}"| Toast
+  Toast -->|"元に戻す"| Main
+  Store -->|"state + action"| Items
+  Items -->|"新しい items"| Store
+  Store -->|"item + kind + 現在時刻"| Logs
+  Logs -->|"新しい logs"| Store
+
+  classDef newbox stroke-width:3px
+  class Sheet newbox
+</pre>
+</div>
+<ul>
+<li>完了の記録（履歴）の画面は段階3で作るが、データは段階1から記録しておく。</li>
+<li>削除は段階1-1では完了シートの中に置く。段階1-2で編集画面ができたら、そちらへ移す（要件 E-9）。</li>
+<li>見た目の設定は <code>src/styles.css</code>、アイコンは <code>src/ui/icons.ts</code>（線で描いたもの）。</li>
+<li>保存データが壊れていた（読めない・形が違う）ときは、空の状態で起動し、壊れたデータは消さずに別のキー（<code>yaruzo-list:data-broken-</code> で始まる）へ退避する。同じ中身の退避キーは作らない。退避にも失敗したときは、元のデータを上書きしないよう保存を止め、利用者に知らせる。</li>
+<li>保存に失敗したとき（容量不足など）は、トーストで知らせる。</li>
+<li>同じ端末で複数のタブで開いたときは、ほかのタブで保存されたら読み直す（あとから保存した方が変更を消さないように）。</li>
+</ul>
+
+<h2 id="stage1-2">6. 段階1-2の処理フロー（設計案・承認待ち）</h2>
+<p>段階1の後半（編集画面・タグ・URL・まとめて登録）。<b>太枠</b>は新しく作る箱。完了シートの「編集する」から編集画面を開き、削除は編集画面へ移す。</p>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Store["状態の保持と保存・元に戻す&lt;br/&gt;src/state/store.ts"]
+  List["一覧（タグで絞り込み・🔗でURLを開く）&lt;br/&gt;src/ui/listView.ts"]
+  Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
+  Detail["編集画面&lt;br/&gt;src/ui/detailView.ts"]
+  Form["入力欄（＋詳細でタグ・URL）&lt;br/&gt;src/ui/entryForm.ts"]
+  Bulk["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
+  Tags["タグ候補・タグの整え&lt;br/&gt;src/domain/tags.ts"]
+  Parse["行の読み取り・URLの分離&lt;br/&gt;src/domain/bulkParse.ts"]
+  Query["絞り込み・並び替え（タグを追加）&lt;br/&gt;src/domain/listQuery.ts"]
+
+  Sheet -->|"編集する"| Detail
+  Detail -->|"edit {title, size, area, tags, url} / delete"| Store
+  Detail -->|"items + 分野 + 入力中の文字"| Tags
+  Tags -->|"候補（よく使う順 + その分野のプリセット）"| Detail
+  Form -->|"items + 分野 + 入力中の文字"| Tags
+  Form -->|"貼り付けた文字"| Parse
+  Parse -->|"{title, url}"| Form
+  Form -->|"add {title, area, size, tags, url}"| Store
+  Bulk -->|"複数行のテキスト + 既存items"| Parse
+  Parse -->|"{title, url}[] + 飛ばした件数"| Bulk
+  Bulk -->|"addMany（まとめて元に戻せる）"| Store
+  List -->|"タグをタップ（記録しない）"| Query
+  Query -->|"表示する並び"| List
+
+  classDef newbox stroke-width:3px
+  class Detail,Bulk,Tags,Parse newbox
+</pre>
+</div>
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>種類</th><th>内容</th><th>守りたいこと</th><th>重要度</th></tr>
+<tr><td>1</td><td>正常／異常</td><td>編集画面でタイトル・時間区分・分野・タグ・URLを変えて保存すると反映される。空白だけのタイトルでは保存できない</td><td>①</td><td>高</td></tr>
+<tr><td>2</td><td>境界値</td><td>タグは3つまで。前後の空白と「#」を取り除き、同じタグは1つにまとめる。空のタグは付けない</td><td>①②</td><td>高</td></tr>
+<tr><td>3</td><td>正常</td><td>タグの候補：この端末で使ったタグをよく使う順、そのあとにその分野のプリセット（重複なし）。入力中の文字で絞り込む</td><td>②</td><td>中</td></tr>
+<tr><td>4</td><td>正常</td><td>一覧のタグをタップすると、そのタグの項目だけが出る。「#タグ ×」で解除。再読み込みすると解除されている（記録しない）</td><td>②</td><td>中</td></tr>
+<tr><td>5</td><td>正常</td><td>まとめて登録：1行1項目。空の行は無視し、行頭の記号（・ - * • □ ☐ 1. など）を取り除く</td><td>②</td><td>高</td></tr>
+<tr><td>6</td><td>正常</td><td>まとめて登録：リストにある項目と同じタイトルの行、入力の中で重なった行は飛ばし、飛ばした件数を返す</td><td>①</td><td>高</td></tr>
+<tr><td>7</td><td>正常</td><td>「タイトル https://…」の行はタイトルとURLに分ける。URLだけの行はURLを仮のタイトルにする。1件ずつの入力欄にURLを貼り付けたときも同じように分ける</td><td>②</td><td>中</td></tr>
+<tr><td>8</td><td>境界値</td><td>50行までは登録できる。51行は登録ボタンが押せず、理由が表示される</td><td>①</td><td>中</td></tr>
+<tr><td>9</td><td>正常</td><td>まとめて登録した項目は「登録順」で書いた行の順に並ぶ。「元に戻す」で、まとめて登録した全件が取り消される</td><td>①②</td><td>高</td></tr>
+<tr><td>10</td><td>正常（E2E）</td><td>行タップ → 完了シートの「編集する」→ 編集画面で変更して保存すると一覧に反映。編集画面の「削除」→ 元に戻すで戻る</td><td>①②</td><td>中</td></tr>
+<tr><td>11</td><td>正常（E2E）</td><td>まとめて登録：複数行を入力すると件数が出て、登録（PCでは Ctrl+Enter でも）すると一覧に並ぶ</td><td>②</td><td>中</td></tr>
+<tr><td>12</td><td>手動確認</td><td>iPhoneで、複数行の入力欄の打ちやすさ、タグの候補の選びやすさ、🔗から開いたページから戻ってこられるか</td><td>②</td><td>中</td></tr>
+</table>
+<p>守りたいことは段階1-1と同じ（①データを失わない ②隙間時間に素早く使える ③ほかを壊さない・外に出さない）。要注意領域：なし。🔗はURLを新しいタブで開くだけで、アプリから外部へ送信はしない。</p>
+
 </main>
 </div>
 <!-- 図の描画用（このドキュメントの閲覧時のみ CDN から取得。アプリ本体には含めない） -->

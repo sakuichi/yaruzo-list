@@ -1,0 +1,214 @@
+// 状態の保持と保存。localStorage に読み書きするのはこのファイルだけ。
+// 決まりごと：キーは必ず `yaruzo-list:` で始める。clear() は使わない（同じドメインの他のアプリのデータまで消えるため）。
+import { addItem, completeItem, deleteItem } from '../domain/items';
+import { addLog } from '../domain/logs';
+import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
+
+export const STORAGE_KEY = 'yaruzo-list:data';
+const BROKEN_KEY_PREFIX = 'yaruzo-list:data-broken-';
+
+export type Action =
+  | { type: 'add'; title: string; area: Area; size: Size }
+  | { type: 'complete'; itemId: string; kind: CompleteKind }
+  | { type: 'delete'; itemId: string }
+  | { type: 'setPrefs'; patch: Partial<Prefs> };
+
+export interface Store {
+  getState(): AppState;
+  dispatch(action: Action): void;
+  undo(): void;
+  canUndo(): boolean;
+  /** 保存内容を読み直す（ほかのタブで保存されたとき用）。元に戻す先は捨てる */
+  reload(): void;
+  subscribe(fn: (s: AppState) => void): () => void;
+}
+
+const defaultPrefs = (): Prefs => ({
+  area: 'all',
+  sizeFilter: 'all',
+  sort: 'size',
+  lastArea: 'private',
+  lastSize: 'short',
+  dockOpen: true,
+});
+
+export function initialState(): AppState {
+  return { version: 1, items: [], logs: [], prefs: defaultPrefs() };
+}
+
+// ---- 保存データの形のチェック ----
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const isOneOf = <T extends string>(v: unknown, list: readonly T[]): v is T => isStr(v) && (list as readonly string[]).includes(v);
+const AREAS = ['work', 'private'] as const;
+const SIZES = ['short', 'long'] as const;
+const KINDS = ['once', 'repeat'] as const;
+const WHENS = ['any', 'weekday', 'holiday'] as const;
+
+function isItem(v: unknown): v is Item {
+  if (typeof v !== 'object' || v === null) return false;
+  const i = v as Record<string, unknown>;
+  return (
+    isStr(i.id) && isStr(i.title) && Array.isArray(i.tags) && i.tags.every(isStr) &&
+    (i.url === undefined || isStr(i.url)) && isOneOf(i.area, AREAS) && isOneOf(i.size, SIZES) &&
+    typeof i.active === 'boolean' && isStr(i.createdAt) && (i.lastDoneAt === undefined || isStr(i.lastDoneAt)) &&
+    (i.lastCompleteKind === undefined || isOneOf(i.lastCompleteKind, KINDS)) && isOneOf(i.when, WHENS)
+  );
+}
+
+function isLog(v: unknown): v is Log {
+  if (typeof v !== 'object' || v === null) return false;
+  const l = v as Record<string, unknown>;
+  return isStr(l.id) && isStr(l.itemId) && isStr(l.titleSnapshot) && isOneOf(l.size, SIZES) && isStr(l.doneAt) && isOneOf(l.kind, KINDS);
+}
+
+/** 設定は1つずつ確かめ、想定外の値だけ既定値に戻す（設定のせいで項目まで失わないため） */
+function sanitizePrefs(v: unknown): Prefs {
+  const d = defaultPrefs();
+  const p = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+  return {
+    area: isOneOf(p.area, ['all', ...AREAS] as const) ? p.area : d.area,
+    sizeFilter: isOneOf(p.sizeFilter, ['all', ...SIZES] as const) ? p.sizeFilter : d.sizeFilter,
+    sort: isOneOf(p.sort, ['size', 'created'] as const) ? p.sort : d.sort,
+    lastArea: isOneOf(p.lastArea, AREAS) ? p.lastArea : d.lastArea,
+    lastSize: isOneOf(p.lastSize, SIZES) ? p.lastSize : d.lastSize,
+    dockOpen: typeof p.dockOpen === 'boolean' ? p.dockOpen : d.dockOpen,
+  };
+}
+
+function parseState(raw: string): AppState | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof v !== 'object' || v === null) return null;
+  const s = v as Record<string, unknown>;
+  if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
+  if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
+  return { version: 1, items: s.items, logs: s.logs, prefs: sanitizePrefs(s.prefs) };
+}
+
+/** 壊れたデータを別キーへ退避する。同じ中身の退避キーが既にあれば作らない。成功したら true */
+function backupBroken(storage: Storage, raw: string, now: Date): boolean {
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key?.startsWith(BROKEN_KEY_PREFIX) && storage.getItem(key) === raw) return true;
+  }
+  try {
+    storage.setItem(BROKEN_KEY_PREFIX + now.getTime(), raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 読み込みの結果。退避に失敗したときは、元のデータを上書きしないよう保存を止める（canSave=false） */
+function load(storage: Storage, now: Date): { state: AppState; canSave: boolean } {
+  const raw = storage.getItem(STORAGE_KEY);
+  if (raw === null) return { state: initialState(), canSave: true };
+  const parsed = parseState(raw);
+  if (parsed) return { state: parsed, canSave: true };
+  return { state: initialState(), canSave: backupBroken(storage, raw, now) };
+}
+
+/**
+ * 保存データを読む。無ければ初期状態。
+ * 読めない・形が違うときは、元の文字列を消さずに別キーへ退避してから初期状態で始める（データを失わないため）。
+ */
+export function loadState(storage: Storage, now: Date = new Date()): AppState {
+  return load(storage, now).state;
+}
+
+export function saveState(storage: Storage, state: AppState): void {
+  storage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+const clone = (s: AppState): AppState => JSON.parse(JSON.stringify(s)) as AppState;
+
+export function createStore(
+  storage: Storage,
+  opts: { now?: () => Date; newId?: () => string; onSaveError?: (e: unknown) => void } = {},
+): Store {
+  const now = opts.now ?? (() => new Date());
+  const newId = opts.newId ?? (() => crypto.randomUUID());
+  const onSaveError = opts.onSaveError ?? (() => {});
+  let { state, canSave } = load(storage, now());
+  /** 「元に戻す」で戻す先。直前の完了・削除の1段階だけ持つ */
+  let undoSnapshot: AppState | null = null;
+  const listeners = new Set<(s: AppState) => void>();
+  const notify = () => listeners.forEach((fn) => fn(state));
+
+  const commit = (next: AppState) => {
+    state = next;
+    if (!canSave) {
+      onSaveError(new Error('壊れた保存データを退避できなかったため、上書きしないよう保存を止めています'));
+    } else {
+      try {
+        saveState(storage, state);
+      } catch (e) {
+        onSaveError(e);
+      }
+    }
+    notify();
+  };
+
+  return {
+    getState: () => state,
+
+    dispatch(action) {
+      switch (action.type) {
+        case 'add': {
+          const items = addItem(state.items, action, now(), newId());
+          if (items.length === state.items.length) return;
+          undoSnapshot = null;
+          commit({ ...state, items, prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size } });
+          return;
+        }
+        case 'complete': {
+          const item = state.items.find((i) => i.id === action.itemId);
+          if (!item) return;
+          const at = now();
+          undoSnapshot = clone(state);
+          commit({
+            ...state,
+            items: completeItem(state.items, item.id, action.kind, at),
+            logs: addLog(state.logs, item, action.kind, at, newId()),
+          });
+          return;
+        }
+        case 'delete': {
+          if (!state.items.some((i) => i.id === action.itemId)) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, items: deleteItem(state.items, action.itemId) });
+          return;
+        }
+        case 'setPrefs': {
+          undoSnapshot = null;
+          commit({ ...state, prefs: { ...state.prefs, ...action.patch } });
+          return;
+        }
+      }
+    },
+
+    undo() {
+      if (!undoSnapshot) return;
+      const prev = undoSnapshot;
+      undoSnapshot = null;
+      commit(prev);
+    },
+
+    canUndo: () => undoSnapshot !== null,
+
+    reload() {
+      ({ state, canSave } = load(storage, now()));
+      undoSnapshot = null;
+      notify();
+    },
+
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
