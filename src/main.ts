@@ -5,7 +5,10 @@ import type { CompleteKind, Item } from './domain/types';
 import { createListView } from './ui/listView';
 import { createEntryForm } from './ui/entryForm';
 import { openCompleteSheet } from './ui/completeSheet';
+import { openDetailView } from './ui/detailView';
+import { openBulkForm } from './ui/bulkForm';
 import { createToast } from './ui/toast';
+import { suggestTags } from './domain/tags';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
@@ -39,25 +42,56 @@ if (app) {
     window.setTimeout(run, 220);
   };
 
+  const tagSuggest = (area: Parameters<typeof suggestTags>[1], query: string, chosen: string[]) =>
+    suggestTags(store.getState().items, area, query, chosen);
+
+  const openDetail = (item: Item) =>
+    openDetailView(item, app, {
+      suggestTags: tagSuggest,
+      onSave: (patch) => store.dispatch({ type: 'edit', itemId: item.id, patch }),
+      onDelete: () => {
+        store.dispatch({ type: 'delete', itemId: item.id });
+        toast.show(`「${item.title}」を削除しました`, () => store.undo());
+      },
+    });
+
   const list = createListView(app.querySelector('.main') as HTMLElement, {
     setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
     openSheet: (item) => {
       toast.hide(); // シートの上にトーストが重ならないように
       openCompleteSheet(item, app, {
         onComplete: (kind) => complete(item, kind, true),
-        onDelete: () => {
-          store.dispatch({ type: 'delete', itemId: item.id });
-          toast.show(`「${item.title}」を削除しました`, () => store.undo());
-        },
+        onEdit: () => openDetail(item),
       });
     },
     swipeComplete: (item, kind) => complete(item, kind, false),
   });
 
   const entry = createEntryForm(app.querySelector('.entry') as HTMLElement, {
-    add: (title, area, size) => store.dispatch({ type: 'add', title, area, size }),
+    add: (input) => store.dispatch({ type: 'add', ...input }),
     setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
+    suggestTags: tagSuggest,
+    openBulk: (area, size) => {
+      toast.hide();
+      const state = store.getState();
+      openBulkForm(app, {
+        items: state.items,
+        tab: state.prefs.area,
+        area,
+        size,
+        onSubmit: (entries, a, s, skipped) => {
+          store.dispatch({ type: 'addMany', entries, area: a, size: s });
+          toast.show(`${entries.length}件登録しました` + (skipped > 0 ? `（${skipped}件は飛ばしました）` : ''), () => store.undo());
+        },
+      });
+    },
   });
+
+  // トーストを入力欄のすぐ上に出すため、入力欄の高さ（分野の行や「＋詳細」で変わる）を CSS に渡す
+  const dockEl = app.querySelector<HTMLElement>('.dock');
+  if (dockEl && 'ResizeObserver' in window) {
+    new ResizeObserver(() => document.body.style.setProperty('--dock-h', `${dockEl.offsetHeight}px`)).observe(dockEl);
+  }
 
   const render = () => {
     const state = store.getState();

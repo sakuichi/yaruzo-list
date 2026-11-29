@@ -92,6 +92,8 @@ flowchart LR
     Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
     Toast["トースト・バナー&lt;br/&gt;src/ui/toast.ts"]
     Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
+    DetailV["編集画面&lt;br/&gt;src/ui/detailView.ts"]
+    BulkV["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
   end
 
   Store -->|"AppState"| List
@@ -102,7 +104,10 @@ flowchart LR
 
   List -->|"完了・フィルタ・並び順"| Store
   List -->|"行タップ"| Sheet
-  Sheet -->|"complete / delete"| Store
+  Sheet -->|"complete"| Store
+  Sheet -->|"編集する"| DetailV
+  DetailV -->|"edit / delete"| Store
+  BulkV -->|"addMany"| Store
   Form -->|"addItem"| Store
   Bulk -->|"addItems（複数）"| Store
   Detail -->|"editItem / deleteItem"| Store
@@ -327,37 +332,52 @@ flowchart TD
 <li>同じ端末で複数のタブで開いたときは、ほかのタブで保存されたら読み直す（あとから保存した方が変更を消さないように）。</li>
 </ul>
 
-<h2 id="stage1-2">6. 段階1-2の処理フロー（設計案・承認待ち）</h2>
+<h2 id="stage1-2">6. 段階1-2の処理フロー（実装済み・検収待ち）</h2>
 <p>段階1の後半（編集画面・タグ・URL・まとめて登録）。<b>太枠</b>は新しく作る箱。完了シートの「編集する」から編集画面を開き、削除は編集画面へ移す。</p>
 <div class="diagram">
 <pre class="mermaid">
 flowchart TD
+  Main["エントリ（部品をつなぐ・トーストを出す）&lt;br/&gt;src/main.ts"]
   Store["状態の保持と保存・元に戻す&lt;br/&gt;src/state/store.ts"]
   List["一覧（タグで絞り込み・🔗でURLを開く）&lt;br/&gt;src/ui/listView.ts"]
   Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
   Detail["編集画面&lt;br/&gt;src/ui/detailView.ts"]
   Form["入力欄（＋詳細でタグ・URL）&lt;br/&gt;src/ui/entryForm.ts"]
   Bulk["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
+  TagEd["タグ入力（付いているタグ・入力欄・候補）&lt;br/&gt;src/ui/tagEditor.ts"]
+  Items["項目の追加・編集&lt;br/&gt;src/domain/items.ts"]
   Tags["タグ候補・タグの整え&lt;br/&gt;src/domain/tags.ts"]
-  Parse["行の読み取り・URLの分離&lt;br/&gt;src/domain/bulkParse.ts"]
+  Parse["行の読み取り・URLの分離・URLの安全確認&lt;br/&gt;src/domain/bulkParse.ts"]
   Query["絞り込み・並び替え（タグを追加）&lt;br/&gt;src/domain/listQuery.ts"]
 
-  Sheet -->|"編集する"| Detail
-  Detail -->|"edit {title, size, area, tags, url} / delete"| Store
-  Detail -->|"items + 分野 + 入力中の文字"| Tags
-  Tags -->|"候補（よく使う順 + その分野のプリセット）"| Detail
-  Form -->|"items + 分野 + 入力中の文字"| Tags
-  Form -->|"貼り付けた文字"| Parse
+  List -->|"行タップ"| Main
+  Main -->|"項目"| Sheet
+  Sheet -->|"編集する"| Main
+  Main -->|"項目"| Detail
+  Detail -->|"edit {title, size, area, tags, url} / delete"| Main
+  Form -->|"add {title, area, size, tags, url}・まとめて登録を開く"| Main
+  Main -->|"既存の items"| Bulk
+  Bulk -->|"{title, url}[] + 飛ばした件数"| Main
+  Main -->|"dispatch / undo"| Store
+  Store -->|"state + action"| Items
+  Items -->|"新しい items"| Store
+  Items -->|"タグ"| Tags
+  Detail -->|"付いているタグ"| TagEd
+  Form -->|"付いているタグ"| TagEd
+  TagEd -->|"items + 分野 + 入力中の文字"| Tags
+  Tags -->|"候補（よく使う順 + その分野のプリセット）"| TagEd
+  Form -->|"登録・貼り付けた文字"| Parse
   Parse -->|"{title, url}"| Form
-  Form -->|"add {title, area, size, tags, url}"| Store
   Bulk -->|"複数行のテキスト + 既存items"| Parse
-  Parse -->|"{title, url}[] + 飛ばした件数"| Bulk
-  Bulk -->|"addMany（まとめて元に戻せる）"| Store
+  Parse -->|"{title, url}[] + 理由ごとの飛ばした件数"| Bulk
+  List -->|"URL"| Parse
+  Detail -->|"URL"| Parse
+  Parse -->|"リンクにしてよいか（http(s) だけ）"| List
   List -->|"タグをタップ（記録しない）"| Query
   Query -->|"表示する並び"| List
 
   classDef newbox stroke-width:3px
-  class Detail,Bulk,Tags,Parse newbox
+  class Detail,Bulk,Tags,Parse,TagEd newbox
 </pre>
 </div>
 <h3>テスト項目案</h3>
@@ -377,6 +397,11 @@ flowchart TD
 <tr><td>12</td><td>手動確認</td><td>iPhoneで、複数行の入力欄の打ちやすさ、タグの候補の選びやすさ、🔗から開いたページから戻ってこられるか</td><td>②</td><td>中</td></tr>
 </table>
 <p>守りたいことは段階1-1と同じ（①データを失わない ②隙間時間に素早く使える ③ほかを壊さない・外に出さない）。要注意領域：なし。🔗はURLを新しいタブで開くだけで、アプリから外部へ送信はしない。</p>
+<ul>
+<li>URLは <code>http://</code> か <code>https://</code> で始まるものだけをリンクにする（<code>javascript:</code> などを開かないため。<code>isLinkableUrl</code>、src/domain/bulkParse.ts）。</li>
+<li>タグ入力は、入力欄の「＋詳細」と編集画面で同じ部品（src/ui/tagEditor.ts）を使う。</li>
+<li>トーストは入力欄の高さに合わせて、そのすぐ上に出す（分野の行や「＋詳細」で入力欄の高さが変わるため）。</li>
+</ul>
 
 </main>
 </div>

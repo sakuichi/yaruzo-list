@@ -1,11 +1,15 @@
-// 入力欄（ドック）：1件ずつの登録と、開閉（要件 E-1〜E-4、E-12）。
+// 入力欄（ドック）：1件ずつの登録、「＋詳細」（タグ・URL）、まとめて登録への入口、開閉（要件 E-1〜E-7、E-12、B-1）。
 // 入力中の文字とフォーカスを保つため、作るのは最初の1回だけで、以後は表示の切り替えだけ行う。
+import { splitTitleAndUrl } from '../domain/bulkParse';
 import type { AppState, Area, Prefs, Size } from '../domain/types';
 import { icons } from './icons';
+import { createTagEditor } from './tagEditor';
 
 export interface EntryHandlers {
-  add(title: string, area: Area, size: Size): void;
+  add(input: { title: string; area: Area; size: Size; tags: string[]; url?: string }): void;
   setPrefs(patch: Partial<Prefs>): void;
+  suggestTags(area: Area, query: string, chosen: string[]): string[];
+  openBulk(area: Area, size: Size): void;
 }
 
 export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
@@ -26,13 +30,21 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
             <button type="button" data-testid="entry-size-short" data-size="short">5分</button>
             <button type="button" data-testid="entry-size-long" data-size="long">時間</button>
           </div>
-          <span class="area-group" hidden>
-            <span class="label">分野</span>
-            <span class="seg area" role="group" aria-label="分野">
-              <button type="button" class="wk" data-testid="entry-area-work" data-area="work">${icons.bag(13)}仕事・学校</button>
-              <button type="button" class="pv" data-testid="entry-area-private" data-area="private">${icons.home(13)}プライベート</button>
-            </span>
+          <span class="tools">
+            <button type="button" class="tb" data-testid="entry-more" aria-expanded="false">＋詳細</button>
+            <button type="button" class="tb" data-testid="entry-bulk">まとめて登録</button>
           </span>
+        </div>
+        <div class="r3 area-group" hidden>
+          <span class="label">分野</span>
+          <span class="seg area" role="group" aria-label="分野">
+            <button type="button" class="wk" data-testid="entry-area-work" data-area="work">${icons.bag(13)}仕事・学校</button>
+            <button type="button" class="pv" data-testid="entry-area-private" data-area="private">${icons.home(13)}プライベート</button>
+          </span>
+        </div>
+        <div class="more" hidden>
+          <div class="tags-slot"></div>
+          <input type="url" class="url" data-testid="entry-url" placeholder="URL（任意）https://" aria-label="URL" autocomplete="off" inputmode="url">
         </div>
       </div>
     </div>
@@ -40,25 +52,60 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
 
   const dock = root.querySelector('.dock') as HTMLElement;
   const fab = root.querySelector('.fab') as HTMLButtonElement;
-  const input = root.querySelector('input') as HTMLInputElement;
+  const input = root.querySelector('[data-testid="entry-title"]') as HTMLInputElement;
+  const urlInput = root.querySelector('[data-testid="entry-url"]') as HTMLInputElement;
   const areaGroup = root.querySelector('.area-group') as HTMLElement;
+  const more = root.querySelector('.more') as HTMLElement;
+  const moreBtn = root.querySelector('[data-testid="entry-more"]') as HTMLButtonElement;
+
+  const targetArea = (): Area => (state && state.prefs.area !== 'all' ? state.prefs.area : area);
+  const tagEditor = createTagEditor(root.querySelector('.tags-slot') as HTMLElement, 'entry', (q, chosen) =>
+    handlers.suggestTags(targetArea(), q, chosen),
+  );
 
   const paintToggles = () => {
     root.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
     root.querySelectorAll<HTMLButtonElement>('button[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
   };
 
+  const openMore = () => {
+    more.hidden = false;
+    moreBtn.setAttribute('aria-expanded', 'true');
+    moreBtn.textContent = '－詳細';
+    tagEditor.refresh();
+  };
+
   const submit = () => {
     if (!state) return;
-    const title = input.value.trim();
-    if (title === '') return;
-    const tab = state.prefs.area;
-    handlers.add(title, tab === 'all' ? area : tab, size);
+    const typedUrl = urlInput.value.trim();
+    if (input.value.trim() === '' && typedUrl === '') return;
+    // URL欄に書いてあれば、タイトルはそのまま使う（タイトルの中のURLを捨てないため）。
+    // URL欄が空なら、タイトルの中のURLを分ける（要件 E-7）。タイトルが空なら URL を仮のタイトルにする
+    const { title, url } = typedUrl
+      ? { title: input.value.trim() || typedUrl, url: typedUrl }
+      : splitTitleAndUrl(input.value);
+    handlers.add({ title, area: targetArea(), size, tags: tagEditor.getTags(), url });
     input.value = '';
+    urlInput.value = '';
+    tagEditor.setTags([]);
     input.focus();
   };
 
   root.querySelector('[data-testid="entry-add"]')!.addEventListener('click', submit);
+  // タイトル欄に URL 付きの文字を貼り付けたら、URL は URL 欄へ移し「＋詳細」を開く（要件 E-7）
+  input.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text') ?? '';
+    const split = splitTitleAndUrl(text);
+    if (!split.url || urlInput.value.trim() !== '') return;
+    e.preventDefault();
+    const rest = split.title === split.url ? '' : split.title;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.value = input.value.slice(0, start) + rest + input.value.slice(end);
+    input.setSelectionRange(start + rest.length, start + rest.length);
+    urlInput.value = split.url;
+    openMore();
+  });
   input.addEventListener('keydown', (e) => {
     // 日本語入力の変換確定の Enter では登録しない
     if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
@@ -76,8 +123,16 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     b.addEventListener('click', () => {
       area = b.dataset.area as Area;
       paintToggles();
+      tagEditor.refresh();
     }),
   );
+  moreBtn.addEventListener('click', () => {
+    more.hidden = !more.hidden;
+    moreBtn.setAttribute('aria-expanded', String(!more.hidden));
+    moreBtn.textContent = more.hidden ? '＋詳細' : '－詳細';
+    tagEditor.refresh();
+  });
+  root.querySelector('[data-testid="entry-bulk"]')!.addEventListener('click', () => handlers.openBulk(area, size));
   root.querySelector('[data-testid="dock-close"]')!.addEventListener('click', () => handlers.setPrefs({ dockOpen: false }));
   fab.addEventListener('click', () => {
     handlers.setPrefs({ dockOpen: true });
@@ -88,6 +143,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     render(next: AppState) {
       const first = state === null;
       const tabChanged = !first && state!.prefs.area !== next.prefs.area;
+      const lastChanged = !first && (state!.prefs.lastArea !== next.prefs.lastArea || state!.prefs.lastSize !== next.prefs.lastSize);
       state = next;
       if (first) {
         size = next.prefs.lastSize;
@@ -95,11 +151,16 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
       } else if (tabChanged && next.prefs.area === 'all') {
         // 「すべて」タブに戻ったら、分野は前回登録したもの（要件 E-2）
         area = next.prefs.lastArea;
+      } else if (lastChanged) {
+        // まとめて登録などで前回値が変わったら合わせる（分野は「すべて」タブのときだけ使う）
+        size = next.prefs.lastSize;
+        if (next.prefs.area === 'all') area = next.prefs.lastArea;
       }
       dock.hidden = !next.prefs.dockOpen;
       fab.hidden = next.prefs.dockOpen;
       areaGroup.hidden = next.prefs.area !== 'all';
       paintToggles();
+      if (tabChanged) tagEditor.refresh();
     },
   };
 }

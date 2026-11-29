@@ -1,5 +1,6 @@
 // 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。
 import { daysSince } from '../domain/day';
+import { isLinkableUrl } from '../domain/bulkParse';
 import { queryItems } from '../domain/listQuery';
 import type { AppState, CompleteKind, Item, Prefs, Size } from '../domain/types';
 import { icons } from './icons';
@@ -29,15 +30,30 @@ function lastDoneLabel(iso: string, now: Date): string {
 
 export function createListView(root: HTMLElement, handlers: ListHandlers) {
   let current: AppState | null = null;
+  let lastNow = new Date();
   let suppressClickUntil = 0;
+  /** 一覧のタグをタップしたときの絞り込み。記録しない（再読み込みで解除。要件 L-6） */
+  let tagFilter: string | undefined;
 
   root.innerHTML = `
     <div class="tabs" role="tablist" aria-label="分野"></div>
     <div class="filters"></div>
+    <div class="tagbar"></div>
     <div class="list"></div>`;
   const tabsEl = root.querySelector('.tabs') as HTMLElement;
   const filtersEl = root.querySelector('.filters') as HTMLElement;
+  const tagbarEl = root.querySelector('.tagbar') as HTMLElement;
   const listEl = root.querySelector('.list') as HTMLElement;
+
+  const rerender = () => {
+    if (current) view.render(current, lastNow);
+  };
+  tagbarEl.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-testid="tag-filter-clear"]')) {
+      tagFilter = undefined;
+      rerender();
+    }
+  });
 
   const findItem = (id: string | undefined) => current?.items.find((i) => i.id === id);
 
@@ -55,8 +71,20 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   // 行のタップ・チェック → 完了シート
   listEl.addEventListener('click', (e) => {
-    if (Date.now() < suppressClickUntil) return;
-    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="item-row"]');
+    const target = e.target as HTMLElement;
+    if (Date.now() < suppressClickUntil) {
+      e.preventDefault(); // スワイプの直後に、リンクが開いたりシートが開いたりしないように
+      return;
+    }
+    // 🔗 はリンクを開くだけ、タグは絞り込むだけ。どちらも行のタップより優先する（要件 D-6）
+    if (target.closest('[data-testid="item-link"]')) return;
+    const tag = target.closest<HTMLElement>('[data-testid="item-tag"]');
+    if (tag) {
+      tagFilter = tag.dataset.tag;
+      rerender();
+      return;
+    }
+    const row = target.closest<HTMLElement>('[data-testid="item-row"]');
     const item = findItem(row?.dataset.id);
     if (item) handlers.openSheet(item);
   });
@@ -137,19 +165,27 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       const label = item.area === 'work' ? '仕事・学校' : 'プライベート';
       meta.push(`<span class="area-icon" title="${label}" aria-label="${label}">${item.area === 'work' ? icons.bag(12) : icons.home(12)}</span>`);
     }
+    for (const t of item.tags) {
+      meta.push(`<button type="button" class="tag" data-testid="item-tag" data-tag="${esc(t)}" aria-label="タグ「${esc(t)}」で絞り込む">#${esc(t)}</button>`);
+    }
     if (item.lastCompleteKind === 'repeat' && item.lastDoneAt) meta.push(`<span>またやる</span><span>${lastDoneLabel(item.lastDoneAt, now)}</span>`);
     const title = esc(item.title);
+    // URL は http(s) で始まるものだけリンクにする（javascript: などを開かないため）
+    const link = isLinkableUrl(item.url)
+      ? `<a class="link" data-testid="item-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" draggable="false" aria-label="「${title}」のページを開く">${icons.link()}</a>`
+      : '';
     return `<div class="row-wrap">
       <div class="row-bg once" hidden>${icons.check()}完了</div><div class="row-bg repeat" hidden>またやる${icons.repeat()}</div>
       <div class="row ${cls}" data-testid="item-row" data-id="${esc(item.id)}">
         <button type="button" class="check" data-testid="item-check" aria-label="「${title}」をやった"><i></i></button>
         <div class="body"><span class="title">${title}</span>${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>
+        ${link}
       </div></div>`;
   }
 
   function renderList(state: AppState, now: Date) {
     const p = state.prefs;
-    const sections = queryItems(state.items, p);
+    const sections = queryItems(state.items, { ...p, tag: tagFilter });
     const total = sections.reduce((n, s) => n + s.items.length, 0);
     const showArea = p.area === 'all';
     let html = '';
@@ -170,12 +206,21 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     listEl.innerHTML = html;
   }
 
-  return {
+  function renderTagbar() {
+    tagbarEl.innerHTML = tagFilter
+      ? `<div class="tag-filter" data-testid="tag-filter"><span>#${esc(tagFilter)} で絞り込み中</span><button type="button" data-testid="tag-filter-clear" aria-label="タグの絞り込みを解除">×</button></div>`
+      : '';
+  }
+
+  const view = {
     render(state: AppState, now: Date) {
       current = state;
+      lastNow = now;
       renderTabs(state.prefs);
       renderFilters(state.prefs);
+      renderTagbar();
       renderList(state, now);
     },
   };
+  return view;
 }

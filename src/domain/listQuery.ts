@@ -5,6 +5,8 @@ export interface ListQuery {
   area: 'all' | Area;
   sizeFilter: 'all' | Size;
   sort: 'size' | 'created';
+  /** 一覧のタグをタップしたときの絞り込み（記録しない） */
+  tag?: string;
 }
 
 export interface Section {
@@ -26,7 +28,11 @@ function orderInSection(items: Item[]): Item[] {
 
 export function queryItems(items: Item[], q: ListQuery): Section[] {
   const visible = items.filter(
-    (i) => i.active && (q.area === 'all' || i.area === q.area) && (q.sizeFilter === 'all' || i.size === q.sizeFilter),
+    (i) =>
+      i.active &&
+      (q.area === 'all' || i.area === q.area) &&
+      (q.sizeFilter === 'all' || i.size === q.sizeFilter) &&
+      (q.tag === undefined || i.tags.includes(q.tag)),
   );
   if (q.sort === 'created') {
     return [{ size: null, items: [...visible].sort(byCreatedDesc) }];

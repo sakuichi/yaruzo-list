@@ -1,10 +1,10 @@
 // 完了シート（要件 D-1・D-2）。丸いチェックや行をタップしたときに下から出る。
-// 前回この項目で選んだ方を濃く塗って示す。編集画面は段階1-2で作る。
+// 前回この項目で選んだ方を濃く塗って示す。「編集する」で編集画面へ（削除は編集画面にある）。
 import type { CompleteKind, Item } from '../domain/types';
 
 export interface SheetHandlers {
   onComplete(kind: CompleteKind): void;
-  onDelete(): void;
+  onEdit(): void;
 }
 
 /** behind：シートの後ろにある画面。開いている間は操作できないようにする（二重に開くのを防ぐ） */
@@ -44,18 +44,11 @@ export function openCompleteSheet(item: Item, behind: HTMLElement, handlers: She
   edit.type = 'button';
   edit.dataset.testid = 'complete-edit';
   edit.textContent = '編集する';
-  edit.disabled = true;
-  edit.title = '編集は次の段階で使えるようになります';
-  const del = document.createElement('button');
-  del.type = 'button';
-  del.className = 'danger';
-  del.dataset.testid = 'complete-delete';
-  del.textContent = 'この項目を削除';
-  del.addEventListener('click', () => {
+  edit.addEventListener('click', () => {
     close();
-    handlers.onDelete();
+    handlers.onEdit();
   });
-  minor.append(edit, del);
+  minor.append(edit);
 
   const onceBtn = choice('once', '完了', 'リストから外す');
   sheet.append(title, onceBtn, choice('repeat', 'またやる', 'リストに残す'), minor);

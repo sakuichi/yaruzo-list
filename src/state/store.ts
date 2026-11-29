@@ -1,6 +1,6 @@
 // 状態の保持と保存。localStorage に読み書きするのはこのファイルだけ。
 // 決まりごと：キーは必ず `yaruzo-list:` で始める。clear() は使わない（同じドメインの他のアプリのデータまで消えるため）。
-import { addItem, completeItem, deleteItem } from '../domain/items';
+import { addItem, completeItem, deleteItem, editItem, type ItemPatch } from '../domain/items';
 import { addLog } from '../domain/logs';
 import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
 
@@ -8,7 +8,9 @@ export const STORAGE_KEY = 'yaruzo-list:data';
 const BROKEN_KEY_PREFIX = 'yaruzo-list:data-broken-';
 
 export type Action =
-  | { type: 'add'; title: string; area: Area; size: Size }
+  | { type: 'add'; title: string; area: Area; size: Size; tags?: string[]; url?: string }
+  | { type: 'addMany'; entries: { title: string; url?: string }[]; area: Area; size: Size }
+  | { type: 'edit'; itemId: string; patch: ItemPatch }
   | { type: 'complete'; itemId: string; kind: CompleteKind }
   | { type: 'delete'; itemId: string }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
@@ -173,6 +175,26 @@ export function createStore(
           if (items.length === state.items.length) return;
           undoSnapshot = null;
           commit({ ...state, items, prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size } });
+          return;
+        }
+        case 'addMany': {
+          // まとめて登録。書いた行の順に並ぶよう、1行目がいちばん新しくなるよう登録日時を1ミリ秒ずつずらす（要件 B-10）
+          const n = action.entries.length;
+          if (n === 0) return;
+          const base = now().getTime();
+          const items = action.entries.reduce(
+            (acc, e, i) => addItem(acc, { title: e.title, url: e.url, area: action.area, size: action.size }, new Date(base + (n - 1 - i)), newId()),
+            state.items,
+          );
+          undoSnapshot = clone(state); // まとめて取り消せる（要件 B-8）
+          commit({ ...state, items, prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size } });
+          return;
+        }
+        case 'edit': {
+          if (action.patch.title !== undefined && action.patch.title.trim() === '') return;
+          if (!state.items.some((i) => i.id === action.itemId)) return;
+          undoSnapshot = null;
+          commit({ ...state, items: editItem(state.items, action.itemId, action.patch) });
           return;
         }
         case 'complete': {

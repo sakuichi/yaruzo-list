@@ -102,9 +102,53 @@ svg { display: block; }
 
 /* トースト */
 .toast { position: fixed; left: 12px; right: 12px; bottom: calc(88px + var(--safe-bottom)); z-index: 30; max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 12px; background: #262a31; color: #fff; font-size: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
-body.dock-open .toast { bottom: calc(118px + var(--safe-bottom)); }
+body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-bottom))) + 10px); }
 .toast span { flex: 1; overflow-wrap: anywhere; }
 .toast button { min-height: 36px; padding: 0 10px; color: #ffd28a; font-weight: 700; }
+
+/* ---- 段階1-2：タグ・URL・編集画面・まとめて登録 ---- */
+.dock .r2 .tools { margin-left: auto; display: flex; gap: 2px; }
+.dock .tb { min-height: 34px; padding: 0 8px; font-size: 12.5px; color: var(--ink); border-radius: 8px; }
+.dock .tb[aria-expanded="true"] { background: var(--ground); }
+.dock .r3 { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.dock .more { margin-top: 8px; display: grid; gap: 6px; }
+.dock .more .url { height: 38px; font-size: 16px; }
+
+.tag-editor .tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-editor .chips { display: contents; }
+.tag-editor input { flex: 1; min-width: 120px; height: 38px; border: 0; border-radius: 10px; background: var(--ground); padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); }
+.chip-tag { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 10px; min-height: 30px; border-radius: 999px; background: var(--ground); font-size: 13px; }
+.chip-tag button { width: 26px; height: 26px; border-radius: 50%; color: var(--mute); font-size: 15px; }
+.tag-editor .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tag-editor .suggest .chip { min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--rule); font-size: 12.5px; color: var(--mute); }
+
+.row .meta .tag { position: relative; color: var(--c-ink); font-size: 11.5px; padding: 6px 4px; margin: -6px -2px; border-radius: 6px; min-width: 32px; }
+/* 見た目は小さいまま、指で押せる範囲（縦約40px）を見えない領域で広げる（要件 D-6） */
+.row .meta .tag::after { content: ""; position: absolute; inset: -8px -4px; }
+.row .link { flex: none; width: 36px; height: 36px; margin: -6px -4px -6px 0; display: grid; place-items: center; color: var(--mute); border-radius: 8px; }
+.tagbar:empty { display: none; }
+.tag-filter { display: flex; align-items: center; gap: 4px; margin: 10px 14px 0; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--ground); font-size: 13px; }
+.tag-filter span { flex: 1; }
+.tag-filter button { width: 32px; height: 32px; border-radius: 8px; color: var(--mute); font-size: 16px; }
+
+.sheet.detail, .sheet.bulk { max-height: 92vh; overflow-y: auto; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sheet-head h2 { margin: 0; }
+.close-btn { width: 40px; height: 40px; border-radius: 10px; color: var(--mute); font-size: 20px; }
+.sheet .field { display: block; margin-bottom: 12px; }
+.sheet .field > span:first-child { display: block; font-size: 12px; color: var(--mute); margin-bottom: 4px; }
+.sheet input[type="text"], .sheet input[type="url"], .sheet textarea { width: 100%; border: 0; border-radius: 10px; background: var(--ground); padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink); }
+.sheet textarea { resize: vertical; min-height: 9em; line-height: 1.7; }
+.sheet .seg { display: flex; }
+.sheet .seg button { flex: 1; justify-content: center; }
+.sheet .url-row { display: flex; gap: 8px; align-items: center; }
+.sheet .url-row a { flex: none; padding: 8px 10px; color: var(--work-ink); font-size: 13px; }
+.sheet .primary { width: 100%; min-height: 46px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; margin-top: 4px; }
+.sheet .primary:disabled { opacity: .4; cursor: default; }
+.sheet .danger-link { display: block; margin: 14px auto 0; min-height: 40px; padding: 0 12px; color: #b4432f; font-size: 13px; }
+.sheet .hint { font-size: 12px; color: var(--mute); margin: -6px 0 8px; }
+.sheet .count { font-size: 13px; margin: 0 0 8px; }
+.sheet .error { font-size: 13px; color: #b4432f; margin: 0 0 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   .row { transition: none; }
