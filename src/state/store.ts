@@ -126,12 +126,22 @@ export function saveState(storage: Storage, state: AppState): void {
 
 const clone = (s: AppState): AppState => JSON.parse(JSON.stringify(s)) as AppState;
 
+/**
+ * 項目・記録のIDを作る。crypto.randomUUID は安全な接続（https・localhost）でしか使えないため、
+ * スマホから LAN の http で開いたときなどは、どこでも使える crypto.getRandomValues で作る。
+ */
+function makeId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function createStore(
   storage: Storage,
   opts: { now?: () => Date; newId?: () => string; onSaveError?: (e: unknown) => void } = {},
 ): Store {
   const now = opts.now ?? (() => new Date());
-  const newId = opts.newId ?? (() => crypto.randomUUID());
+  const newId = opts.newId ?? makeId;
   const onSaveError = opts.onSaveError ?? (() => {});
   let { state, canSave } = load(storage, now());
   /** 「元に戻す」で戻す先。直前の完了・削除の1段階だけ持つ */
