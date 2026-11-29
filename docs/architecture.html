@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>やるぞリスト 構成図</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <div class="title">やるぞリスト</div>
+  <div class="docs">
+    <a href="requirements.html">要件定義</a>
+    <a class="current" href="architecture.html">構成図</a>
+    <a href="wireframe.html">ワイヤー</a>
+    <a href="design.html">デザイン</a>
+  </div>
+  <ol>
+    <li><a href="#policy">方針</a></li>
+    <li><a href="#modules">1. モジュール構成とデータの流れ</a></li>
+    <li><a href="#m-overview">　1-1. 全体</a></li>
+    <li><a href="#m-ui">　1-2. 画面と store</a></li>
+    <li><a href="#m-domain">　1-3. ロジック</a></li>
+    <li><a href="#data">2. 保存データの形</a></li>
+    <li><a href="#flows">3. 主な処理の流れ</a></li>
+    <li><a href="#deploy">4. 公開の流れ</a></li>
+  </ol>
+</nav>
+<main>
+<header class="doc">
+  <h1>やるぞリスト 構成図</h1>
+  <div class="meta">要件は <a href="requirements.html">要件定義</a> を参照。構成が変わったら必ずこの図を更新する<br>最終更新 2026-11-29</div>
+</header>
+
+<h2 id="policy">方針</h2>
+<ul>
+<li><b>ロジックは純粋関数</b>（<code>src/domain/</code>）にする。「状態と入力を受け取り、新しい状態を返す」だけで、DOMにも保存にも触らない。そのためテストしやすい。</li>
+<li><b>保存は1か所</b>（<code>src/state/store.ts</code>）。localStorage への読み書きはここだけで行う。</li>
+<li><b>画面</b>（<code>src/ui/</code>）は store から状態を受け取って描画し、操作を store に渡すだけ。</li>
+<li>日付の計算（朝4時区切り）は <code>src/domain/day.ts</code> に集約し、ほかのモジュールはこれを使う。</li>
+</ul>
+
+<h2 id="modules">1. モジュール構成とデータの流れ</h2>
+<p>図が大きくなりすぎないよう、3枚に分けている。1-1 で全体の層を示し、1-2 と 1-3 で各層の中身と受け渡すデータを示す。</p>
+
+<h3 id="m-overview">1-1. 全体（層の関係）</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Manifest["PWA設定・共有先の登録&lt;br/&gt;public/manifest.webmanifest"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Share["共有・URLクエリの解析&lt;br/&gt;src/share/shareIntake.ts"]
+  SW["Service Worker（オフライン用キャッシュ）&lt;br/&gt;public/sw.js"]
+  UI["画面&lt;br/&gt;src/ui/*（1-2）"]
+  Store["状態の保持と保存&lt;br/&gt;src/state/store.ts"]
+  Domain["ロジック（純粋関数）&lt;br/&gt;src/domain/*（1-3）"]
+  LS[("localStorage&lt;br/&gt;キー: yaruzo-list:data")]
+
+  Manifest -.->|"共有時に ?title=&amp;url= で起動"| Main
+  Main -->|"登録"| SW
+  Main -->|"location.search"| Share
+  Share -->|"初期値 {title, url}"| UI
+  Main -->|"起動時刻"| Store
+  LS -->|"保存JSON"| Store
+  Store -->|"AppState"| LS
+  Store -->|"AppState・通知"| UI
+  UI -->|"Action"| Store
+  Store -->|"state + action"| Domain
+  Domain -->|"新しい state"| Store
+  UI -->|"表示用の計算"| Domain
+</pre>
+</div>
+
+<h3 id="m-ui">1-2. 画面と store（表示する状態・操作）</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  Store["状態の保持と保存&lt;br/&gt;src/state/store.ts"]
+
+  subgraph UI["画面 src/ui/"]
+    List["一覧・フィルタ&lt;br/&gt;src/ui/listView.ts"]
+    Form["登録フォーム&lt;br/&gt;src/ui/entryForm.ts"]
+    Bulk["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
+    Detail["詳細（編集・削除）&lt;br/&gt;src/ui/detailView.ts"]
+    History["履歴&lt;br/&gt;src/ui/historyView.ts"]
+    ThemeBar["テーマ欄&lt;br/&gt;src/ui/themeBar.ts"]
+    Settings["設定&lt;br/&gt;src/ui/settingsView.ts"]
+    Tutorial["チュートリアル&lt;br/&gt;src/ui/tutorial.ts"]
+    Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
+    Toast["トースト・バナー&lt;br/&gt;src/ui/toast.ts"]
+  end
+
+  Store -->|"AppState"| List
+  Store -->|"AppState"| History
+  Store -->|"AppState"| ThemeBar
+  Store -->|"AppState"| Settings
+  Store -->|"通知 {文言, 元に戻す}"| Toast
+
+  List -->|"完了・フィルタ・並び順"| Store
+  Form -->|"addItem"| Store
+  Bulk -->|"addItems（複数）"| Store
+  Detail -->|"editItem / deleteItem"| Store
+  History -->|"deleteLog / restoreItem"| Store
+  ThemeBar -->|"editTheme"| Store
+  Settings -->|"設定変更・データ削除"| Store
+  Tutorial -->|"初期設定・最初の項目"| Store
+  Install -->|"ガイド表示済み"| Store
+  Toast -->|"undo"| Store
+</pre>
+</div>
+
+<h3 id="m-domain">1-3. ロジック（誰が何を渡し、何を受け取るか）</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Callers["呼び出し側"]
+    Store["src/state/store.ts"]
+    List["src/ui/listView.ts"]
+    Form["src/ui/entryForm.ts"]
+    Bulk["src/ui/bulkForm.ts"]
+    History["src/ui/historyView.ts"]
+    Main["src/main.ts"]
+  end
+
+  subgraph Domain["ロジック（純粋関数） src/domain/"]
+    Items["項目の追加・編集・削除・完了&lt;br/&gt;items.ts"]
+    Logs["完了記録&lt;br/&gt;logs.ts"]
+    Themes["テーマ&lt;br/&gt;themes.ts"]
+    Visits["ログボ（連続・おやすみ・通算）&lt;br/&gt;visits.ts"]
+    View["一覧の絞り込み・並び替え&lt;br/&gt;（平日・休日の振り分け含む）&lt;br/&gt;listQuery.ts"]
+    Tags["タグ候補（使用頻度＋プリセット）&lt;br/&gt;tags.ts"]
+    BulkParse["まとめて登録の行解析&lt;br/&gt;（記号除去・URL分離・重複除外・50行上限）&lt;br/&gt;bulkParse.ts"]
+    Stats["今週の件数・積み上げ換算&lt;br/&gt;stats.ts"]
+    Msg["あいさつ・褒め文言&lt;br/&gt;messages.ts"]
+    ShareText["今日やったことのシェア文&lt;br/&gt;shareText.ts"]
+    Day["日付（朝4時区切り）&lt;br/&gt;day.ts"]
+  end
+
+  Store -->|"items + action"| Items -->|"新しい items"| Store
+  Store -->|"logs + item + kind"| Logs -->|"新しい logs"| Store
+  Store -->|"themes + action"| Themes -->|"新しい themes"| Store
+  Main -->|"visit + 現在時刻"| Visits -->|"新しい visit + 場面"| Main
+  Main -->|"場面"| Msg -->|"文言"| Main
+  List -->|"items + 条件 + 今日（平日/休日）"| View -->|"表示する並び"| List
+  Form -->|"items + 分野 + 入力中の文字"| Tags -->|"候補一覧"| Form
+  Bulk -->|"テキスト + 既存items"| BulkParse -->|"{title, url}[] + 飛ばした件数"| Bulk
+  History -->|"logs + 現在時刻"| Stats -->|"件数・換算テキスト"| History
+  History -->|"今日のlogs + 選んだ項目"| ShareText -->|"シェア文"| History
+
+  Visits --> Day
+  Stats --> Day
+  ShareText --> Day
+  View --> Day
+  Logs --> Day
+</pre>
+</div>
+
+<h2 id="data">2. 保存データの形（<code>yaruzo-list:data</code>）</h2>
+<pre><code>type AppState = {
+  version: number;                 // 形式を変えたときの移行用
+  items: Item[];
+  logs: Log[];
+  themes: Theme[];
+  visit: Visit;
+  prefs: Prefs;
+};
+
+type Item = {
+  id: string;
+  title: string;
+  tags: string[];                  // 3つまで
+  url?: string;
+  area: 'work' | 'private';
+  size: 'short' | 'long';          // short=5分 / long=時間あり（目安60分）
+  active: boolean;                 // false = 単発で完了済み
+  createdAt: string;               // ISO日時
+  lastDoneAt?: string;
+  lastCompleteKind?: 'once' | 'repeat';
+  when: 'any' | 'weekday' | 'holiday'; // いつやるか（初期値 any。詳細画面で設定）
+};
+
+type Log = {
+  id: string;
+  itemId: string;
+  titleSnapshot: string;           // 項目を削除しても履歴に出せるように
+  size: 'short' | 'long';          // 積み上げ時間の計算用
+  doneAt: string;
+  kind: 'once' | 'repeat';
+};
+
+type Theme = { id: string; area: 'work' | 'private'; text: string; order: number };
+
+type Visit = {
+  lastVisitDay?: string;           // 朝4時区切りの日付 'YYYY-MM-DD'
+  streak: number;                  // 実際に開いた日だけ数える
+  best: number;
+  total: number;
+  days: string[];                  // スタンプ用の訪問日
+};
+
+type Prefs = {
+  area: 'all' | 'work' | 'private';     // 前回のタブ
+  sizeFilter: 'all' | 'short' | 'long'; // 前回の時間フィルタ
+  sort: 'size' | 'created';             // 前回の並び順
+  lastArea: 'work' | 'private';         // 「すべて」タブで登録するときの初期値
+  lastSize: 'short' | 'long';
+  themeBarCollapsed: boolean;
+  tutorialDone: boolean;
+  installGuideDismissed: boolean;
+  offDay?: string;                      // 「今日は休み」にした日（朝4時区切りの日付）
+  palette: 'standard' | 'clear' | 'forest' | 'vivid' | 'natural'; // 配色（初期値 standard）
+  dockOpen: boolean;                    // 入力欄を開いているか（前回の状態）
+  shareWorkOn: boolean;                 // シェアで仕事・学校をオンにしたか（前回の状態）
+};</code></pre>
+
+<h2 id="flows">3. 主な処理の流れ</h2>
+<h3>起動時</h3>
+<div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  participant M as src/main.ts
+  participant S as src/state/store.ts
+  participant V as src/domain/visits.ts
+  participant G as src/domain/messages.ts
+  participant UI as src/ui/*
+  M->>S: load()（localStorageから読み込み）
+  M->>V: recordVisit(visit, 現在時刻)
+  V-->>M: 新しいvisit + 場面（初回／連続／おやすみ明け／再スタート／今日2回目）
+  M->>S: visitを保存
+  alt iPhoneのSafariで、ガイドを未表示
+    M->>UI: ホーム画面追加ガイド
+  else チュートリアル未完了で、共有から開いたのではない
+    M->>UI: チュートリアル
+  else それ以外
+    M->>G: 場面に合う文言を選ぶ
+    M->>UI: 一覧 + あいさつバナー（その日初めてのときだけ）
+  end
+</pre>
+</div>
+
+<h3>完了時</h3>
+<div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  participant L as src/ui/listView.ts
+  participant S as src/state/store.ts
+  participant I as src/domain/items.ts
+  participant Lg as src/domain/logs.ts
+  participant T as src/ui/toast.ts
+  L->>S: complete(itemId, kind: once|repeat)
+  S->>I: completeItem(items, itemId, kind, 現在時刻)
+  I-->>S: 新しいitems（once→active=false / repeat→lastDoneAtを更新）
+  S->>Lg: addLog(logs, item, kind, 現在時刻)
+  Lg-->>S: 新しいlogs
+  S->>S: 保存（元に戻す用に直前の状態を保持）
+  S->>T: 「やりましたね！」+ 元に戻す
+  T-->>S: undo()（押されたとき：直前の状態に戻して保存）
+</pre>
+</div>
+
+<h2 id="deploy">4. 公開の流れ</h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  Push["mainへpush"] --> CI["GitHub Actions&lt;br/&gt;.github/workflows/deploy.yml"]
+  CI -->|"npm ci → test → build"| Dist["dist/"]
+  Dist -->|"upload-pages-artifact"| Pages["GitHub Pages&lt;br/&gt;sakuichi.github.io/yaruzo-list/"]
+</pre>
+</div>
+<ul>
+<li>Vite の <code>base</code> は <code>/yaruzo-list/</code></li>
+<li>Service Worker のスコープは <code>/yaruzo-list/</code>。キャッシュ名は <code>yaruzo-list-</code> で始め、古いキャッシュを消すときもこの接頭辞のものだけにする</li>
+</ul>
+</main>
+</div>
+<!-- 図の描画用（このドキュメントの閲覧時のみ CDN から取得。アプリ本体には含めない） -->
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

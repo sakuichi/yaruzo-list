@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>やるぞリスト 要件定義</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <div class="title">やるぞリスト</div>
+  <div class="docs">
+    <a class="current" href="requirements.html">要件定義</a>
+    <a href="architecture.html">構成図</a>
+    <a href="wireframe.html">ワイヤー</a>
+    <a href="design.html">デザイン</a>
+  </div>
+  <ol>
+    <li><a href="#n">1. 非機能要件</a></li>
+    <li><a href="#item">2. やりたいこと（項目）</a></li>
+    <li><a href="#weekday">　2.2.1 平日・休日</a></li>
+    <li><a href="#bulk">　2.3.1 まとめて登録</a></li>
+    <li><a href="#sharetoday">　2.5.1 今日やったことのシェア</a></li>
+    <li><a href="#photo">　2.5.2 完了時の写真</a></li>
+    <li><a href="#theme">3. テーマ</a></li>
+    <li><a href="#visit">4. ログボ</a></li>
+    <li><a href="#onboard">5. 初回体験</a></li>
+    <li><a href="#share">6. URLの取り込み</a></li>
+    <li><a href="#settings">7. 設定</a></li>
+    <li><a href="#order">8. 作る順番</a></li>
+    <li><a href="#risk">9. 既知のリスク</a></li>
+  </ol>
+</nav>
+<main>
+<header class="doc">
+  <h1>やるぞリスト 要件定義</h1>
+  <div class="meta">表示名：アイコン名「やるぞリスト」／画面見出しの下に「やりたいことリスト」と添える<br>最終更新 2026-11-29</div>
+  <div class="goal"><b>体験のゴール</b>　隙間時間に迷わず1つ片付け、やりたいことが進んでいる実感を持つ</div>
+  <div class="legend"><span><span class="b ok">確定</span></span><span><span class="b tbd">仮</span> 実装時に確認</span><span><span class="b later">後回し</span> 将来のレベルアップ</span></div>
+</header>
+
+<h2 id="n">1. 非機能要件</h2>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">N-1</td><td>ブラウザ内だけで動作する。データはブラウザ外へ保存・送信しない（外部CDN・外部フォント・解析ツールを使わない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-2</td><td>GitHub Pages（<code>https://sakuichi.github.io/yaruzo-list/</code>）で公開。GitHub Actionsでビルド → テスト → 公開</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-3</td><td>スマホ（主にiPhone）とPCの両方で入力しやすいUI。PCは Enter で登録、横幅が広いときは「5分／時間あり」を2列</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-4</td><td>PWA対応（ホーム画面に追加、オフライン動作）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-5</td><td>保存は localStorage。キーは <code>yaruzo-list:</code> 接頭辞。<code>localStorage.clear()</code> は使わない</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-6</td><td>データは端末ごとに独立。端末間の同期はしない（会社PCと私用スマホを分ける運用に合わせる）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-7</td><td>フォントは端末標準。ダークモード対応</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-8</td><td>技術構成：Vite + TypeScript + Vitest（+ happy-dom）、UIは素のTS、Service Workerは手書き。本番に入る他人のコードはゼロ</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-9</td><td>「1日」の区切りは朝4時（ログボ・履歴・今週の集計すべて共通）。週の始まりは月曜</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-10</td><td>「データはこの端末の中だけに保存され、外部に送信されない」ことを画面で伝える。表示場所：チュートリアル1ステップ目、ホーム画面追加ガイド、設定画面の先頭、一覧の最下部（リストをスクロールした末尾に小さく出す。画面に常に表示はしない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-11</td><td>色弱への配慮：分野を色だけで示さない（タブに分野名とアイコン、「すべて」タブの行にもアイコン：仕事・学校＝かばん、プライベート＝家）。P型・D型・T型の見え方をシミュレーションし、2色の色差がP型・D型で60以上、T型で40以上のものだけを使う（T型は非常にまれで、分野名とアイコンでも区別できるため基準を緩める）。文字色は白地とのコントラスト比4.5以上、チェックの枠・帯は3以上</td><td class="st"><span class="b ok">確定</span></td></tr>
+</table>
+
+<h2 id="item">2. やりたいこと（項目）</h2>
+<h3>2.1 持つ情報</h3>
+<table>
+<tr><th>項目</th><th>必須</th><th>一覧での表示</th><th>備考</th></tr>
+<tr><td>タイトル</td><td>必須</td><td>表示</td><td></td></tr>
+<tr><td>分野</td><td>必須</td><td>タブで区別</td><td>仕事・学校／プライベート（内部の値は work / private。学生の利用も想定）</td></tr>
+<tr><td>時間区分</td><td>必須</td><td>見出しで区別</td><td>「5分あったらやること」（目安5分）／「時間があったらやること」（目安60分）</td></tr>
+<tr><td>タグ</td><td>任意</td><td>小さく表示</td><td>3つまで</td></tr>
+<tr><td>URL</td><td>任意</td><td>🔗アイコンのみ</td><td>詳細画面から開く</td></tr>
+</table>
+
+<h3>2.2 一覧・フィルタ</h3>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">L-1</td><td>分野タブ：すべて／仕事・学校／プライベート。<b>前回開いていたタブを記録して次回も表示</b>（初回はチュートリアルの選択で決まる）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-2</td><td>時間フィルタ：すべて／5分／時間あり。前回の状態を記録</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-3</td><td>並び順：時間順（初期値。5分 → 時間ありを見出しで区切る）／登録順。前回の状態を記録</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-4</td><td>「またやる」で完了した項目は同じ区分の中で下へ移動（まだやっていない項目が上に来る）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-5</td><td>「またやる」の項目には「最終実施：◯日前」を表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-6</td><td>タグをタップするとそのタグで絞り込み。上部に「#タグ ×」を表示。<b>絞り込みは記録しない</b></td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-7</td><td>画面上部に「今週やった：◯件」を小さく表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-8</td><td>一覧が空のときは「まずは1つ、5分でできることを書いてみよう」と案内</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-11</td><td>分野タブ自体を分野の色で塗る。選んでいないタブは薄い色、選んだタブは濃い色で塗り、タブの下に同じ色の線を引く。項目の行は左に分野の色の帯＋ごく薄い背景色。配色の初期設定は「青緑と橙」</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-12</td><td>設定画面で配色を5つから選べる：標準（青緑と橙・初期設定）／くっきり（群青と朱）／森（深緑と山吹）／華やか（紫と山吹）／ナチュラル（茶と空色）。どれも色弱への配慮の基準（N-11）を満たす</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">L-9</td><td>お気に入りタグ（よく使う絞り込みをワンタップで）</td><td class="st"><span class="b later">後回し</span></td></tr>
+<tr class="later"><td class="id">L-10</td><td>「おまかせで1つ選ぶ」ボタン</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h3 id="weekday">2.2.1 平日・休日</h3>
+<p>平日と休日でやりたいことが違うことがあるため、項目に「いつやるか」を任意で持たせる。登録の手間を増やさないよう、登録時には聞かない。</p>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">W-1</td><td>項目に「いつ」：いつでも（初期値）／平日／休日。詳細画面で後から設定する（登録時・まとめて登録では聞かない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">W-2</td><td>休日は土日。祝日・有休・シフト勤務・長期休みなどは、一覧の「今日は休み」切り替えで対応（その日だけ有効で、朝4時に元に戻る）。祝日のデータは持たない</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">W-3</td><td>今日に合わない項目は隠さない。各区分の一番下に「休日にやること（3）」のように畳んで表示し、タップで開く</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">W-4</td><td>一覧では「平日」「休日」の小さなラベルを付ける（「いつでも」は表示しない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">W-5</td><td>曜日ごとの指定（月・水・金など）</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h3>2.3 登録・編集・削除</h3>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">E-1</td><td>入力欄は画面下に固定。普段はタイトル・時間区分・分野のみ。「＋詳細」でタグ・URLを開く</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-2</td><td>分野は表示中のタブから自動で入る。「すべて」タブでは選択必須で、前回選んだ分野が初期値</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-3</td><td>時間区分は前回選んだものが初期値</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-4</td><td>登録後も入力欄にフォーカスを残し、続けて登録できる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-12</td><td>入力欄は畳める。開いた状態の右端の「⌄」で畳み、畳んだ状態からは右下の丸い「＋」ボタンで開く。リストの最後の行が隠れないよう、リストの下に余白を空ける。開いた／畳んだ状態は前回のものを記録する</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-5</td><td>タグ入力時は候補を表示：この端末で使ったタグ（使用頻度順）＋その分野のプリセット（<a href="#preset">2.6</a>）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-6</td><td>タグのプリセット（初期候補）をカテゴリーで持つ</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-7</td><td>タイトル欄にURLを貼り付けたら、自動でURL欄へ移す</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-8</td><td>詳細画面（編集・URLを開く・削除）は、完了シートの「✎ 編集」から開く（D-1）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-9</td><td>削除は詳細画面から。確認ダイアログは出さず「元に戻す」付きトースト。履歴には記録しない</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">E-10</td><td>タグの名前変更・削除</td><td class="st"><span class="b later">後回し</span></td></tr>
+<tr class="later"><td class="id">E-11</td><td>PC用ブックマークレット（見ているページのタイトルとURLを入れて開く）</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h3 id="bulk">2.3.1 まとめて登録</h3>
+<p>使い始めに1件ずつ入力するのはつらいため、複数行のテキストで一度に登録できるようにする。</p>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">B-1</td><td>入力欄の横に「＋まとめて登録」。スマホでは全画面のシートで開く。複数行のテキストに1行＝1項目で書く</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-2</td><td>時間区分は全件に1つだけ選ぶ（前回の値が初期値）。分野は E-2 と同じ決め方。違う区分の項目は登録後に個別に直す</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-3</td><td>空の行は無視。行頭の記号（<code>・</code> <code>-</code> <code>*</code> <code>•</code> <code>□</code> <code>☐</code> <code>1.</code> など）は自動で取り除く</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-4</td><td>リストにある項目（有効なもの）と同じタイトルの行は飛ばし、「◯件は登録済みのため飛ばしました」と知らせる。入力の中で重複した行も1件にまとめる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-5</td><td>「タイトル https://…」の行はタイトルとURLに分ける。URLだけの行はURLを仮のタイトルにする（E-7 と同じ考え方）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-6</td><td>タグは付けない（登録後に個別に付ける）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-7</td><td>1回50行まで。超えたら登録ボタンを押せなくし、理由を表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-8</td><td>登録前に「◯件を登録します」と件数を表示。登録後は「◯件登録しました」＋元に戻す（まとめて取り消し）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-9</td><td>PCでは Enter は改行、Ctrl+Enter（Macは ⌘+Enter）で登録</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">B-10</td><td>「登録順」で並べたとき、書いた行の順番を保つ</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">B-11</td><td>登録前の確認画面で、行ごとに時間区分を切り替える</td><td class="st"><span class="b later">後回し</span></td></tr>
+<tr class="later"><td class="id">B-12</td><td>行の中に <code>#読む</code> のように書いてタグを付ける</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h3>2.4 完了（やった）</h3>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">D-1</td><td>丸いチェック、<b>または行のどこかをタップ</b>すると完了シート：「✓ 完了（リストから外す）」／「↻ またやる（残す）」／「✎ 編集」</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">D-2</td><td>前回選んだ方を初期選択にする（項目ごと）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">D-3</td><td>完了時はチェックのアニメーション＋「やりましたね！」系トースト（元に戻す付き）。Androidのみ軽い振動</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">D-4</td><td>完了日時を履歴に記録（タイトルも控えるので、項目を削除しても履歴は残る）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">D-5</td><td>スワイプ：<b>右へ</b>スワイプで ✓ 完了、<b>左へ</b>スワイプで ↻ またやる。シートを出さずにすぐ実行し、「元に戻す」付きトーストを出す。指を動かすと背景にアイコン（✓／↻）が見え、一定距離を超えたら確定</td><td class="st"><span class="b tbd">仮</span></td></tr>
+<tr><td class="id">D-6</td><td>行の中のタグ（タップで絞り込み、L-6）と🔗（タップでURLを開く）は、行のタップより優先する。タグは見た目が小さくても、指で押せる大きさの当たり判定を取る</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">D-7</td><td>PC：行をクリックすると小さなメニュー（完了／またやる／編集）。行にマウスを乗せると右端に ✓ ↻ ✎ のボタンが出る</td><td class="st"><span class="b tbd">仮</span></td></tr>
+</table>
+
+<h3>2.5 履歴（サブ機能）</h3>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">H-1</td><td>日付ごとの完了一覧</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">H-2</td><td>誤って付けた完了記録を消せる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">H-3</td><td>完了済みの単発項目をリストに戻せる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">H-4</td><td>積み上げ時間（5分項目＝5分、時間あり項目＝60分）を「東京からどこまで行けたか」で表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">H-5</td><td>通算日数・最高連続日数・訪問スタンプのカレンダー</td><td class="st"><span class="b ok">確定</span></td></tr>
+</table>
+<p>積み上げ時間の換算（目安。所要時間の値は実装時に公開時刻表で確定 <span class="b tbd">仮</span>）</p>
+<table>
+<tr><th>積み上げ</th><th>乗り物</th><th>表示例</th></tr>
+<tr><td>〜1時間</td><td>山手線（1周 約1時間）</td><td>「山手線で◯駅分」</td></tr>
+<tr><td>1〜5時間</td><td>東海道・山陽新幹線（東京→新大阪 約2時間半、→博多 約5時間）</td><td>「新幹線なら東京から広島の手前まで来ました」</td></tr>
+<tr><td>5時間〜</td><td>飛行機（東京→ホノルル 約7時間、→ニューヨーク 約13時間…）</td><td>「飛行機ならホノルルを越えました」</td></tr>
+<tr class="later"><td colspan="2">出発地を選べるようにする</td><td><span class="b later">後回し</span></td></tr>
+</table>
+
+<h3 id="sharetoday">2.5.1 今日やったことのシェア（最後に作る）</h3>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">S-1</td><td>履歴画面に「今日やったことをシェア」ボタン。「今日」は朝4時区切り</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">S-2</td><td>シェアの前に確認画面を出し、項目ごとにチェックを付け外しできる。<b>仕事・学校の項目は、初回だけオフ</b>（仕事の内容をうっかり外に出さないため）。<b>その後は前回の選択（仕事・学校をオンにしたか）を覚えておく</b>。勉強したことをシェアしたい学生は、一度オンにすれば次からもオンになる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">S-3</td><td>文章でシェアする。例：<br><code>今日やったこと（11/29）</code><br><code>✓ 確定申告の書類を集める</code><br><code>↻ ストレッチ</code><br><code>#やるぞリスト</code><br><code>https://sakuichi.github.io/yaruzo-list/</code><br>文末にハッシュタグとアプリのURLを付ける</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">S-4</td><td>iPhone・Androidは端末の共有メニュー（Web Share API）で LINE・X・メモなどへ送る。共有メニューがない環境（PCの一部）はクリップボードにコピー</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">S-5</td><td>アプリ自身はどこにも送信しない。送り先を選んで送るのはユーザー本人（N-1 とは矛盾しない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">S-7</td><td>写真付きのシェアは P-8 を参照（写真の機能と同じ段階8で作る）。送り先のアプリによっては、文章と写真が別々のメッセージになったり、文章が省かれたりする</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">S-6</td><td>画像カード（積み上げ時間・連続日数入り）でシェア</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h3 id="preset">2.6 タグのプリセット</h3>
+<p>動詞ではなくカテゴリーで持つ。タグの候補には、項目の分野のプリセットだけを出す（「学び」は両方の分野に入れる）。</p>
+<table>
+<tr><th>分野</th><th>プリセット</th></tr>
+<tr><td>仕事・学校</td><td><div class="tags"><span class="tag">企画</span><span class="tag">資料</span><span class="tag">調査</span><span class="tag">連絡</span><span class="tag">改善</span><span class="tag">整理</span><span class="tag">学び</span><span class="tag">課題</span></div></td></tr>
+<tr><td>プライベート</td><td><div class="tags"><span class="tag">健康</span><span class="tag">お金</span><span class="tag">暮らし</span><span class="tag">趣味</span><span class="tag">おでかけ</span><span class="tag">買い物</span><span class="tag">人づきあい</span><span class="tag">学び</span></div></td></tr>
+</table>
+
+<h3 id="photo">2.5.2 完了時の写真（優先度：低）</h3>
+<p>やったことの記録に写真を1枚添えられるようにする。完了の操作が重くならないよう、写真は「あとから付けてもいい」ものとして扱う。</p>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">P-1</td><td>写真を付ける入口：①完了トーストの「📷」ボタン ②履歴の各記録の「📷 追加」。完了シートやスワイプの流れには入れない（完了を速く保つため）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-2</td><td>その場で撮る／アルバムから選ぶ（端末標準の選択画面を使う。iPhoneのホーム画面版でも動く）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-3</td><td>1件の記録につき1枚。保存前に長辺1280px程度に縮小（1枚あたり約200KBが目安）し、一覧用の小さなサムネイルも作る</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-4</td><td><b>写真の位置情報（撮影場所）などの付加情報は、保存時に取り除く</b>。シェアや将来のバックアップで撮影場所が漏れないようにするため</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-5</td><td>保存先は IndexedDB（DB名 <code>yaruzo-list</code>）。localStorage（約5MBを全アプリで共有）には入らないため。記録には写真のIDだけを持たせる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-6</td><td>履歴にサムネイルを表示し、タップで大きく表示。写真だけを削除できる。記録を消したら写真も消す（項目を消しても、記録と写真は残る）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-7</td><td>設定画面に写真の枚数と使用容量を表示（例：「写真 32枚・6MB」）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-9</td><td>アプリ内で撮った写真は、このアプリの中にしか残らない。案内文で「残したい写真はアルバムから選ぶのがおすすめ」と伝える。写真の大きい表示画面に、共有メニュー経由で写真アプリに保存するボタンを置く</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">P-8</td><td>「今日やったこと」のシェアに写真も含める。シェア前の確認画面で、写真ごとにも付け外しできる（仕事・学校の項目の写真のオン・オフは S-2 と同じ扱い）。写真は位置情報を取り除いたもの（P-4）を送る。PCなど写真を共有メニューで送れない環境では、文章だけをコピーする</td><td class="st"><span class="b ok">確定</span></td></tr>
+</table>
+
+<h2 id="theme">3. テーマ（長期目標）</h2>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">T-1</td><td>呼び名は「テーマ」。仕事・学校／プライベートそれぞれ1〜3個</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">T-2</td><td>画面上部に、表示中の分野のテーマだけ表示（「すべて」では両方）。畳める</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">T-3</td><td>レベル1：表示と編集だけ。他の機能には影響しない</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">T-4</td><td>未登録のときは「＋ テーマを書く」1行</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">T-5</td><td>レベル2：項目をテーマに紐づけ、テーマで絞り込み・実施回数</td><td class="st"><span class="b later">後回し</span></td></tr>
+<tr class="later"><td class="id">T-6</td><td>レベル3：期間・達成状態（「2026年のテーマ」）</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h2 id="visit">4. ログボ（毎日のあいさつ）</h2>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">V-1</td><td>アプリを開いたら「1日」とカウント（その日初めて開いたとき。PCでタブを開いたまま日付が変わった場合は、画面に戻った時点で数える）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">V-2</td><td>連続日数：<b>おやすみは2日連続まで</b>連続が続く（3日以上空くと新しい連続のスタート）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">V-3</td><td>連続日数は「実際に開いた日」だけを数える（おやすみの日は数を増やさない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">V-4</td><td>途切れても責めない。「新しい連続記録のスタートです」と表示。最高記録と通算日数は残る</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">V-5</td><td>その日初めて開いたとき、上部にあいさつバナー（数秒で消える。画面はふさがない）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td class="id">V-6</td><td>スタンプの絵柄集め</td><td class="st"><span class="b later">後回し</span></td></tr>
+<tr><td class="id">V-7</td><td>プッシュ通知はサーバーが必要なため実装しない</td><td class="st"><span class="b ok">確定</span></td></tr>
+</table>
+<p>あいさつ文言の方針：褒める・受け入れる。責める言葉（「サボり」「途切れました」）は使わない。</p>
+<table>
+<tr><th>場面</th><th>例</th></tr>
+<tr><td>初めて</td><td>「はじめまして。やりたいこと、一緒に進めていきましょう」</td></tr>
+<tr><td>前日も来た</td><td>「今日も来てくれましたね。いい調子です」</td></tr>
+<tr><td>おやすみ明け（連続継続）</td><td>「おかえりなさい。ちゃんと続いてますよ」</td></tr>
+<tr><td>新しい連続のスタート</td><td>「お待ちしていました。今日は1つ眺めるだけでも十分です」</td></tr>
+<tr><td>完了時</td><td>「やりましたね！」「その5分、ちゃんと積み上がってます」</td></tr>
+</table>
+
+<h2 id="onboard">5. 初回体験</h2>
+<table>
+<tr><th>ID</th><th>内容</th><th>状態</th></tr>
+<tr><td class="id">O-1</td><td><b>iPhoneでSafariから開いたとき</b>は、チュートリアルより先にホーム画面追加ガイドを出す（理由は <a href="#share">6</a>）。「Safariのまま使う」も選べる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">O-2</td><td>Androidは「インストール」ボタン、PCは任意で案内</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">O-3</td><td>チュートリアル3ステップ（全ステップでスキップ可、設定から再表示可）
+<ol style="margin:4px 0 0; padding-left:1.4em">
+<li>メインは？［仕事・学校］［プライベート］［両方］→ 最初に開くタブ</li>
+<li>長い目で大事にしたいテーマがあれば（メイン分野について1つ。スキップ可）</li>
+<li>「5分あったらやりたいこと」を1つ登録（「まとめて書く」に切り替え可。<a href="#bulk">2.3.1</a>）</li>
+</ol></td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">O-4</td><td>登録後、完了ボタンに「やったらここをタップ」の吹き出しを1回だけ表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">O-5</td><td>共有から初めて開いた場合は登録を優先し、チュートリアルは次回</td><td class="st"><span class="b ok">確定</span></td></tr>
+</table>
+
+<h2 id="share">6. URLの取り込み（共有）</h2>
+<table>
+<tr><th>端末</th><th>方法</th><th>状態</th></tr>
+<tr><td>Android</td><td>PWAを共有先に登録（Web Share Target）。共有元が渡したタイトル・URLを登録フォームに入れる</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>iPhone</td><td>Webアプリを共有先にする仕組みがiOSにない（ホーム画面に追加しても不可）。代わりに「📋 貼り付けて登録」ボタン（タップでクリップボードのURLを読み取り、URL欄にセット）＋ E-7 の自動判定</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>PC</td><td>E-7 の自動判定</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td>PC</td><td>ブックマークレット（E-11）</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+<ul>
+<li>ページタイトルをアプリが取りに行くことはしない（外部通信になるため）。共有元が渡したときだけ使う。</li>
+</ul>
+<div class="note warn"><b>iPhoneの注意</b>　ホーム画面のWebアプリとSafariでは保存領域が別。Safariで登録したデータはホーム画面版に引き継がれない。そのため O-1 でホーム画面追加を最初に案内する。ショートカットアプリ経由の共有は Safari 側で開いてしまうため採用しない。</div>
+
+<h2 id="settings">7. 設定</h2>
+<table>
+<tr><th>内容</th><th>状態</th></tr>
+<tr><td>配色（L-12）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>チュートリアルの再表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>ホーム画面追加ガイドの再表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>このアプリのデータをすべて削除（<code>yaruzo-list:</code> のキーだけ消す）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr class="later"><td>JSONの書き出し・読み込み（バックアップ）</td><td class="st"><span class="b later">後回し</span></td></tr>
+</table>
+
+<h2 id="order">8. 作る順番</h2>
+<table>
+<tr><th>段階</th><th>内容</th></tr>
+<tr><td>1</td><td>一覧・登録・まとめて登録・編集・削除・完了／またやる・元に戻す・フィルタ・並び順・タグ・URL・保存</td></tr>
+<tr><td>2</td><td>PWA（manifest、Service Worker、ホーム画面追加ガイド、Android共有、iPhone貼り付け）＋ GitHub Actions で公開</td></tr>
+<tr><td>3</td><td>履歴（日付一覧・記録削除・単発の復活・今週やった数・積み上げ換算）</td></tr>
+<tr><td>4</td><td>テーマ（レベル1）、平日・休日（<a href="#weekday">2.2.1</a>）</td></tr>
+<tr><td>5</td><td>ログボ（連続・おやすみ・通算・最高・あいさつバナー・スタンプ）</td></tr>
+<tr><td>6</td><td>チュートリアル</td></tr>
+<tr><td>7</td><td>今日やったことのシェア（<a href="#sharetoday">2.5.1</a>）</td></tr>
+<tr><td>8</td><td>完了時の写真（<a href="#photo">2.5.2</a>）</td></tr>
+<tr class="later"><td>後回し</td><td>JSONバックアップ、お気に入りタグ、タグ管理、ブックマークレット、まとめて登録の行ごと区分切り替え・行内タグ、テーマのレベル2・3、おまかせ、出発地選択、スタンプ絵柄</td></tr>
+</table>
+<p>PWAを2番目にするのは、iPhoneではSafari版とホーム画面版でデータが別になるため。本格的に使い始める前にホーム画面版を用意したい。</p>
+
+<h2 id="risk">9. 既知のリスク</h2>
+<table>
+<tr><th>リスク</th><th>対応</th></tr>
+<tr><td>ブラウザのデータ削除や会社PCのポリシーでデータが消える</td><td>JSONバックアップ（後回し）。実際に消えるようなら優先度を上げる</td></tr>
+<tr><td>iPhoneのSafariで7日間開かないとデータが消える</td><td>ホーム画面版はこの対象外。O-1 で案内する</td></tr>
+<tr><td>localStorageの容量（約5MBを sakuichi.github.io の全アプリで共有）</td><td>履歴は1年で数百KB程度の見込み。足りなくなったらIndexedDBへ移す</td></tr>
+<tr><td>アプリ内で撮った写真は、機種変更やデータ削除のときに一緒に消える</td><td>P-9 の案内と保存ボタン。<code>navigator.storage.persist()</code> で消えにくくするよう要求する</td></tr>
+<tr><td>写真で端末の容量を使う（1枚約200KB。1日1枚で1年 約70MB）</td><td>縮小して保存（P-3）。設定画面で使用量を表示（P-7）。JSONバックアップを作るときは、写真を含めるかを選べるようにする</td></tr>
+</table>
+</main>
+</div>
+</body>
+</html>

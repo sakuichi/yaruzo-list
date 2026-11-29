@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>やるぞリスト デザインの方向性</title>
+<link rel="stylesheet" href="assets/docs.css">
+<link rel="stylesheet" href="assets/design.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.3 1.6.9 2.2-.8 1.7 2.9-1.7 1.6v1.9l1.7 1.6-1.7 2.9-2.2-.8-1.6.9-.5 2.3h-3.4l-.5-2.3-1.6-.9-2.2.8-1.7-2.9 1.7-1.6v-1.9L3.6 8.3l1.7-2.9 2.2.8 1.6-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 5v14M8 19l-3-3M8 19l3-3M16 19V5M16 5l-3 3M16 5l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 7.5V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8v1.7M3.5 12.5h17" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6 9.5V19.5h12V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+</svg>
+<div class="layout">
+<nav class="toc">
+  <div class="title">やるぞリスト</div>
+  <div class="docs">
+    <a href="requirements.html">要件定義</a>
+    <a href="architecture.html">構成図</a>
+    <a href="wireframe.html">ワイヤー</a>
+    <a class="current" href="design.html">デザイン</a>
+  </div>
+  <ol>
+    <li><a href="#base">仕上げの方針</a></li>
+    <li><a href="#tabs">タブの色</a></li>
+    <li><a href="#dock">入力欄（畳める）</a></li>
+    <li><a href="#cvd">色弱への配慮</a></li>
+    <li><a href="#palettes">配色（設定で切り替え）</a></li>
+    <li><a href="#history">検討の経緯</a></li>
+  </ol>
+</nav>
+<main>
+<header class="doc">
+  <h1>やるぞリスト デザインの方向性</h1>
+  <div class="meta">ワイヤーの見た目をもとに仕上げる。<br>最終更新 2026-11-29</div>
+</header>
+
+<h2 id="base">仕上げの方針</h2>
+<table>
+<tr><th>部分</th><th>仕上げ</th></tr>
+<tr><td>全体</td><td>ワイヤーの配置と雰囲気をそのまま使う（あいさつのバナー、テーマの1行、タブ、フィルタ、区分の見出し）</td></tr>
+<tr><td>チェック</td><td>角を丸めた小さな四角（18px）。枠は分野の色、完了すると分野の色で塗りつぶす。押せる範囲は見た目より広く取る</td></tr>
+<tr><td>タブ</td><td><b>タブ自体に色を付ける</b>。手帳のインデックスのように上だけ角を丸めた札にする。選んでいないタブは薄い分野の色、選んだタブは濃い分野の色で塗り、下に同じ色の線を引く（<a href="#tabs">タブの色</a>）</td></tr>
+<tr><td>項目の行</td><td>左に分野の色の帯、背景にごく薄い分野の色。「すべて」タブでは、色に加えて小さなアイコン（仕事・学校＝かばん、プライベート＝家）でも分野を示す</td></tr>
+<tr><td>入力欄</td><td>前回より一回り小さくし、<b>畳めるようにする</b>。畳んだ／開いた状態は前回のものを覚えておく（<a href="#dock">入力欄</a>）</td></tr>
+<tr><td>配色</td><td>初期設定は「青緑と橙」。設定画面で5つの配色から選べる（<a href="#palettes">配色</a>）。どれも色弱の人でも2つの分野を見分けられる組み合わせ（<a href="#cvd">色弱への配慮</a>）</td></tr>
+</table>
+
+<h2 id="tabs">タブの色</h2>
+<p>タブ全体に色を付けるのは、ダサくならない。ただし3つとも濃い色で塗るとうるさくなるので、選んだタブだけを濃くし、ほかは薄い色にとどめる。下の線の色で、いまどの分野を見ているかが分かる。</p>
+<div class="samples">
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption>すべてタブ。選んだ「すべて」は墨色。各行にかばん／家のアイコン。</figcaption></figure>
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--work-solid)"><span class="al">すべて</span><span class="wk on"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>3</span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="tg">#資料</span></div></div></div><div class="it wk"><span class="ck3 done"></span><div class="bd"><span class="t">○○さんに進捗を聞く</span><div class="m"><span class="tg">#連絡</span><span>平日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">勉強会の資料に目を通す</span><div class="m"><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">レポートの構成を考える</span><div class="m"><span class="tg">#課題</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption>仕事・学校タブ。タブ・下の線・行・テーマの帯が青緑にそろう。</figcaption></figure>
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme pv"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--priv-solid)"><span class="al">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv on"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>3</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">美術館に行く</span><div class="m"><span class="tg">#おでかけ</span><span>休日</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption>プライベートタブ。橙にそろう。</figcaption></figure>
+</div>
+
+<h2 id="dock">入力欄（畳める）</h2>
+<p>入力欄を開いた状態は、前回より一回り小さくした（入力欄と「追加」は高さ40px）。右端の「⌄」で畳め、畳んだ状態からは「＋」で開く。開いた／畳んだ状態は前回のものを覚えておく。畳んだときの形は2案のうち、<b>案1（右下の丸い「＋」）を採用</b>。</p>
+<div class="samples">
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div></div>
+  <div class="dk"><div class="r1"><div class="fld">やりたいことを書く</div><div class="add">追加</div><div class="cls"><svg width="20" height="20"><use href="#i-down"/></svg></div></div><div class="r2"><div class="sz"><span class="on">5分</span><span>時間</span></div><span class="tb">＋詳細</span><span class="tb">貼り付け</span><span class="tb">まとめて</span></div><div class="ar"><span>分野</span><span class="o wk"><svg width="12" height="12"><use href="#i-bag"/></svg>仕事・学校</span><span class="o pv on"><svg width="12" height="12"><use href="#i-home"/></svg>プライベート</span></div></div>
+  <div class="home"><i></i></div>
+</div><figcaption>開いた状態。「⌄」で畳む。すべてタブのときだけ分野の行が出る。</figcaption></figure>
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>採用</b>　畳んだ状態（案1）：右下の丸い「＋」。リストを最も広く使える。リストの最後の行が隠れないよう、下に余白を空ける。</figcaption></figure>
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div></div>
+  <div class="slim"><div><b>＋</b>やりたいことを追加</div></div>
+  <div class="home"><i></i></div>
+</div><figcaption>畳んだ状態（案2）：下端の細いバー。何をするボタンかが文字で分かり、親指が届きやすい。</figcaption></figure>
+</div>
+<table>
+<tr><th>押しやすさで気をつけること</th><th>対応</th></tr>
+<tr><td>iPhoneのホームバーと重なる</td><td>ホームバーの分の余白を必ず空ける（<code>env(safe-area-inset-bottom)</code>）</td></tr>
+<tr><td>見た目を小さくしたぶん押しにくくなる</td><td>見た目は小さくても、押せる範囲は高さ40px前後を確保する（文字の周りに見えない余白を取る）</td></tr>
+<tr><td>隣のボタンを押してしまう</td><td>「5分/時間」は左、「＋詳細・貼り付け・まとめて」は右にまとめ、間を空ける</td></tr>
+<tr><td>文字を入力すると画面が拡大される（iPhone）</td><td>入力欄の文字は16px相当にする</td></tr>
+</table>
+
+<h2 id="cvd">色弱への配慮</h2>
+<ul>
+<li><b>色だけに頼らない</b>：タブには分野名とアイコン、すべてタブの行にもアイコンを付け、色が見分けにくくても分野が分かるようにする。</li>
+<li><b>見分けやすい組み合わせだけを使う</b>：P型・D型（赤と緑が見分けにくい。日本人男性の約5%）とT型（青と黄が見分けにくい）の見え方をシミュレーションし、2色の差（色差。数字が大きいほど見分けやすい）を測った。P型・D型では60以上、T型では40以上のものだけを使う（T型は非常にまれで、分野名とアイコンでも区別できるため）。最初の5パターンのうち、基準を満たしたのは「青緑と橙」だけだった。</li>
+<li><b>濃さの基準</b>：文字に使う色は白地とのコントラスト比4.5以上、チェックの枠や帯は3以上になるよう、自動で濃さを調整している。</li>
+</ul>
+<table>
+<tr><th>配色</th><th>仕事・学校</th><th>プライベート</th><th>一般の色覚</th><th>P型</th><th>D型</th><th>T型</th><th>最小</th></tr>
+<tr><td>青緑と橙</td><td><code>#1F7A8C</code></td><td><code>#E08A1E</code></td><td>95</td><td>79</td><td>88</td><td>86</td><td><b>79</b></td></tr><tr><td>深青緑と柿</td><td><code>#13606E</code></td><td><code>#E0702A</code></td><td>93</td><td>64</td><td>80</td><td>95</td><td><b>64</b></td></tr><tr><td>浅葱と黄土</td><td><code>#2A8FA6</code></td><td><code>#C9952B</code></td><td>86</td><td>79</td><td>84</td><td>70</td><td><b>70</b></td></tr><tr><td>藍と橙</td><td><code>#2F5DA8</code></td><td><code>#E08A1E</code></td><td>114</td><td>109</td><td>117</td><td>83</td><td><b>83</b></td></tr><tr><td>群青と朱</td><td><code>#1F4FB0</code></td><td><code>#E0582B</code></td><td>113</td><td>97</td><td>116</td><td>104</td><td><b>97</b></td></tr><tr><td>空色と橙</td><td><code>#2F8FCF</code></td><td><code>#E07B1A</code></td><td>111</td><td>99</td><td>109</td><td>96</td><td><b>96</b></td></tr><tr><td>青と山吹</td><td><code>#2B63C6</code></td><td><code>#D9A21B</code></td><td>129</td><td>126</td><td>132</td><td>70</td><td><b>70</b></td></tr><tr><td>紺と芥子</td><td><code>#2C3F7A</code></td><td><code>#C8A22A</code></td><td>107</td><td>108</td><td>108</td><td>63</td><td><b>63</b></td></tr>
+</table>
+<p>参考：前回の案の最小値は、藍と若竹 20、紺と桃 32、藤と萌黄 26、灰青と灰緑 16（いずれもどれかの見え方で見分けにくい）。</p>
+
+<h2 id="palettes">配色（設定で切り替え）</h2>
+<p>初期設定は「標準（青緑と橙）」。設定画面で、方向性の違う5つから選べるようにする。仕事・学校の色が青緑・青・緑・紫・茶とばらけるように選んだ。</p>
+<table>
+<tr><th>設定での名前</th><th>色</th><th>方向性</th><th>P型・D型の色差（最小）</th><th>T型の色差</th></tr>
+<tr><td>標準（初期設定）</td><td>青緑と橙</td><td>明るく元気</td><td>79</td><td>86</td></tr>
+<tr><td>くっきり</td><td>群青と朱</td><td>いちばん見分けやすく、メリハリが強い</td><td>97</td><td>104</td></tr>
+<tr><td>森</td><td>深緑と山吹</td><td>青を使わない組み合わせ</td><td>62</td><td>70</td></tr>
+<tr><td>華やか</td><td>紫と山吹</td><td>紫を使った、いちばん華やかな組み合わせ</td><td>116</td><td>45</td></tr>
+<tr><td>ナチュラル</td><td>茶と空色</td><td>仕事・学校は机の茶色、プライベートは空の色</td><td>77</td><td>69</td></tr>
+</table>
+<p>基準：P型・D型（日本人男性の約5%）は色差60以上。T型（数万人に1人程度）は40以上。T型の基準を緩めたのは、タブの分野名とアイコンで、色だけに頼らず分野が分かるようにしているため。</p>
+<div class="samples">
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>標準</b>（青緑と橙：仕事・学校 <code>#1F7A8C</code>／プライベート <code>#E08A1E</code>）<br>明るく元気。初期設定</figcaption></figure>
+<figure><div class="app w3 t5">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>くっきり</b>（群青と朱：仕事・学校 <code>#1F4FB0</code>／プライベート <code>#E0582B</code>）<br>いちばん見分けやすく、メリハリが強い</figcaption></figure>
+<figure><div class="app w3 t10">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>森</b>（深緑と山吹：仕事・学校 <code>#2E6B4F</code>／プライベート <code>#E0A82E</code>）<br>青を使わない組み合わせ。木々と木漏れ日のような落ち着き</figcaption></figure>
+<figure><div class="app w3 t11">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>華やか</b>（紫と山吹：仕事・学校 <code>#7B4FB0</code>／プライベート <code>#D9A21B</code>）<br>紫を使った、いちばん華やかな組み合わせ</figcaption></figure>
+<figure><div class="app w3 t9">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>ナチュラル</b>（茶と空色：仕事・学校 <code>#8A5A2B</code>／プライベート <code>#2E8FD6</code>）<br>仕事・学校は机の茶色、プライベートは空の色。温かみがある</figcaption></figure>
+</div>
+<details>
+<summary>候補にした8パターンを見る</summary>
+<div class="samples">
+<figure><div class="app w3 t1">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>青緑と橙</b>　いちばん気に入ってもらえた組み合わせ。明るく元気</figcaption></figure>
+<figure><div class="app w3 t2">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>深青緑と柿</b>　青緑と橙を一段深く、落ち着かせた版</figcaption></figure>
+<figure><div class="app w3 t3">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>浅葱と黄土</b>　青緑と橙をやわらかく、くすませた版</figcaption></figure>
+<figure><div class="app w3 t4">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>藍と橙</b>　仕事側を藍に。きりっとした印象</figcaption></figure>
+<figure><div class="app w3 t5">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>群青と朱</b>　最も見分けやすい。メリハリが強い</figcaption></figure>
+<figure><div class="app w3 t6">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>空色と橙</b>　軽やかで明るい</figcaption></figure>
+<figure><div class="app w3 t7">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>青と山吹</b>　青と黄。色弱の配慮でよく使われる定番の組み合わせ</figcaption></figure>
+<figure><div class="app w3 t8">
+  <div class="h"><div class="name">やるぞリスト<small>やりたいことリスト</small></div><div class="tools"><span><svg width="22" height="22"><use href="#i-cal"/></svg></span><span><svg width="22" height="22"><use href="#i-gear"/></svg></span></div></div>
+  <div class="banner">今日も来てくれましたね。いい調子です<span>連続12日目</span></div>
+  <div class="theme wk"><i></i><span>テーマ</span><b>後輩が頼れる存在になる</b><svg width="15" height="15"><use href="#i-down"/></svg></div>
+  <div class="tabs3" style="--on-line:var(--ink)"><span class="al on">すべて</span><span class="wk"><svg width="13" height="13"><use href="#i-bag"/></svg>仕事・学校</span><span class="pv"><svg width="13" height="13"><use href="#i-home"/></svg>プライベート</span></div>
+  <div class="flt"><span class="chip on">すべて</span><span class="chip">5分</span><span class="chip">時間あり</span><span class="r">今週 5件</span></div>
+  <div class="lst"><div class="sec"><span>5分あったらやること</span><span>4</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">確定申告の書類を集める</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#お金</span></div></div></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">気になってた記事を読む</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#学び</span></div></div><span class="lk"><svg width="15" height="15"><use href="#i-link"/></svg></span></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">議事録テンプレを直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#資料</span></div></div></div><div class="it pv"><span class="ck3 done"></span><div class="bd"><span class="t">ストレッチ</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#健康</span><span>またやる　最終 今日</span></div></div></div><div class="sec"><span>時間があったらやること</span><span>2</span></div><div class="it pv"><span class="ck3"></span><div class="bd"><span class="t">本棚の整理</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-home"/></svg></span><span class="tg">#暮らし</span><span>休日</span></div></div></div><div class="it wk"><span class="ck3"></span><div class="bd"><span class="t">業務フロー図を描き直す</span><div class="m"><span class="ai"><svg width="12" height="12"><use href="#i-bag"/></svg></span><span class="tg">#改善</span></div></div></div><div class="pad"></div></div>
+  <div class="fab"><svg width="24" height="24"><use href="#i-plus"/></svg></div>
+  <div class="home"><i></i></div>
+</div><figcaption><b>紺と芥子</b>　渋く大人っぽい</figcaption></figure>
+</div>
+
+</details>
+
+<h2 id="history">検討の経緯</h2>
+<details>
+<summary>前回までの案A（路線図）・案B（言葉と余白）・案C（5分と時間で形を変える）を見る</summary>
+<p>案Aは「項目が順番につながって見える」「積み上げ表示に寄りすぎ」、案B・案Cは比較のうえ、ワイヤーの見た目をもとに仕上げる方針になった。チェックの形と画面下部の入力欄は、案Bから一部を取り入れている。</p>
+<h3>3案の比較</h3>
+<table class="pick-table">
+<tr><th>案</th><th>主役</th><th>良いところ</th><th>気になるところ</th></tr>
+<tr><td>B 言葉と余白（推奨）</td><td>画面上部の大きなあいさつの一文（「おかえりなさい。」など）。リストはチェックと文字だけの静かな行</td><td>他のToDoアプリにない「迎えてくれる」感じが出る。リストは素直で、スワイプなどの操作とも相性がよい</td><td>あいさつの分だけリストが下がる。<b>要件の変更が1つ要る</b>：あいさつを「数秒で消えるバナー」から「その日の見出し（スクロールすると隠れる）」に変える</td></tr>
+<tr><td>C 5分と時間で形を変える</td><td>5分の項目は2列の小さな札、時間ありは横長の行。見た目の大きさで所要時間が分かる</td><td>「隙間時間に1つ選ぶ」が一目で分かる。5分の項目が多くても1画面に収まる</td><td>札は横に並ぶため、<b>スワイプ操作が5分の項目では使いにくい</b>（時間ありの行だけになる）。長いタイトルは2行で切れる</td></tr>
+<tr><td>A 路線図（前回）</td><td>分野の色の縦線と、駅に見立てたチェック</td><td>分野が色で分かる</td><td>項目が順番につながって見える。積み上げ表示に寄りすぎ</td></tr>
+</table>
+
+<h3>案B 言葉と余白</h3>
+<p>色は墨と、<b>山吹色を1色だけ</b>。山吹は「完了のしるし」と「あいさつの小さな印」にしか使わない。分野は「すべて」タブのときだけ、小さな四角で示す（仕事・学校＝鈍い青、プライベート＝鈍い緑）。</p>
+<div class="swatches">
+  <div class="swatch"><i style="background:#ffffff;border-bottom:1px solid #e4e7ec"></i><div>紙<br><code>#FFFFFF</code></div></div>
+  <div class="swatch"><i style="background:#f1f3f6"></i><div>地（入力欄）<br><code>#F1F3F6</code></div></div>
+  <div class="swatch"><i style="background:#2a2e35"></i><div>墨（文字・主ボタン）<br><code>#2A2E35</code></div></div>
+  <div class="swatch"><i style="background:#f0b323"></i><div>山吹（完了のしるし）<br><code>#F0B323</code></div></div>
+  <div class="swatch"><i style="background:#56688f"></i><div>仕事・学校の印<br><code>#56688F</code></div></div>
+  <div class="swatch"><i style="background:#5f9a72"></i><div>プライベートの印<br><code>#5F9A72</code></div></div>
+</div>
+<div class="samples">
+<figure>
+<div class="app pb">
+  <div class="b-top"><span>11月29日（土）</span><div class="tools"><svg width="22" height="22"><use href="#i-cal"/></svg><svg width="22" height="22"><use href="#i-gear"/></svg></div></div>
+  <div class="b-hello"><h2>今日も来てくれましたね。<br>いい調子です。</h3><p><i></i>連続12日目</p></div>
+  <div class="b-theme"><span>テーマ</span><b>後輩が頼れる存在になる</b><span>ほか2件</span><svg width="16" height="16"><use href="#i-down"/></svg></div>
+  <div class="b-tabs"><span class="on">すべて</span><span>仕事・学校</span><span>プライベート</span></div>
+  <div class="b-filter"><span class="on">すべて</span><span>5分</span><span>時間あり</span><span class="r">今週 5件</span><svg width="16" height="16"><use href="#i-sort"/></svg></div>
+  <div class="b-list">
+    <div class="b-sec"><span>5分あったらやること</span><span>4</span></div>
+    <div class="b-row"><span class="b-box"></span><div><span class="t">確定申告の書類を集める</span><div class="m"><span class="area" style="--c:var(--private)">プライベート</span><span>#お金</span></div></div></div>
+    <div class="b-row"><span class="b-box"></span><div><span class="t">気になってた記事を読む</span><div class="m"><span class="area" style="--c:var(--private)">プライベート</span><span>#学び</span></div></div><span class="ic"><svg width="16" height="16"><use href="#i-link"/></svg></span></div>
+    <div class="b-row"><span class="b-box"></span><div><span class="t">議事録テンプレを直す</span><div class="m"><span class="area" style="--c:var(--work)">仕事・学校</span><span>#資料</span></div></div></div>
+    <div class="b-row"><span class="b-box done"></span><div><span class="t">ストレッチ</span><div class="m"><span>またやる</span><span>#健康</span><span>最終 今日</span></div></div></div>
+  </div>
+  <div class="b-dock">
+    <div class="row"><div class="field">やりたいことを書く</div><div class="go">追加</div></div>
+    <div class="opts"><span class="on">5分</span><span>時間</span><span class="sep">＋詳細</span><span>貼り付け</span><span>まとめて</span></div>
+  </div>
+</div>
+<figcaption>一覧。上の一文はその日のあいさつで、スクロールすると隠れる。完了した「ストレッチ」は山吹のしるし。</figcaption>
+</figure>
+
+<figure>
+<div class="app pb">
+  <div class="b-top"><span style="display:flex;gap:6px;align-items:center;color:var(--ink)"><svg width="18" height="18"><use href="#i-back"/></svg>戻る</span><span></span></div>
+  <div class="b-hello"><h2>振り返り</h3></div>
+  <div class="b-stat">連続 <b>12</b> 日目。通算 <b>40</b> 日、これまでの最高は <b>20</b> 日です。今週は <b>6</b> 件やりました。</div>
+  <div class="b-trip">積み上げ 3時間25分。新幹線なら、東京から広島の手前まで来ました。<small>5分の項目は5分、時間ありは1時間として計算</small></div>
+  <div class="b-cal">
+    <span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span>
+    <span class="d">17</span><span class="d v">18</span><span class="d v">19</span><span class="d">20</span><span class="d v">21</span><span class="d v">22</span><span class="d v">23</span>
+    <span class="d v">24</span><span class="d v">25</span><span class="d">26</span><span class="d v">27</span><span class="d v">28</span><span class="d today">29</span><span class="d">30</span>
+  </div>
+  <div class="b-day">今日</div>
+  <div class="b-log"><span class="tm">7:40</span><span>ストレッチ</span><span class="k">またやる</span></div>
+  <div class="b-log"><span class="tm">7:12</span><span>確定申告の書類を集める</span><span class="k">完了</span></div>
+  <div class="b-day">11月28日（金）</div>
+  <div class="b-log"><span class="tm">12:30</span><span>議事録テンプレを直す</span><span class="k">完了</span></div>
+</div>
+<figcaption>振り返り。積み上げの換算は1行の文章にとどめた。カレンダーは開いた日に薄い山吹の色が付く。</figcaption>
+</figure>
+</div>
+
+<h3>案C 5分と時間で形を変える</h3>
+<p>「5分あったらやること」は手のひらに乗る小さな札として2列に並べ、「時間があったらやること」は横長の行にする。大きさの違いで所要時間が伝わる。主な色は紺。分野は札の上辺・行の左辺の色で示す（仕事・学校＝紺、プライベート＝弁柄）。</p>
+<div class="swatches">
+  <div class="swatch"><i style="background:#f4f5f7"></i><div>地<br><code>#F4F5F7</code></div></div>
+  <div class="swatch"><i style="background:#ffffff;border-bottom:1px solid #e1e4ea"></i><div>札・行<br><code>#FFFFFF</code></div></div>
+  <div class="swatch"><i style="background:#1f2532"></i><div>墨<br><code>#1F2532</code></div></div>
+  <div class="swatch"><i style="background:#2b4c9b"></i><div>紺（主ボタン・仕事・学校）<br><code>#2B4C9B</code></div></div>
+  <div class="swatch"><i style="background:#c2572e"></i><div>弁柄（プライベート）<br><code>#C2572E</code></div></div>
+</div>
+<div class="samples">
+<figure>
+<div class="app pc">
+  <div class="c-top"><div class="logo">やるぞリスト</div><div class="tools"><svg width="22" height="22"><use href="#i-cal"/></svg><svg width="22" height="22"><use href="#i-gear"/></svg></div></div>
+  <div class="c-hello">今日も来てくれましたね。<span>連続12日目</span></div>
+  <div class="c-tabs"><span class="on">すべて</span><span>仕事・学校</span><span>プライベート</span></div>
+  <div class="c-list">
+    <div class="c-sec"><b>5分あったら</b><span>4件</span><span class="r">今週 5件</span></div>
+    <div class="c-tiles">
+      <div class="c-tile" style="--c:var(--private)"><span class="t">確定申告の書類を集める</span><span class="m">#お金</span></div>
+      <div class="c-tile" style="--c:var(--private)"><span class="t">気になってた記事を読む</span><span class="m">#学び <svg width="13" height="13"><use href="#i-link"/></svg></span></div>
+      <div class="c-tile" style="--c:var(--work)"><span class="t">議事録テンプレを直す</span><span class="m">#資料</span></div>
+      <div class="c-tile done"><span class="t">ストレッチ</span><span class="m">またやる・最終 今日</span></div>
+    </div>
+    <div class="c-sec"><b>時間があったら</b><span>2件</span></div>
+    <div class="c-rows">
+      <div class="c-row" style="--c:var(--private)"><div><span class="t">本棚の整理</span><span class="m">#暮らし　休日</span></div><span class="ring"></span></div>
+      <div class="c-row" style="--c:var(--work)"><div><span class="t">業務フロー図を描き直す</span><span class="m">#改善</span></div><span class="ring"></span></div>
+    </div>
+  </div>
+  <div class="c-dock">
+    <div class="row"><div class="size"><span class="on">5分</span><span>時間</span></div><div class="field">やりたいことを書く</div><div class="go">追加</div></div>
+    <div class="opts"><span>＋詳細</span><span>貼り付け</span><span>まとめて</span><span class="r">プライベート</span></div>
+  </div>
+</div>
+<figcaption>一覧。札はタップで完了シート。時間ありの行は右の丸で完了。5分の項目が多くても一画面に収まる。</figcaption>
+</figure>
+</div>
+
+<h3>案A 路線図（前回）</h3>
+<p>比較のために残す。項目を線でつなぐため順番があるように見えること、積み上げ表示に寄りすぎていることから、推奨から外した。</p>
+<div class="samples">
+<figure>
+<div class="app">
+  <div class="bar">
+    <div class="logo">やるぞリスト<small>やりたいことリスト</small></div>
+    <div class="tools"><svg width="22" height="22"><use href="#i-cal"/></svg><svg width="22" height="22"><use href="#i-gear"/></svg></div>
+  </div>
+  <div class="hello"><div class="stampmark"><b class="num">12</b><i>日目</i></div><div>今日も来てくれましたね。いい調子です</div></div>
+  <div class="tabs"><span class="on">すべて</span><span class="w">仕事・学校</span><span class="p">プライベート</span></div>
+  <div class="filters"><div class="seg"><span class="on">すべて</span><span>5分</span><span>時間あり</span></div><span class="week">今週 <span class="num">5</span>件</span></div>
+  <div class="list">
+    <div class="section"><span>5分あったらやること</span><span class="num">4</span></div>
+    <div class="stop p first"><div class="rail"><span class="dot"></span></div><div class="body"><span class="t">確定申告の書類を集める</span><div class="meta"><span>#お金</span></div></div><div class="aside"></div></div>
+    <div class="stop p"><div class="rail"><span class="dot"></span></div><div class="body"><span class="t">気になってた記事を読む</span><div class="meta"><span>#学び</span></div></div><div class="aside"><svg width="16" height="16"><use href="#i-link"/></svg></div></div>
+    <div class="stop w"><div class="rail"><span class="dot"></span></div><div class="body"><span class="t">議事録テンプレを直す</span><div class="meta"><span>#資料</span></div></div><div class="aside"></div></div>
+    <div class="stop p last"><div class="rail"><span class="dot"></span></div><div class="body"><span class="t">ストレッチ</span><div class="meta"><span class="again">またやる</span><span>#健康</span></div></div><div class="aside"></div></div>
+  </div>
+  <div class="dock">
+    <div class="row"><div class="size"><span class="on">5分</span><span>時間</span></div><div class="field">やりたいことを書く</div><div class="go">追加</div></div>
+    <div class="more"><span>＋詳細</span><span>貼り付け</span><span>まとめて登録</span><span class="area">プライベート</span></div>
+  </div>
+</div>
+<figcaption>案A：一覧。</figcaption>
+</figure>
+</div>
+
+</details>
+</main>
+</div>
+</body>
+</html>
