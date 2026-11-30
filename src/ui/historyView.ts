@@ -1,6 +1,8 @@
-// 振り返りの画面（要件 H-1〜H-4・L-7）。右上の📅から全画面で開く。
+// 振り返りの画面（要件 H-1〜H-5・L-7）。右上の📅から全画面で開く。
 // 記録の行を押すと下からシートが出る。ボタンは場面で書く：もう一度やる／間違えて完了にした／記録も項目も消す（2026-11-30 の案1）。
+import { logicalDay } from '../domain/day';
 import { countThisWeek, groupByDay, totalMinutes } from '../domain/history';
+import { monthGrid, visitStats } from '../domain/visits';
 import { isLatestLog } from '../domain/logs';
 import { formatTotal, tripSentence } from '../domain/trip';
 import type { AppState, Item, Log } from '../domain/types';
@@ -49,8 +51,35 @@ function choicesFor(state: AppState, log: Log): LogChoices {
   return { item, completedOnce: log.kind === 'once' && !!item && !item.active, latest: isLatestLog(state.logs, log) };
 }
 
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+/** 訪問のカレンダー（要件 H-5）。開いた日に印、今日は枠。週の始まりは設定に従う */
+function calendarHtml(year: number, month: number, today: string, days: string[], weekStart: 0 | 1, isCurrent: boolean): string {
+  const head = Array.from({ length: 7 }, (_, i) => `<span class="wd" data-testid="history-cal-weekday">${WEEKDAYS[(i + weekStart) % 7]}</span>`).join('');
+  const cells = monthGrid(year, month, weekStart, days)
+    .flat()
+    .map((c) =>
+      c
+        ? `<span class="cd${c.visited ? ' on' : ''}${c.day === today ? ' today' : ''}" data-testid="history-cal-day" data-day="${c.day}" data-visited="${c.visited}"${
+            c.day === today ? ' data-today="true"' : ''
+          } aria-label="${month}月${c.date}日${c.visited ? '　開いた日' : ''}${c.day === today ? '（今日）' : ''}">${c.date}</span>`
+        : '<span class="cd blank" aria-hidden="true"></span>',
+    )
+    .join('');
+  return `<div class="cal" data-testid="history-calendar">
+    <div class="cal-head"><button type="button" class="cal-nav" data-testid="history-cal-prev" aria-label="前の月">‹</button><span class="cal-month" data-testid="history-cal-month">${year}年${month}月</span><button type="button" class="cal-nav" data-testid="history-cal-next" aria-label="次の月"${
+      isCurrent ? ' disabled' : ''
+    }>›</button></div>
+    <div class="cal-grid">${head}${cells}</div>
+    <p class="cal-note"><i></i>開いた日</p>
+  </div>`;
+}
+
 export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): HistoryView {
   let state: AppState | null = null;
+  let lastNow = new Date();
+  /** カレンダーで今月から何か月前を見ているか（0＝今月）。記録しない */
+  let monthBack = 0;
   behind.inert = true;
   const view = document.createElement('div');
   view.className = 'history';
@@ -78,6 +107,15 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   view.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-testid="history-close"]')) return close();
+    // カレンダーの月を移る（今月より先には進まない）
+    const nav = t.closest<HTMLButtonElement>('[data-testid="history-cal-prev"], [data-testid="history-cal-next"]');
+    if (nav && !nav.disabled && state) {
+      const prev = nav.dataset.testid === 'history-cal-prev';
+      monthBack = Math.max(0, monthBack + (prev ? 1 : -1));
+      api.render(state, lastNow);
+      view.querySelector<HTMLElement>(`[data-testid="${nav.dataset.testid}"]`)?.focus();
+      return;
+    }
     const row = t.closest<HTMLElement>('[data-testid="history-log"]');
     const log = row && state?.logs.find((l) => l.id === row.dataset.id);
     if (log && state) {
@@ -90,13 +128,21 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   document.body.append(view);
   (view.querySelector('[data-testid="history-close"]') as HTMLButtonElement).focus();
 
-  return {
+  const api: HistoryView = {
     close,
     render(next, now) {
       state = next;
+      lastNow = now;
       const p = next.prefs;
       const week = countThisWeek(next.logs, now, p.dayStartHour, p.weekStart);
-      let html = `<p class="stat" data-testid="history-week">今週は <b>${week}</b> 件やりました。</p>`;
+      // 連続・通算・最高（要件 H-5・V-2〜V-4）。「今週は…」の行は今までどおり残す
+      const today = logicalDay(now, p.dayStartHour);
+      const v = visitStats(next.visit.days, today);
+      let html = `<p class="stat" data-testid="history-visit">連続 <b>${v.streak}</b> 日目。通算 <b>${v.total}</b> 日、これまでの最高は <b>${v.best}</b> 日です。</p>`;
+      html += `<p class="stat" data-testid="history-week">今週は <b>${week}</b> 件やりました。</p>`;
+      const [ty, tm] = today.split('-').map(Number);
+      const shown = new Date(ty, tm - 1 - monthBack, 1);
+      html += calendarHtml(shown.getFullYear(), shown.getMonth() + 1, today, next.visit.days, p.weekStart, monthBack === 0);
       if (next.logs.length === 0) {
         html += `<p class="empty" data-testid="history-empty">まだ記録がありません。やったらここに並びます</p>`;
       } else {
@@ -115,6 +161,7 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
       body.innerHTML = html;
     },
   };
+  return api;
 }
 
 /** 記録を押したときのシート：もう一度やる／間違えて完了にした（項目が削除済みなら「この記録を消す」）／記録も項目も消す／やめる */

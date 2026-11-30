@@ -312,3 +312,26 @@ body.dock-open .avoid-slot { padding-bottom: max(calc(96px + var(--safe-bottom))
 .avoid-graduated { margin-top: 10px; }
 .row.av .body { text-align: left; }
 .row.av .meta { display: flex; }
+
+/* ---- 段階5：あいさつの帯（要件 V-5）。ヘッダーのすぐ下に、一覧に重ねて出す。
+   消えても一覧の位置が動かないように（押し間違えを防ぐため。2026-11-30 のユーザーの依頼）。高さ0の置き場所に浮かせる ---- */
+.banner-slot { position: relative; height: 0; z-index: 12; }
+.greeting { position: absolute; top: 0; left: 14px; right: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ground); border: 1px solid var(--rule); box-shadow: 0 4px 14px rgba(38, 42, 49, .16); font-size: 12.5px; cursor: pointer; animation: greeting-in .25s ease; }
+.greeting-text { min-width: 0; overflow-wrap: anywhere; }
+.greeting-sub { flex: none; color: var(--mute); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+@keyframes greeting-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .greeting { animation: none; } }
+
+/* ---- 段階5：振り返りの訪問のカレンダー（要件 H-5。色を増やさず墨色の丸と枠で示す） ---- */
+.history .cal { margin: 14px 20px 0; }
+.history .cal-head { display: flex; align-items: center; justify-content: space-between; }
+.history .cal-month { font-size: 14px; font-weight: 700; }
+.history .cal-nav { width: 44px; height: 40px; border-radius: 10px; font-size: 22px; color: var(--ink); }
+.history .cal-nav:disabled { color: var(--rule); cursor: default; }
+.history .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 4px; text-align: center; }
+.history .cal-grid .wd { font-size: 11px; color: var(--mute); padding: 2px 0; }
+.history .cal-grid .cd { display: grid; place-items: center; height: 34px; width: 34px; margin: 0 auto; border-radius: 50%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.history .cal-grid .cd.on { background: var(--ink); color: #fff; font-weight: 700; }
+.history .cal-grid .cd.today { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+.history .cal-note { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 11.5px; color: var(--mute); }
+.history .cal-note i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }

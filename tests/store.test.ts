@@ -23,6 +23,7 @@ describe('initialState', () => {
       logs: [],
       themes: [],
       avoids: [],
+      visit: { days: [] },
       prefs: {
         area: 'all',
         sizeFilter: 'all',
@@ -178,6 +179,7 @@ describe('store：保存と読み込み', () => {
     ],
     themes: [],
     avoids: [],
+    visit: { days: [] },
     prefs: {
       area: 'work',
       sizeFilter: 'long',

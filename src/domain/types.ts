@@ -45,6 +45,12 @@ export interface Avoid {
   days: string[];
 }
 
+/** 開いた日の記録（要件 V-1〜V-4・H-5）。連続・最高・通算は days から毎回計算する */
+export interface Visit {
+  /** 開いた日（1日の始まりで区切った 'YYYY-MM-DD'。昇順・重複なし） */
+  days: string[];
+}
+
 export interface Log {
   id: string;
   itemId: string;
@@ -92,5 +98,7 @@ export interface AppState {
   themes: Theme[];
   /** やらないこと。古いデータに無いときは [] */
   avoids: Avoid[];
+  /** 開いた日。古いデータに無いときは、完了の記録がある日から作る */
+  visit: Visit;
   prefs: Prefs;
 }

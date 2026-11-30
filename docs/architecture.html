@@ -92,7 +92,8 @@ flowchart LR
     Settings["設定&lt;br/&gt;src/ui/settingsView.ts"]
     Tutorial["チュートリアル&lt;br/&gt;src/ui/tutorial.ts"]
     Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
-    Toast["トースト・バナー&lt;br/&gt;src/ui/toast.ts"]
+    Toast["トースト&lt;br/&gt;src/ui/toast.ts"]
+    Banner["あいさつの帯&lt;br/&gt;src/ui/banner.ts"]
     Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
     DetailV["編集画面&lt;br/&gt;src/ui/detailView.ts"]
     BulkV["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
@@ -105,6 +106,7 @@ flowchart LR
   AvoidV -->|"今日の印・卒業・戻す・名前の変更・削除"| Store
   Store -->|"AppState"| Settings
   Store -->|"通知 {文言, 元に戻す}"| Toast
+  Store -->|"その日初めて開いたとき：{本文, 小さな文}（main.ts が場面から作る）"| Banner
 
   List -->|"完了・フィルタ・並び順・「今日は休み」"| Store
   List -->|"行タップ"| Sheet
@@ -143,7 +145,7 @@ flowchart LR
     Items["項目の追加・編集・削除・完了&lt;br/&gt;items.ts"]
     Logs["完了記録&lt;br/&gt;logs.ts"]
     Themes["テーマ&lt;br/&gt;themes.ts"]
-    Visits["ログボ（連続・おやすみ・通算）&lt;br/&gt;visits.ts"]
+    Visits["ログボ（場面・連続・最高・通算・月のカレンダー）&lt;br/&gt;visits.ts"]
     View["一覧の絞り込み・並び替え&lt;br/&gt;（平日・休日の振り分け含む）&lt;br/&gt;listQuery.ts"]
     Tags["タグ候補（最近のタグ＋プリセット。文字を打ったら使用頻度順）・最近のタグの更新&lt;br/&gt;tags.ts"]
     BulkParse["まとめて登録の行解析&lt;br/&gt;（記号除去・URL分離・重複除外・50行上限）&lt;br/&gt;bulkParse.ts"]
@@ -161,8 +163,10 @@ flowchart LR
   Store -->|"logs + item + kind"| Logs -->|"新しい logs"| Store
   Store -->|"themes + 分野 + 書いた文字"| Themes -->|"新しい themes"| Store
   ThemeBarC -->|"themes + 表示中の分野"| Themes -->|"表示するテーマ"| ThemeBarC
-  Main -->|"visit + 現在時刻"| Visits -->|"新しい visit + 場面"| Main
-  Main -->|"場面"| Msg -->|"文言"| Main
+  Main -->|"visit.days + 今日"| Visits -->|"場面（記録済みなら無し）・連続日数"| Main
+  Store -->|"visit.days + 今日"| Visits -->|"新しい visit.days"| Store
+  History -->|"visit.days + 今日 + 月 + 週の始まり"| Visits -->|"連続・最高・通算・カレンダー"| History
+  Main -->|"場面 + 連続日数"| Msg -->|"{本文, 小さな文}"| Main
   List -->|"現在時刻 + 1日の始まり + offDay"| DayKind -->|"weekday / holiday"| List
   List -->|"items + 条件 + 今日（平日/休日）"| View -->|"区分ごとの {合う項目, 合わない項目}"| List
   Form -->|"items + 最近のタグ + 分野 + 入力中の文字"| Tags -->|"候補一覧"| Form
@@ -233,12 +237,8 @@ type Log = {
 
 type Theme = { id: string; area: 'work' | 'private'; text: string }; // 順番は配列の並び。分野ごとに3つまで（段階4-1で実装）
 
-type Visit = {
-  lastVisitDay?: string;           // 朝4時区切りの日付 'YYYY-MM-DD'
-  streak: number;                  // 実際に開いた日だけ数える
-  best: number;
-  total: number;
-  days: string[];                  // スタンプ用の訪問日
+type Visit = {                     // 段階5で作る（14章の設計案）。連続・最高・通算は days から毎回計算する
+  days: string[];                  // 開いた日（1日の始まりで区切った 'YYYY-MM-DD'。昇順）
 };
 
 type Prefs = {
@@ -974,6 +974,79 @@ Prefs.area  'all' | 'work' | 'private' に 'avoid' を足す（前回のタブ�
 <tr><td>10</td><td>iPhone 実機：タブ4つの文字の読みやすさ、四角の押しやすさ、墨色の見た目</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
 </table>
 <p>要注意領域：<b>あり</b>。やらないことの「削除」（利用者のデータの削除）。項目の削除と同じく、1件ずつ・元に戻す付きのトーストにする。外部への通信・ライブラリの追加・公開はなし。<b>AppState に avoids を足すため、状態を丸ごと比べている既存テスト（store.test.ts の初期状態・#5 など）の期待値に <code>avoids: []</code> を書き足す（2026-11-30 の A で承認）。</b>domain（avoids.ts）と画面（avoidView.ts）は同じ箱の入出力でつながるので、順に作る。</p>
+
+<h2 id="stage5">14. 段階5 ログボ（毎日のあいさつ・連続・通算・最高・訪問のカレンダー）（実装済み 2026-11-30。決めごとはすべて案1）</h2>
+<p>要件 4章の V-1〜V-5・V-7 と、段階3で後回しにした H-5（通算日数・最高連続日数・訪問スタンプのカレンダー）。V-6（スタンプの絵柄集め）は後回しのまま。やらないことの A-9（翌朝に「昨日は二度寝しなかった？」と聞く）は、この段階では作らない（下の表）。<b>太枠</b>は新しく作る箱か、今回変える箱。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>その日初めてアプリを開くと、ヘッダーのすぐ下に「今日も来てくれましたね。いい調子です　連続12日目」のような帯が一覧に重なって出て、数秒で消える（押してもすぐ消える）。消えても一覧は動かない。同じ日に開き直しても、もう出ない。</li>
+<li>あいさつは場面で変わる。初めて：「はじめまして。やりたいこと、一緒に進めていきましょう」／前日も来た：「今日も来てくれましたね。いい調子です」／1〜2日あいた：「おかえりなさい。ちゃんと続いてますよ」／3日以上あいた：「お待ちしていました。今日は1つ眺めるだけでも十分です」と「新しい連続記録のスタートです」。責める言葉は使わない。</li>
+<li>振り返りの画面の上に「連続 12 日目。通算 40 日、これまでの最高は 20 日です。」が出て、その下に今月のカレンダー。開いた日に印が付く。</li>
+<li>PC でタブを開いたまま日付が変わったときは、画面に戻った時点でその日を数え、あいさつを出す。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["エントリ（起動時と、画面に戻ったときに「開いた日」を記録する）&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（visit を追加。visit は「元に戻す」で戻さない）&lt;br/&gt;src/state/store.ts"]
+  Visits["開いた日の記録・場面の判定・連続／最高／通算・月のカレンダー（新）&lt;br/&gt;src/domain/visits.ts"]
+  Msg["あいさつの文言（場面 → 文）（新）&lt;br/&gt;src/domain/messages.ts"]
+  Day["日付（1日の始まり・週の始まり）&lt;br/&gt;src/domain/day.ts"]
+  Banner["あいさつの帯（数秒で消える）（新）&lt;br/&gt;src/ui/banner.ts"]
+  Hist["振り返り（連続・通算・最高の1文と、訪問のカレンダーを足す）&lt;br/&gt;src/ui/historyView.ts"]
+
+  Main -->|"visit.days + 今日の日付"| Visits
+  Visits -->|"場面（初めて・前日も・おやすみ明け・新しいスタート）／もう記録済みなら無し"| Main
+  Main -->|"recordVisit"| Store
+  Store -->|"visit + 今日の日付"| Visits
+  Visits -->|"新しい visit"| Store
+  Main -->|"場面 + 連続日数"| Msg
+  Msg -->|"{本文, 小さな文}"| Main
+  Main -->|"{本文, 小さな文}"| Banner
+  Hist -->|"visit + 今日 + 表示する月 + 週の始まり"| Visits
+  Visits -->|"{連続, 最高, 通算}・カレンダーの週ごとの日付と印"| Hist
+  Visits --> Day
+
+  classDef newbox stroke-width:3px
+  class Main,Store,Visits,Msg,Banner,Hist newbox
+</pre>
+</div>
+
+<h3>保存データの変わる所</h3>
+<pre><code>AppState に  visit: { days: string[] }   // 開いた日（1日の始まりで区切った 'YYYY-MM-DD'。昇順）
+// 連続・最高・通算は days から毎回計算する（保存した数と食い違わないように。数年使っても数百件なので軽い）</code></pre>
+
+<h3>主な決めごと</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>連続の数え方（V-2・V-3）</td><td>開いた日どうしの間が「おやすみ2日」まで（日付の差が3日以内）なら連続が続く。数えるのは実際に開いた日だけ。例：月・火に開き、水・木を休んで金に開く → 連続3日目。そのあと土・日・月を休んで火に開く → 3日空いたので新しい連続の1日目。最高記録と通算日数は残る（V-4）</td></tr>
+<tr><td>今使っている人のデータ</td><td><b>【決定：案1】</b>完了の記録がある日を「開いた日」として最初に入れる（完了したなら開いていたため。連続・通算がいきなり0から始まらない）</td></tr>
+<tr><td>帯の出し方（V-5）</td><td><b>【決定：案1】</b>5秒で消える。押すとすぐ消える。出るときはふわっと表示し（動きを減らす設定の端末ではそのまま表示）、消えるときはすぐ消える</td></tr>
+<tr><td>カレンダー（H-5）</td><td><b>【決定：案1】</b>今月を出し、‹ › で前の月・次の月へ（今月より先には進まない）</td></tr>
+<tr><td>やらないことの A-9</td><td><b>【決定：案1】</b>この段階では作らず後回しのまま（あいさつの帯は数秒で消えるので、質問には向かない。答える場所の設計が別に要る）</td></tr>
+<tr><td>帯の位置と見た目</td><td>ヘッダーのすぐ下に、一覧に重ねて浮かせて出す（消えても一覧が動かないように。押し間違えを防ぐため。2026-11-30 のユーザーの依頼で変更。e2e/banner-overlay.spec.ts）。ヘッダーの振り返り・設定のボタンは隠さない。薄い灰色の帯に本文、右に小さく「連続12日目」。読み上げ機能には「お知らせ」として伝える。どのタブでも出す</td></tr>
+<tr><td>カレンダーの見た目</td><td>週の始まりは設定に従う。開いた日は墨色の丸で印を付け、今日は枠で示す（色を増やさない。N-11）。日付の数字は印の上でも読める色にする</td></tr>
+<tr><td>元に戻すとの関係</td><td>「元に戻す」は、直前の完了・削除などだけを戻し、開いた日の記録は戻さない（日付が変わってから戻すと、今日の記録が消えないように）</td></tr>
+<tr><td>保存データ</td><td>visit を足す。古いデータに無いときは上の決めごとで作る。days の変な日付は捨てる。version は変えない</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>守りたいこと</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>場面の判定：初めて／前日も来た／1〜2日あいた（連続が続く）／3日以上あいた（新しいスタート）／今日はもう記録済み（場面なし）。1日の始まりの前後（4時区切りなら 3:59 は前の日）</td><td>V-1・V-2・V-5</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>連続・最高・通算：おやすみ2日までは続き、3日空くと切れる。最高は過去の最長。通算は開いた日の数。今日まだ開いていなくても、最後に開いた日から3日以内なら連続は続いている</td><td>V-2〜V-4</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>あいさつの文言：場面ごとの本文と小さな文。責める言葉（「サボり」「途切れ」）を含まない</td><td>V-4・文言の方針</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>月のカレンダー：週の始まり（月曜・日曜）に従った週の並び、月の前後の空き、開いた日の印</td><td>H-5・N-9</td><td>中</td><td>単体</td></tr>
+<tr><td>5</td><td>保存：開いた日が記録され、読み直しても残る。同じ日に2回記録しない。古いデータ（visit が無い・変な値）は決めごとどおりに作り、ほかのデータはそのまま。元に戻すで開いた日が消えない</td><td>V-1・データ互換</td><td>高</td><td>単体</td></tr>
+<tr><td>6</td><td>その日初めて開くと帯が出て、数秒で消える（押してもすぐ消える）。読み直しても同じ日は出ない。翌日（時刻を進める）に開くと「今日も来てくれましたね」</td><td>V-1・V-5</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>3日以上あけて開くと「新しい連続記録のスタートです」。1〜2日あけて開くと「おかえりなさい」で連続が続く</td><td>V-2・V-4</td><td>中</td><td>E2E</td></tr>
+<tr><td>8</td><td>PC でタブを開いたまま日付が変わり、画面に戻ったときに、その日が数えられ帯が出る</td><td>V-1</td><td>中</td><td>E2E</td></tr>
+<tr><td>9</td><td>振り返りに「連続 N 日目。通算 M 日、これまでの最高は K 日です。」とカレンダーが出て、開いた日に印、‹ › で月を移れる（決めごとによる）</td><td>H-5</td><td>中</td><td>E2E</td></tr>
+<tr><td>10</td><td>iPhone 実機：帯の出方・消え方（画面がガタつかないか）、カレンダーの印の見やすさ</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p>要注意領域：なし（保存データに項目が増えるだけで、古いデータは補って読む。削除・外部への通信・ライブラリの追加・公開はなし。プッシュ通知は作らない：V-7）。<b>ただし AppState に visit を足すため、段階4と同じく、状態を丸ごと比べている既存テスト（store.test.ts の初期状態・#5）の期待値に <code>visit</code> の初期値を書き足す（2026-11-30 の A で承認）。また、起動するたびに帯が出るので、既存の E2E で帯が画面の要素と重なって操作できなくなる所があれば、その時点で止めて相談する。</b>振り返りの「今週は N 件やりました。」の行は今のまま残し、その上に連続・通算・最高の行を足す（既存のテストを変えないため）。</p>
 
 </main>
 </div>

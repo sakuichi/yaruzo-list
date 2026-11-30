@@ -6,10 +6,11 @@ import { isValidMinutes } from '../domain/duration';
 import { addLog, deleteLog, isLatestLog } from '../domain/logs';
 import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, toggleAvoidDay } from '../domain/avoids';
 import { logicalDay } from '../domain/day';
+import { daysFromLogs, recordVisit } from '../domain/visits';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import { MAX_THEMES, setAreaThemes } from '../domain/themes';
 import { isPresetTag, MAX_RECENT_TAGS, cleanTag, recentFromItems, rememberTags } from '../domain/tags';
-import type { AppState, Area, Avoid, CompleteKind, Item, Log, Prefs, Size, Theme } from '../domain/types';
+import type { AppState, Area, Avoid, CompleteKind, Item, Log, Prefs, Size, Theme, Visit } from '../domain/types';
 
 /** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
 export const KEY_PREFIX = 'yaruzo-list:';
@@ -37,6 +38,8 @@ export type Action =
   | { type: 'restoreAvoid'; avoidId: string }
   | { type: 'editAvoid'; avoidId: string; title: string }
   | { type: 'deleteAvoid'; avoidId: string }
+  /** 今日を「開いた日」に記録する（要件 V-1）。元に戻すの対象にしない */
+  | { type: 'recordVisit' }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
 
 export interface Store {
@@ -68,7 +71,7 @@ const defaultPrefs = (): Prefs => ({
 });
 
 export function initialState(): AppState {
-  return { version: 1, items: [], logs: [], themes: [], avoids: [], prefs: defaultPrefs() };
+  return { version: 1, items: [], logs: [], themes: [], avoids: [], visit: { days: [] }, prefs: defaultPrefs() };
 }
 
 // ---- 保存データの形のチェック ----
@@ -131,6 +134,13 @@ function sanitizeRecentTags(v: unknown, items: Item[]): string[] {
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 開いた日。無い・変な値なら、完了の記録がある日から作る（2026-11-30 の案1）。変な日付は捨て、昇順・重複なしにする */
+function sanitizeVisit(v: unknown, logs: Log[], dayStartHour: number): Visit {
+  const days = typeof v === 'object' && v !== null ? (v as Record<string, unknown>).days : undefined;
+  if (!Array.isArray(days)) return { days: daysFromLogs(logs, dayStartHour) };
+  return { days: [...new Set(days.filter((d): d is string => isStr(d) && DAY_RE.test(d)))].sort() };
+}
+
 /** やらないことは1件ずつ確かめ、形の変なものだけ捨てる。やらなかった日の変な日付も捨てる（ほかのデータを失わないため） */
 function sanitizeAvoids(v: unknown): Avoid[] {
   if (!Array.isArray(v)) return [];
@@ -192,13 +202,16 @@ function parseState(raw: string): AppState | null {
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
   const items = s.items.map(dropBadMinutes);
+  const logs = s.logs.map(dropBadMinutes);
+  const prefs = sanitizePrefs(s.prefs, items);
   return {
     version: 1,
     items,
-    logs: s.logs.map(dropBadMinutes),
+    logs,
     themes: sanitizeThemes(s.themes),
     avoids: sanitizeAvoids(s.avoids),
-    prefs: sanitizePrefs(s.prefs, items),
+    visit: sanitizeVisit(s.visit, logs, prefs.dayStartHour),
+    prefs,
   };
 }
 
@@ -427,6 +440,13 @@ export function createStore(
           commit({ ...state, avoids: deleteAvoid(state.avoids, action.avoidId) });
           return;
         }
+        case 'recordVisit': {
+          const today = logicalDay(now(), state.prefs.dayStartHour);
+          if (state.visit.days.includes(today)) return;
+          // 元に戻す先はそのまま（開いただけで、直前の完了などを戻せなくならないように）
+          commit({ ...state, visit: { days: recordVisit(state.visit.days, today) } });
+          return;
+        }
         case 'setPrefs': {
           undoSnapshot = null;
           commit({ ...state, prefs: { ...state.prefs, ...action.patch } });
@@ -439,7 +459,8 @@ export function createStore(
       if (!undoSnapshot) return;
       const prev = undoSnapshot;
       undoSnapshot = null;
-      commit(prev);
+      // 開いた日の記録は戻さない（日付が変わってから戻しても、今日の記録が消えないように）
+      commit({ ...prev, visit: state.visit });
     },
 
     canUndo: () => undoSnapshot !== null,

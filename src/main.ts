@@ -17,6 +17,10 @@ import { openHistory, type HistoryView } from './ui/historyView';
 import { openInstallGuide } from './ui/installGuide';
 import { createThemeBar } from './ui/themeBar';
 import { createAvoidView } from './ui/avoidView';
+import { createBanner } from './ui/banner';
+import { logicalDay } from './domain/day';
+import { visitScene, visitStats } from './domain/visits';
+import { greeting } from './domain/messages';
 import { icons } from './ui/icons';
 
 /** Android などでブラウザがインストールを許したときに届くイベント（型が標準に無いため最小限を書く） */
@@ -29,6 +33,7 @@ if (app) {
   app.className = 'app';
   app.innerHTML = `
     <header class="head"><h1 class="name">やるぞリスト<span class="sub">やりたいことリスト</span></h1><span class="head-icons"><button type="button" class="gear" data-testid="history-open" aria-label="振り返り">${icons.calendar()}</button><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></span></header>
+    <div class="banner-slot"></div>
     <main class="main"></main>
     <div class="entry"></div>`;
 
@@ -228,10 +233,24 @@ if (app) {
   };
   store.subscribe(render);
   render();
-  // ホーム画面から開き直したとき（日付が変わっていることがある）に描き直す。
-  // 「今日は休み」は翌日の1日の始まりで自動で戻り、「最終 ◯日前」も進む（要件 W-2）
+  // ---- 段階5：ログボ。その日初めて開いたら「開いた日」を記録し、あいさつの帯を出す（要件 V-1・V-5） ----
+  const banner = createBanner(app.querySelector('.banner-slot') as HTMLElement);
+  const greet = () => {
+    const state = store.getState();
+    const today = logicalDay(new Date(), state.prefs.dayStartHour);
+    const scene = visitScene(state.visit.days, today);
+    if (!scene) return; // 今日はもう記録済み
+    store.dispatch({ type: 'recordVisit' });
+    banner.show(greeting(scene, visitStats(store.getState().visit.days, today).streak));
+  };
+  greet();
+
+  // ホーム画面から開き直したとき・PC でタブに戻ったとき（日付が変わっていることがある）に、その日を数えて描き直す。
+  // 「今日は休み」は翌日の1日の始まりで自動で戻り、「最終 ◯日前」も進む（要件 W-2・V-1）
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') render();
+    if (document.visibilityState !== 'visible') return;
+    greet();
+    render();
   });
 
   // 共有で開かれたとき（Android の共有先。?title=&text=&url=）は、入力欄に入れてアドレスから引数を消す
