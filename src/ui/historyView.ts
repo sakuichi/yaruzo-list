@@ -1,12 +1,17 @@
 // 振り返りの画面（要件 H-1〜H-4・L-7）。右上の📅から全画面で開く。
-// 記録の行を押すと下からシートが出て、「リストに戻す」「この記録を消す」を選ぶ（9章 案1）。
+// 記録の行を押すと下からシートが出る。ボタンは場面で書く：もう一度やる／間違えて完了にした／記録も項目も消す（2026-11-30 の案1）。
 import { countThisWeek, groupByDay, totalMinutes } from '../domain/history';
+import { isLatestLog } from '../domain/logs';
 import { formatTotal, tripSentence } from '../domain/trip';
 import type { AppState, Item, Log } from '../domain/types';
 import { icons } from './icons';
 
 export interface HistoryHandlers {
+  /** 間違えて完了にした（項目が削除済みなら、記録だけ消す） */
   deleteLog(log: Log): void;
+  /** 記録も項目も消す */
+  deleteLogAndItem(log: Log, item: Item): void;
+  /** もう一度やる（記録は残して一覧に戻す） */
   restore(item: Item): void;
   /** 記録のシートを開く直前（前のトーストを消すため） */
   onOpenSheet(): void;
@@ -29,11 +34,19 @@ function timeLabel(iso: string): string {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** 戻せるのは、単発の完了の記録で、項目が残っていて完了のままのときだけ */
-function restorableItem(state: AppState, log: Log): Item | undefined {
-  if (log.kind !== 'once') return undefined;
+/** 記録のシートで選べること（2026-11-30 の案1：ボタンの名前を場面で書く） */
+interface LogChoices {
+  /** 項目が残っていればその項目 */
+  item?: Item;
+  /** 単発の完了で、項目が完了のまま（一覧に無い）か */
+  completedOnce: boolean;
+  /** その項目のいちばん新しい記録か（「間違えて完了にした」で一覧に戻るのはこのときだけ） */
+  latest: boolean;
+}
+
+function choicesFor(state: AppState, log: Log): LogChoices {
   const item = state.items.find((i) => i.id === log.itemId);
-  return item && !item.active ? item : undefined;
+  return { item, completedOnce: log.kind === 'once' && !!item && !item.active, latest: isLatestLog(state.logs, log) };
 }
 
 export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): HistoryView {
@@ -69,7 +82,7 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
     const log = row && state?.logs.find((l) => l.id === row.dataset.id);
     if (log && state) {
       handlers.onOpenSheet();
-      openLogSheet(log, restorableItem(state, log), view, handlers);
+      openLogSheet(log, choicesFor(state, log), view, handlers);
     }
   });
 
@@ -104,8 +117,8 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   };
 }
 
-/** 記録を押したときのシート：リストに戻す（戻せるときだけ）／この記録を消す／やめる */
-function openLogSheet(log: Log, item: Item | undefined, behind: HTMLElement, handlers: HistoryHandlers): void {
+/** 記録を押したときのシート：もう一度やる／間違えて完了にした（項目が削除済みなら「この記録を消す」）／記録も項目も消す／やめる */
+function openLogSheet(log: Log, c: LogChoices, behind: HTMLElement, handlers: HistoryHandlers): void {
   behind.inert = true;
   const shade = document.createElement('div');
   shade.className = 'shade';
@@ -119,12 +132,18 @@ function openLogSheet(log: Log, item: Item | undefined, behind: HTMLElement, han
   sheet.setAttribute('aria-label', title.textContent);
   sheet.append(title);
 
-  const button = (testid: string, label: string, cls: string, onClick: () => void) => {
+  const button = (testid: string, label: string, note: string, cls: string, onClick: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = cls;
     b.dataset.testid = testid;
-    b.textContent = label;
+    if (note) {
+      b.innerHTML = '<b></b><small></small>';
+      (b.querySelector('b') as HTMLElement).textContent = label;
+      (b.querySelector('small') as HTMLElement).textContent = note;
+    } else {
+      b.textContent = label;
+    }
     b.addEventListener('click', () => {
       close();
       onClick();
@@ -132,9 +151,23 @@ function openLogSheet(log: Log, item: Item | undefined, behind: HTMLElement, han
     sheet.append(b);
     return b;
   };
-  if (item) button('log-restore', 'リストに戻す', 'choice', () => handlers.restore(item));
-  const del = button('log-delete', 'この記録を消す', 'choice danger', () => handlers.deleteLog(log));
-  button('log-sheet-cancel', 'やめる', 'edit-row', () => {});
+  const { item } = c;
+  if (c.completedOnce && item) {
+    button('log-restore', 'もう一度やる', 'やった記録は残して、一覧に戻す', 'choice', () => handlers.restore(item));
+  }
+  const del = item
+    ? button(
+        'log-delete',
+        '間違えて完了にした',
+        c.completedOnce && c.latest ? 'この記録を消して、一覧に戻す' : log.kind === 'repeat' && c.latest ? 'この記録を消して、「最終」の日付を前の記録に戻す' : 'この記録を消す',
+        'choice',
+        () => handlers.deleteLog(log),
+      )
+    : button('log-delete', 'この記録を消す', '項目はもう削除してあります', 'choice danger', () => handlers.deleteLog(log));
+  if (c.completedOnce && item) {
+    button('log-delete-item', '記録も項目も消す', '間違えて登録した項目を片づける', 'choice danger', () => handlers.deleteLogAndItem(log, item));
+  }
+  button('log-sheet-cancel', 'やめる', '', 'edit-row', () => {});
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();

@@ -3,7 +3,7 @@
 import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restoreItem, type ItemPatch } from '../domain/items';
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
-import { addLog, deleteLog } from '../domain/logs';
+import { addLog, deleteLog, isLatestLog } from '../domain/logs';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
 
@@ -18,8 +18,10 @@ export type Action =
   | { type: 'edit'; itemId: string; patch: ItemPatch }
   | { type: 'complete'; itemId: string; kind: CompleteKind }
   | { type: 'delete'; itemId: string }
-  /** 完了の記録を1件消す（要件 H-2）。単発の完了の記録が残らなくなった項目はリストに戻す。元に戻せる */
+  /** 完了の記録を1件消す（要件 H-2。「間違えて完了にした」）。完了済みの項目の最新の完了なら一覧に戻す。元に戻せる */
   | { type: 'deleteLog'; logId: string }
+  /** 完了の記録と、その項目を消す（「記録も項目も消す」）。ほかの記録は残す。元に戻せる */
+  | { type: 'deleteLogAndItem'; logId: string }
   /** 単発で完了した項目をリストに戻す（要件 H-3）。元に戻せる */
   | { type: 'restore'; itemId: string }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
@@ -274,13 +276,22 @@ export function createStore(
           // 項目が残っていれば、最終実施日を残りの記録から計算し直す
           let items = recomputeLastDone(state.items, logs, log.itemId);
           let prefs = state.prefs;
-          // 単発の完了の記録が残らなくなった項目は、リストに戻す（一覧にも振り返りにも出なくなるのを防ぐ。2026-11-30 の決定）
+          // 「間違えて完了にした」：完了済みの項目の、最新の完了の記録を消したら、完了の前に戻す（一覧に戻す。2026-11-30 の案1）。
+          // 古い完了の記録を消したときは、最新の完了は本当なので完了のまま
           const item = items.find((i) => i.id === log.itemId);
-          if (item && !item.active && !logs.some((l) => l.itemId === item.id && l.kind === 'once')) {
+          if (item && !item.active && isLatestLog(state.logs, log)) {
             items = restoreItem(items, item.id);
             prefs = { ...prefs, collapsed: openGroup(prefs, item.size) };
           }
           commit({ ...state, logs, items, prefs });
+          return;
+        }
+        case 'deleteLogAndItem': {
+          // 「記録も項目も消す」：誤って登録した項目を、完了の記録ごと片づける。同じ項目のほかの記録は残す（2026-11-30 の案1）
+          const log = state.logs.find((l) => l.id === action.logId);
+          if (!log) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, logs: deleteLog(state.logs, log.id), items: deleteItem(state.items, log.itemId) });
           return;
         }
         case 'restore': {

@@ -196,7 +196,7 @@ test.describe('#8 振り返りで記録を消す', () => {
     await expect(history.getByTestId('history-week')).toHaveText('今週は 2 件やりました。'); // 前提
 
     const sheet = await openLogSheet(page, 'lb2');
-    await expect(sheet.getByTestId('log-delete')).toHaveText('この記録を消す');
+    await expect(sheet.getByTestId('log-delete').locator('b')).toHaveText('間違えて完了にした');
     await sheet.getByTestId('log-delete').click();
 
     await expect(logRow(page, 'lb2')).toHaveCount(0);
@@ -237,8 +237,8 @@ test.describe('#6 振り返りからリストに戻す', () => {
     await openHistory(page);
 
     const sheet = await openLogSheet(page, 'la');
-    await expect(sheet.getByTestId('log-restore')).toHaveText('リストに戻す');
-    await expect(sheet.getByTestId('log-delete')).toHaveText('この記録を消す');
+    await expect(sheet.getByTestId('log-restore').locator('b')).toHaveText('もう一度やる');
+    await expect(sheet.getByTestId('log-delete').locator('b')).toHaveText('間違えて完了にした');
     await expect(sheet.getByTestId('log-sheet-cancel')).toHaveText('やめる');
     await sheet.getByTestId('log-restore').click();
 

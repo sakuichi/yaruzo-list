@@ -152,6 +152,10 @@ if (app) {
         const message = wasDone && item?.active ? `記録を消し、「${item.title}」をリストに戻しました` : '記録を消しました';
         toast.show(message, () => store.undo());
       },
+      deleteLogAndItem: (log, item) => {
+        store.dispatch({ type: 'deleteLogAndItem', logId: log.id });
+        toast.show(`「${item.title}」の記録と項目を消しました`, () => store.undo());
+      },
       restore: (item) => {
         store.dispatch({ type: 'restore', itemId: item.id });
         toast.show(`「${item.title}」をリストに戻しました`, () => store.undo());

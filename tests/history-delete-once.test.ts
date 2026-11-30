@@ -50,7 +50,7 @@ describe('単発の完了の記録を消す', () => {
     expect(savedItems(storage)[0].active).toBe(false);
   });
 
-  it('リストに戻して再び単発で完了した項目は、単発の記録が1件残っている間は完了のまま', () => {
+  it('リストに戻して再び単発で完了した項目の、最新の完了の記録を消すと、前の完了の記録があっても一覧に戻る（「間違えて完了にした」。2026-11-30 に変更）', () => {
     const storage = new FakeStorage();
     const { store, setNow } = makeStore(storage);
     store.dispatch({ type: 'add', title: '本を返す', area: 'private', size: 'short' });
@@ -62,9 +62,10 @@ describe('単発の完了の記録を消す', () => {
     store.dispatch({ type: 'deleteLog', logId: 'id-3' });
 
     const it0 = store.getState().items[0];
-    expect(it0.active).toBe(false);
+    expect(it0.active).toBe(true);
     expect(it0.lastDoneAt).toBe(T1.toISOString());
     expect(it0.lastCompleteKind).toBe('once');
+    expect(store.getState().logs.map((l) => l.id)).toEqual(['id-2']);
   });
 
   it('またやるの項目の記録を消しても、active:true のまま（今までどおり）', () => {

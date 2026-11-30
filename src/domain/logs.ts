@@ -8,6 +8,20 @@ export function addLog(logs: Log[], item: Item, kind: CompleteKind, now: Date, i
   return [...logs, log];
 }
 
+/**
+ * その項目のいちばん新しい記録か（「間違えて完了にした」で一覧に戻すかどうかに使う）。
+ * 時刻が同じ記録があるときは、あとから記録した方（配列の後ろ）を新しいとみなす
+ */
+export function isLatestLog(logs: Log[], log: Log): boolean {
+  const t = new Date(log.doneAt).getTime();
+  const idx = logs.findIndex((l) => l.id === log.id);
+  return !logs.some((l, i) => {
+    if (l.itemId !== log.itemId || l.id === log.id) return false;
+    const u = new Date(l.doneAt).getTime();
+    return u > t || (u === t && i > idx);
+  });
+}
+
 /** 記録を1件消す（無い id なら何もしない） */
 export function deleteLog(logs: Log[], logId: string): Log[] {
   return logs.filter((l) => l.id !== logId);
