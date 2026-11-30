@@ -21,6 +21,7 @@ describe('initialState', () => {
       version: 1,
       items: [],
       logs: [],
+      themes: [],
       prefs: {
         area: 'all',
         sizeFilter: 'all',
@@ -33,6 +34,7 @@ describe('initialState', () => {
         collapsed: { short: false, long: false },
         dayStartHour: 4,
         weekStart: 1,
+        themeBarCollapsed: true,
       },
     });
   });
@@ -172,6 +174,7 @@ describe('store：保存と読み込み', () => {
       { id: 'l1', itemId: 'i1', titleSnapshot: '英単語', size: 'short', doneAt: new Date(2026, 10, 20, 21, 0).toISOString(), kind: 'repeat' },
       { id: 'l2', itemId: 'i2', titleSnapshot: '資料作成', size: 'long', doneAt: new Date(2026, 10, 21, 15, 0).toISOString(), kind: 'once' },
     ],
+    themes: [],
     prefs: {
       area: 'work',
       sizeFilter: 'long',
@@ -184,6 +187,7 @@ describe('store：保存と読み込み', () => {
       collapsed: { short: false, long: false },
       dayStartHour: 4,
       weekStart: 1,
+      themeBarCollapsed: true,
     },
   };
 

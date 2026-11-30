@@ -27,6 +27,13 @@ export interface Item {
   when: 'any' | 'weekday' | 'holiday';
 }
 
+/** テーマ（要件 T-1。分野ごとに3つまで。順番は配列の並び） */
+export interface Theme {
+  id: string;
+  area: Area;
+  text: string;
+}
+
 export interface Log {
   id: string;
   itemId: string;
@@ -57,11 +64,17 @@ export interface Prefs {
   dayStartHour: number;
   /** 週の始まり（0＝日曜・1＝月曜。要件 N-9）。古いデータに無いときは月曜 */
   weekStart: WeekStart;
+  /** テーマの1行を畳んでいるか（要件 T-2）。古いデータに無いときは畳む */
+  themeBarCollapsed: boolean;
+  /** 「今日は休み」にした日（要件 W-2。区切りの時刻で分けた日付 'YYYY-MM-DD'）。その日だけ休日の並びになる */
+  offDay?: string;
 }
 
 export interface AppState {
   version: 1;
   items: Item[];
   logs: Log[];
+  /** 古いデータに無いときは [] */
+  themes: Theme[];
   prefs: Prefs;
 }

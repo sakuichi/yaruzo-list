@@ -1,5 +1,6 @@
-// 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。
-import { daysSince } from '../domain/day';
+// 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。平日・休日（要件 W-2〜W-4）。
+import { daysSince, logicalDay } from '../domain/day';
+import { isWeekend, todayKind, type DayKind } from '../domain/dayKind';
 import { countThisWeek } from '../domain/history';
 import { isLinkableUrl } from '../domain/bulkParse';
 import { durationLabel, itemMinutes } from '../domain/duration';
@@ -19,6 +20,9 @@ export interface ListHandlers {
 }
 
 const SECTION_TITLE: Record<Size, string> = { short: '5分あったらやること', long: '時間があったらやること' };
+/** 今日に合わない項目の見出し（今日が平日なら休日の項目が、休日なら平日の項目が入る） */
+const LATER_TITLE: Record<DayKind, string> = { weekday: '休日にやること', holiday: '平日にやること' };
+const WHEN_LABEL: Record<Item['when'], string> = { any: '', weekday: '平日', holiday: '休日' };
 
 /** 利用者が入力した文字を HTML に埋め込むときは必ずこれを通す */
 function esc(s: string): string {
@@ -36,16 +40,20 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
   let suppressClickUntil = 0;
   /** 一覧のタグをタップしたときの絞り込み。記録しない（再読み込みで解除。要件 L-6） */
   let tagFilter: string | undefined;
+  /** 今日に合わない項目の見出しを開いた区分（'short' | 'long' | 'all'）。記録しない（読み直すと畳む。要件 W-3） */
+  const openLater = new Set<string>();
 
+  // テーマの1行（src/ui/themeBar.ts）はタブの上の theme-slot に入る
   root.innerHTML = `
-    <p class="week-count" data-testid="week-count"></p>
+    <div class="theme-slot"></div>
     <div class="tabs" role="tablist" aria-label="分野"></div>
     <div class="filters"></div>
+    <div class="dayrow"></div>
     <div class="tagbar"></div>
     <div class="list"></div>`;
-  const weekEl = root.querySelector('.week-count') as HTMLElement;
   const tabsEl = root.querySelector('.tabs') as HTMLElement;
   const filtersEl = root.querySelector('.filters') as HTMLElement;
+  const dayrowEl = root.querySelector('.dayrow') as HTMLElement;
   const tagbarEl = root.querySelector('.tagbar') as HTMLElement;
   const listEl = root.querySelector('.list') as HTMLElement;
 
@@ -73,11 +81,29 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     if (t.closest('button.sort') && current) handlers.setPrefs({ sort: current.prefs.sort === 'size' ? 'created' : 'size' });
   });
 
+  // 「今日は休み」：その日だけ休日の並びにする。もう一度押すと戻す（要件 W-2）
+  dayrowEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-testid="off-day-toggle"]');
+    if (!b || b.disabled || !current) return;
+    const today = logicalDay(lastNow, current.prefs.dayStartHour);
+    handlers.setPrefs({ offDay: current.prefs.offDay === today ? undefined : today });
+  });
+
   // 行のタップ・チェック → 完了シート
   listEl.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
     if (Date.now() < suppressClickUntil) {
       e.preventDefault(); // スワイプの直後に、リンクが開いたりシートが開いたりしないように
+      return;
+    }
+    // 今日に合わない項目の見出し：開く／畳む（記録しない。要件 W-3）
+    const later = target.closest<HTMLElement>('[data-later]');
+    if (later) {
+      const key = later.dataset.later as string;
+      if (openLater.has(key)) openLater.delete(key);
+      else openLater.add(key);
+      rerender();
+      listEl.querySelector<HTMLElement>(`[data-later="${key}"]`)?.focus();
       return;
     }
     // グループの見出し：そのグループだけ畳む／開く（要件 L-13）
@@ -162,12 +188,16 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       .join('');
   }
 
-  function renderFilters(p: Prefs) {
+  function renderFilters(state: AppState, now: Date) {
+    const p = state.prefs;
+    // 今週やった数（要件 L-7）。試作画面どおりフィルタの行の右に置く。週の始まり・1日の始まりは設定に従う
+    const week = countThisWeek(state.logs, now, p.dayStartHour, p.weekStart);
     const chips: [Prefs['sizeFilter'], string][] = [['all', 'すべて'], ['short', '5分'], ['long', '時間あり']];
     filtersEl.innerHTML =
       chips
         .map(([s, label]) => `<button type="button" class="chip" data-size="${s}" data-testid="filter-${s}" aria-pressed="${p.sizeFilter === s}">${label}</button>`)
         .join('') +
+      `<span class="week-count" data-testid="week-count">今週やった：${week}件</span>` +
       `<button type="button" class="sort" data-testid="sort-toggle" aria-label="並び順を切り替える（今は${p.sort === 'size' ? '時間順' : '登録順'}）">${icons.sort()}${p.sort === 'size' ? '時間順' : '登録順'}</button>`;
   }
 
@@ -183,6 +213,8 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     for (const t of item.tags) {
       meta.push(`<button type="button" class="tag" data-testid="item-tag" data-tag="${esc(t)}" aria-label="タグ「${esc(t)}」で絞り込む">#${esc(t)}</button>`);
     }
+    // 「平日」「休日」の小さなラベル。「いつでも」は出さない（要件 W-4）
+    if (item.when !== 'any') meta.push(`<span class="when" data-testid="item-when">${WHEN_LABEL[item.when]}</span>`);
     if (item.lastCompleteKind === 'repeat' && item.lastDoneAt) meta.push(`<span>またやる</span><span>${lastDoneLabel(item.lastDoneAt, now, dayStartHour)}</span>`);
     const title = esc(item.title);
     // URL は http(s) で始まるものだけリンクにする（javascript: などを開かないため）
@@ -200,8 +232,18 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   function renderList(state: AppState, now: Date) {
     const p = state.prefs;
-    const sections = queryItems(state.items, { ...p, tag: tagFilter });
-    const total = sections.reduce((n, s) => n + s.items.length, 0);
+    const today = todayKind(now, p.dayStartHour, p.offDay);
+    const sections = queryItems(state.items, { ...p, tag: tagFilter, today });
+    const total = sections.reduce((n, s) => n + s.items.length + s.later.length, 0);
+    const rows = (list: Item[]) => list.map((i) => rowHtml(i, showArea, now, p.dayStartHour)).join('');
+    /** 区分のいちばん下に、今日に合わない項目を畳んで出す（要件 W-3） */
+    const laterHtml = (key: string, list: Item[]) => {
+      if (list.length === 0) return '';
+      const open = openLater.has(key);
+      return `<div class="later"><button type="button" class="later-toggle" data-testid="later-toggle-${key}" data-later="${key}" aria-expanded="${open}" aria-controls="later-${key}">${
+        open ? icons.down(14) : icons.chevron(14)
+      }<span>${LATER_TITLE[today]}（${list.length}）</span></button><div id="later-${key}" class="later-rows"${open ? '' : ' hidden'}>${open ? rows(list) : ''}</div></div>`;
+    };
     const showArea = p.area === 'all';
     let html = '';
     if (total === 0) {
@@ -210,22 +252,30 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
         : `<p class="empty">まずは1つ、5分でできることを書いてみよう</p>`;
     }
     for (const s of sections) {
-      if (s.items.length === 0) continue; // 空の区分は見出しも出さない
+      if (s.items.length + s.later.length === 0) continue; // 空の区分は見出しも出さない
       if (!s.size) {
-        html += `<section data-testid="section-all"><h2 class="section-head"><span>登録の新しい順</span><span>${s.items.length}</span></h2>${s.items
-          .map((i) => rowHtml(i, showArea, now, p.dayStartHour))
-          .join('')}</section>`;
+        html += `<section data-testid="section-all"><h2 class="section-head"><span>登録の新しい順</span><span>${s.items.length}</span></h2>${rows(s.items)}${laterHtml('all', s.later)}</section>`;
         continue;
       }
       // 時間順のグループは、見出しを押すと畳む／開く（要件 L-13）。畳んだら見出しと件数だけ出す
       const open = !p.collapsed[s.size];
       const rowsId = `rows-${s.size}`;
       html += `<section data-testid="section-${s.size}"><h2 class="section-head foldable"><button type="button" class="fold" data-testid="section-toggle-${s.size}" data-fold="${s.size}" aria-expanded="${open}" aria-controls="${rowsId}"><span class="fold-title">${SECTION_TITLE[s.size]}</span><span class="fold-end"><span>${s.items.length}</span>${open ? icons.down(14) : icons.chevron(14)}</span></button></h2><div id="${rowsId}" class="rows"${open ? '' : ' hidden'}>${
-        open ? s.items.map((i) => rowHtml(i, showArea, now, p.dayStartHour)).join('') : ''
+        open ? rows(s.items) + laterHtml(s.size, s.later) : ''
       }</div></section>`;
     }
     html += `<p class="local-note">${icons.lock()}データはこの端末の中だけに保存され、外部には送信されません</p>`;
     listEl.innerHTML = html;
+  }
+
+  /** 「今日は休み」の切り替え。土日は「休日」と出して押せない（要件 W-2） */
+  function renderDayrow(p: Prefs, now: Date) {
+    if (isWeekend(now, p.dayStartHour)) {
+      dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" disabled>${icons.home(13)}休日</button>`;
+      return;
+    }
+    const on = p.offDay === logicalDay(now, p.dayStartHour);
+    dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" aria-pressed="${on}">${on ? icons.check(13) : ''}今日は休み</button>`;
   }
 
   function renderTagbar() {
@@ -238,10 +288,9 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     render(state: AppState, now: Date) {
       current = state;
       lastNow = now;
-      // 今週やった数（要件 L-7）。週の始まり・1日の始まりは設定に従う
-      weekEl.textContent = `今週やった：${countThisWeek(state.logs, now, state.prefs.dayStartHour, state.prefs.weekStart)}件`;
       renderTabs(state.prefs);
-      renderFilters(state.prefs);
+      renderFilters(state, now);
+      renderDayrow(state.prefs, now);
       renderTagbar();
       renderList(state, now);
     },

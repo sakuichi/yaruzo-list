@@ -11,6 +11,8 @@ export interface ItemPatch {
   url?: string;
   /** 時間ありの所要時間。5分の項目には付けない */
   minutes?: number;
+  /** いつやるか（要件 W-1） */
+  when?: Item['when'];
 }
 
 export function addItem(
@@ -46,6 +48,7 @@ export function editItem(items: Item[], itemId: string, patch: ItemPatch): Item[
     if (patch.title !== undefined) next.title = patch.title.trim();
     if (patch.size !== undefined) next.size = patch.size;
     if (patch.area !== undefined) next.area = patch.area;
+    if (patch.when === 'any' || patch.when === 'weekday' || patch.when === 'holiday') next.when = patch.when;
     if (patch.tags !== undefined) next.tags = normalizeTags(patch.tags);
     if (patch.url !== undefined) {
       const url = patch.url.trim();

@@ -1,4 +1,5 @@
 // 一覧に出す項目の絞り込みと並び替え（要件 L-1〜L-4）。
+import type { DayKind } from './dayKind';
 import type { Area, Item, Size } from './types';
 
 export interface ListQuery {
@@ -7,12 +8,16 @@ export interface ListQuery {
   sort: 'size' | 'created';
   /** 一覧のタグをタップしたときの絞り込み（記録しない） */
   tag?: string;
+  /** 今日は平日か休日か。渡すと、今日に合わない項目を later に分ける（要件 W-3） */
+  today?: DayKind;
 }
 
 export interface Section {
   /** sort='created' のときは区分で分けないので null */
   size: Size | null;
   items: Item[];
+  /** 今日に合わない項目（区分のいちばん下に畳んで出す。要件 W-3） */
+  later: Item[];
 }
 
 const byCreatedDesc = (a: Item, b: Item) => b.createdAt.localeCompare(a.createdAt);
@@ -34,9 +39,15 @@ export function queryItems(items: Item[], q: ListQuery): Section[] {
       (q.sizeFilter === 'all' || i.size === q.sizeFilter) &&
       (q.tag === undefined || i.tags.includes(q.tag)),
   );
+  const fits = (i: Item) => q.today === undefined || i.when === 'any' || i.when === q.today;
+  const split = (size: Size | null, list: Item[], order: (l: Item[]) => Item[]): Section => ({
+    size,
+    items: order(list.filter(fits)),
+    later: order(list.filter((i) => !fits(i))),
+  });
   if (q.sort === 'created') {
-    return [{ size: null, items: [...visible].sort(byCreatedDesc) }];
+    return [split(null, visible, (l) => [...l].sort(byCreatedDesc))];
   }
   const sizes: Size[] = q.sizeFilter === 'all' ? ['short', 'long'] : [q.sizeFilter];
-  return sizes.map((size) => ({ size, items: orderInSection(visible.filter((i) => i.size === size)) }));
+  return sizes.map((size) => split(size, visible.filter((i) => i.size === size), orderInSection));
 }

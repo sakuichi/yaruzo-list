@@ -87,7 +87,7 @@ flowchart LR
     Bulk["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
     Detail["詳細（編集・削除）&lt;br/&gt;src/ui/detailView.ts"]
     History["履歴&lt;br/&gt;src/ui/historyView.ts"]
-    ThemeBar["テーマ欄&lt;br/&gt;src/ui/themeBar.ts"]
+    ThemeBar["テーマの1行・テーマを書くシート&lt;br/&gt;src/ui/themeBar.ts"]
     Settings["設定&lt;br/&gt;src/ui/settingsView.ts"]
     Tutorial["チュートリアル&lt;br/&gt;src/ui/tutorial.ts"]
     Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
@@ -103,7 +103,7 @@ flowchart LR
   Store -->|"AppState"| Settings
   Store -->|"通知 {文言, 元に戻す}"| Toast
 
-  List -->|"完了・フィルタ・並び順"| Store
+  List -->|"完了・フィルタ・並び順・「今日は休み」"| Store
   List -->|"行タップ"| Sheet
   Sheet -->|"complete"| Store
   Sheet -->|"編集する"| DetailV
@@ -113,7 +113,7 @@ flowchart LR
   Bulk -->|"addItems（複数）"| Store
   Detail -->|"editItem / deleteItem"| Store
   History -->|"deleteLog / restoreItem"| Store
-  ThemeBar -->|"editTheme"| Store
+  ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Store
   Settings -->|"設定変更・データ削除"| Store
   Tutorial -->|"初期設定・最初の項目"| Store
   Install -->|"ガイド表示済み"| Store
@@ -131,6 +131,7 @@ flowchart LR
     Form["src/ui/entryForm.ts"]
     Bulk["src/ui/bulkForm.ts"]
     History["src/ui/historyView.ts"]
+    ThemeBarC["src/ui/themeBar.ts"]
     Main["src/main.ts"]
   end
 
@@ -148,14 +149,17 @@ flowchart LR
     Msg["あいさつ・褒め文言&lt;br/&gt;messages.ts"]
     ShareText["今日やったことのシェア文&lt;br/&gt;shareText.ts"]
     Day["日付（1日の始まり・週の始まり）&lt;br/&gt;day.ts"]
+    DayKind["今日は平日か休日か（土日・今日は休み）&lt;br/&gt;dayKind.ts"]
   end
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
   Store -->|"logs + item + kind"| Logs -->|"新しい logs"| Store
-  Store -->|"themes + action"| Themes -->|"新しい themes"| Store
+  Store -->|"themes + 分野 + 書いた文字"| Themes -->|"新しい themes"| Store
+  ThemeBarC -->|"themes + 表示中の分野"| Themes -->|"表示するテーマ"| ThemeBarC
   Main -->|"visit + 現在時刻"| Visits -->|"新しい visit + 場面"| Main
   Main -->|"場面"| Msg -->|"文言"| Main
-  List -->|"items + 条件 + 今日（平日/休日）"| View -->|"表示する並び"| List
+  List -->|"現在時刻 + 1日の始まり + offDay"| DayKind -->|"weekday / holiday"| List
+  List -->|"items + 条件 + 今日（平日/休日）"| View -->|"区分ごとの {合う項目, 合わない項目}"| List
   Form -->|"items + 分野 + 入力中の文字"| Tags -->|"候補一覧"| Form
   Bulk -->|"テキスト + 既存items"| BulkParse -->|"{title, url}[] + 飛ばした件数"| Bulk
   History -->|"logs + 現在時刻 + 区切りの設定"| Stats -->|"日ごとの記録・今週の件数・積み上げ分"| History
@@ -169,7 +173,7 @@ flowchart LR
   Visits --> Day
   Stats --> Day
   ShareText --> Day
-  View --> Day
+  DayKind --> Day
   Logs --> Day
 </pre>
 </div>
@@ -209,7 +213,7 @@ type Log = {
   kind: 'once' | 'repeat';
 };
 
-type Theme = { id: string; area: 'work' | 'private'; text: string; order: number };
+type Theme = { id: string; area: 'work' | 'private'; text: string }; // 順番は配列の並び。分野ごとに3つまで（段階4-1で実装）
 
 type Visit = {
   lastVisitDay?: string;           // 朝4時区切りの日付 'YYYY-MM-DD'
@@ -225,10 +229,10 @@ type Prefs = {
   sort: 'size' | 'created';             // 前回の並び順
   lastArea: 'work' | 'private';         // 「すべて」タブで登録するときの初期値
   lastSize: 'short' | 'long';
-  themeBarCollapsed: boolean;
+  themeBarCollapsed: boolean;           // テーマの1行を畳んでいるか（初期値 true。段階4-1で実装）
   tutorialDone: boolean;
   installGuideDone: boolean;            // ホーム画面追加の案内を見終えたか（段階2で実装）
-  offDay?: string;                      // 「今日は休み」にした日（朝4時区切りの日付）
+  offDay?: string;                      // 「今日は休み」にした日（1日の始まりで区切った日付。段階4-1で実装）
   palette: 'standard' | 'vivid' | 'forest' | 'gorgeous' | 'natural'; // 配色：標準／くっきり／森／華やか／ナチュラル（初期値 standard。段階2で実装）
   dockOpen: boolean;                    // 入力欄を開いているか（前回の状態）
   collapsed: { short: boolean; long: boolean }; // 時間順の一覧で各グループを畳んでいるか（初期値は両方 false。L-13）
@@ -580,7 +584,7 @@ flowchart TD
   Store["状態の保持・保存（記録の削除・記録と項目の削除・リストに戻すを追加）&lt;br/&gt;src/state/store.ts"]
   HView["振り返りの画面（新）&lt;br/&gt;src/ui/historyView.ts"]
   LogSheet["記録を押したときのシート（新）&lt;br/&gt;src/ui/historyView.ts 内"]
-  List["一覧（上部に「今週やった：◯件」）&lt;br/&gt;src/ui/listView.ts"]
+  List["一覧（「今週やった：◯件」。2026-11-30 にフィルタの行の右端へ移した）&lt;br/&gt;src/ui/listView.ts"]
   Hist["日ごとのまとめ・今週の件数・積み上げ時間（新）&lt;br/&gt;src/domain/history.ts"]
   Trip["積み上げ時間 → 「どこまで行けたか」の文（新）&lt;br/&gt;src/domain/trip.ts"]
   Day["朝4時区切りの日付（週の始まりを追加）&lt;br/&gt;src/domain/day.ts"]
@@ -615,7 +619,7 @@ flowchart TD
 <tr><td>記録の操作（H-2・H-3）</td><td>記録の行を押すと下からシートが出る。ボタンは場面で書く（2026-11-30 の案1。誤登録を考えて整理）：単発の完了で項目が完了のまま →「もう一度やる」（記録は残して一覧に戻す）・「間違えて完了にした」（記録を消して一覧に戻す）・「記録も項目も消す」（間違えて登録した項目を片づける。ほかの記録は残す）／それ以外で項目あり →「間違えて完了にした」（記録を消す。またやるは「最終 ◯日前」を戻す）／項目を削除済み →「この記録を消す」。どれも「やめる」で閉じる</td></tr>
 <tr><td>記録を消したとき</td><td>元に戻す付きのトーストを出す（項目の削除と同じ）。またやるの項目は「最終 ◯日前」を残りの記録から計算し直す。完了済みの項目の、いちばん新しい完了の記録を消したら、項目を一覧に戻し「記録を消し、「◯◯」をリストに戻しました」と伝える（古い完了の記録なら完了のまま）。「記録も項目も消す」は「「◯◯」の記録と項目を消しました」。記録のシートを開くときは前のトーストを消す</td></tr>
 <tr><td>リストに戻したとき</td><td>（「もう一度やる」）項目を一覧に戻す（記録は残す。やったことは事実のため）。元に戻す付きのトースト</td></tr>
-<tr><td>今週の件数（L-7）</td><td>週の始まりは設定に従う（10章。初期値は月曜の朝4時）。単発・またやるの両方を数える。一覧の上部（分野タブの上）に小さく「今週やった：◯件」、振り返りの画面にも出す</td></tr>
+<tr><td>今週の件数（L-7）</td><td>週の始まりは設定に従う（10章。初期値は月曜の朝4時）。単発・またやるの両方を数える。一覧に小さく「今週やった：◯件」、振り返りの画面にも出す。一覧での位置は、はじめ分野タブの上、2026-11-30 に試作画面どおりフィルタの行の右端へ移した（狭い画面では省略表示）</td></tr>
 <tr><td>積み上げ時間（H-4）</td><td>これまでの全記録の合計。5分の記録は5分、時間ありの記録は完了した時点の所要時間（10章。無ければ60分）。記録を消すと減る</td></tr>
 <tr><td>換算の文（H-4）</td><td>〜1時間：山手線（1周 約60分・30駅 → 2分で1駅）「山手線なら、◯駅分進みました。」／1〜5時間：東海道・山陽新幹線（のぞみ。東京からの目安：名古屋 1時間37分、京都 2時間12分、新大阪 2時間27分、岡山 3時間13分、広島 3時間54分、博多 4時間57分）。2駅のあいだの前半は「新幹線なら、東京から◯を過ぎました。」、後半は「◯の手前まで来ました。」、ちょうどなら「◯に着きました。」／5時間〜：飛行機（羽田からの片道：ホノルル 約7時間、ロサンゼルス 約10時間、ニューヨーク 約13時間）。ホノルルより前は「ホノルルへ向かう途中です。」、着いたら「◯まで行けました。」、26時間からは「東京とニューヨークを◯往復できました。」。所要時間は 2026-11-30 に時刻表サイトで確かめた目安（列車・便・季節で前後する）</td></tr>
 <tr><td>ニューヨークの先</td><td>「飛行機なら、東京とニューヨークを ◯ 往復できました」（往復 26時間ごとに1つ増える。案1に決定）</td></tr>
@@ -634,7 +638,7 @@ flowchart TD
 <tr><td>6</td><td>もう一度やる（旧「リストに戻す」）：単発で完了した項目が一覧に戻り、記録は残る。項目を削除済みの記録・またやるの記録には出さない。元に戻すで戻る</td><td>H-3</td><td>高</td><td>単体＋E2E</td></tr>
 <tr><td>7</td><td>📅 で振り返りを開き、完了した項目が今日の見出しの下に出る。戻る・Esc で閉じる</td><td>H-1</td><td>高</td><td>E2E</td></tr>
 <tr><td>8</td><td>振り返りの画面で記録を消すと、行が消え、件数と積み上げの文が変わり、トーストで元に戻せる</td><td>H-2</td><td>中</td><td>E2E</td></tr>
-<tr><td>9</td><td>一覧の上部の「今週やった：◯件」が、完了・元に戻す・記録の削除で増減する</td><td>L-7</td><td>中</td><td>E2E</td></tr>
+<tr><td>9</td><td>一覧の「今週やった：◯件」（いまはフィルタの行の右端）が、完了・元に戻す・記録の削除で増減する</td><td>L-7</td><td>中</td><td>E2E</td></tr>
 <tr><td>10</td><td>記録が無いときの案内</td><td>H-1</td><td>低</td><td>E2E</td></tr>
 <tr><td>11</td><td>iPhone 実機：記録の多いときのスクロール、シートの押しやすさ</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
 </table>
@@ -716,6 +720,98 @@ Prefs に  dayStartHour: number          // 1日の始まり（初期値 4）
 <tr><td>9</td><td>iPhone 実機：所要時間の選びやすさ、設定画面の見た目</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
 </table>
 <p>要注意領域：なし（保存データに項目が増えるだけで、古いデータは補って読む。削除・外部への通信・ライブラリの追加・公開はなし）。①と②は別々の箱が中心で、互いに独立して進められる（共通するのは store の読み込みだけ）。</p>
+
+<h2 id="stage4">11. 段階4（4-1 は実装済み 2026-11-30。決めごとはすべて案1。4-2 は設計前）</h2>
+<p>要件 8章の段階4「テーマ（レベル1）、平日・休日（2.2.1）、やらないこと（2.7）」。量が多いので <b>4-1：テーマと平日・休日</b>、<b>4-2：やらないこと</b> に分ける。この章は 4-1 の設計で、4-2 は大まかな方針だけ書く（4-1 の検収のあとで詳しく設計する）。<b>太枠</b>は新しく作る箱か、今回変える箱。</p>
+
+<h3>完成イメージ（4-1）</h3>
+<ul>
+<li>タブの上に「テーマ　後輩が頼れる存在になる　ほか2件 ⌄」の1行が出る。押すと全部のテーマが見え、「編集」で書き直せる。まだ無いときは「＋ テーマを書く」の1行。</li>
+<li>項目の編集画面で「いつ：いつでも／平日／休日」を選べる。一覧の行には小さく「平日」「休日」と出る。</li>
+<li>今日（土日なら休日）に合わない項目は、各区分のいちばん下に「休日にやること（3）」のように畳まれ、押すと開く。</li>
+<li>フィルタの行のすぐ下に「今日は休み」の切り替え。祝日や有休の日に押すと、その日だけ休日として並ぶ（もう一度押すと戻す。翌日の「1日の始まり」で自動で戻る）。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（themes を追加。古いデータは空で補う）&lt;br/&gt;src/state/store.ts"]
+  ThemeBar["テーマの1行・開いた一覧・編集シート（新）&lt;br/&gt;src/ui/themeBar.ts"]
+  Themes["テーマの追加・書き換え・並べ替え（新）&lt;br/&gt;src/domain/themes.ts"]
+  List["一覧（「平日」「休日」のラベル、合わない項目を畳む、「今日は休み」）&lt;br/&gt;src/ui/listView.ts"]
+  Query["絞り込み・並び替え（今日に合う／合わないで分ける）&lt;br/&gt;src/domain/listQuery.ts"]
+  DayKind["今日は平日か休日か（土日・今日は休み）（新）&lt;br/&gt;src/domain/dayKind.ts"]
+  Day["日付（1日の始まり）&lt;br/&gt;src/domain/day.ts"]
+  Detail["編集画面（「いつ」を追加）&lt;br/&gt;src/ui/detailView.ts"]
+  Items["項目（when の編集）&lt;br/&gt;src/domain/items.ts"]
+
+  Main -->|"state"| ThemeBar
+  ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Main
+  Main -->|"dispatch"| Store
+  Store -->|"themes + 入力"| Themes
+  Store -->|"state"| List
+  List -->|"items + 条件 + 今日の種類"| Query
+  List -->|"now・dayStartHour・offDay"| DayKind
+  DayKind -->|"区切りの時刻で分けた今日"| Day
+  DayKind -->|"'weekday' | 'holiday'"| List
+  Query -->|"[{size, 合う項目[], 合わない項目[]}]"| List
+  List -->|"setPrefs {offDay}"| Main
+  Detail -->|"edit {when}"| Main
+  Store -->|"when を書き換え"| Items
+
+  classDef newbox stroke-width:3px
+  class Store,ThemeBar,Themes,List,Query,DayKind,Detail,Items newbox
+</pre>
+</div>
+
+<h3>保存データの変わる所</h3>
+<pre><code>AppState に  themes: Theme[]                 // 古いデータに無いときは []
+Theme      = { id: string; area: 'work' | 'private'; text: string }  // 分野ごとに3つまで。順番は配列の並び
+Prefs に    themeBarCollapsed: boolean     // テーマを畳んでいるか（初期値 true＝1行）
+            offDay?: string                // 「今日は休み」にした日（区切りの時刻で分けた日付）
+Item.when   // 段階1から 'any' で保存している。編集画面で 'weekday' | 'holiday' を選べるようにする</code></pre>
+
+<h3>主な決めごと（案）</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>テーマの表示（T-2・T-4）</td><td>タブの上に1行。表示中の分野のテーマだけ（「すべて」では両方）。畳んだ状態は1件目と「ほか◯件」。左に分野の色の短い縦線（ワイヤーどおり）。無いときは「＋ テーマを書く」</td></tr>
+<tr><td>テーマの書き方</td><td><b>【決定：案1】</b>開いた一覧の「編集」（無いときは「＋ テーマを書く」）で下からシートが出て、分野ごとに3つの入力欄に書く（空欄は消す扱い）。「すべて」タブでは両方の分野、分野のタブではその分野だけ</td></tr>
+<tr><td>テーマの影響（T-3）</td><td>表示と編集だけ。項目・記録・件数には影響しない</td></tr>
+<tr><td>「いつ」の選び方（W-1）</td><td>編集画面に「いつ：いつでも／平日／休日」の3択（時間・分野と同じ形）。登録時・まとめて登録では聞かない</td></tr>
+<tr><td>今日は平日か休日か（W-2）</td><td>設定の「1日の始まり」で区切った今日が土日なら休日。「今日は休み」を押した日は休日。祝日のデータは持たない</td></tr>
+<tr><td>「今日は休み」の置き場所</td><td><b>【決定：案1を変更】</b>フィルタの行のすぐ下の行に小さな切り替え「今日は休み」。土日は「休日」と出して押せない形にする。フィルタの行の右端には「今週やった：◯件」を移したため、1行に収まらず下の行にした（2026-11-30 ユーザー決定）</td></tr>
+<tr><td>合わない項目（W-3）</td><td>各区分のいちばん下に「休日にやること（3）」「平日にやること（2）」の畳んだ見出し。押すと開く。開いたかどうかは記録しない（次に開いたときは畳んだ状態）。登録順の並びでも同じく下にまとめる</td></tr>
+<tr><td>ラベル（W-4）</td><td>行の小さな文字に「平日」「休日」（「いつでも」は出さない）。色は付けない</td></tr>
+<tr><td>件数</td><td>区分の見出しの件数は、合う項目だけを数える（畳んだ見出しに合わない項目の数）</td></tr>
+<tr><td>保存データ</td><td>themes を足す。古いデータは [] で補って読む。形の変なテーマはそれだけ捨て、分野ごとに先頭3件まで。version は変えない（項目を足すだけのため）</td></tr>
+<tr><td>開き直したとき</td><td>ホーム画面から開き直したとき（visibilitychange）に描き直す。日付が変わっていれば「今日は休み」が戻り、「最終 ◯日前」も進む</td></tr>
+<tr><td>入力欄と一覧の重なり（同時に直した不具合）</td><td>「＋詳細」を開いたままだと入力欄が高くなり、一覧のいちばん下の行が入力欄の裏に隠れて押せなかった。一覧の下の余白を、入力欄の実際の高さ（main.ts が測る --dock-h）に合わせた。e2e/dock-padding.spec.ts</td></tr>
+</table>
+
+<h3>テスト項目案（4-1）</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>守りたいこと</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>今日の種類：土日は休日、月〜金は平日。区切りの時刻の前後（土曜3:59は金曜扱い）。「今日は休み」の日だけ休日、次の日は戻る</td><td>W-2・N-9</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>一覧の分け方：平日には「休日」の項目が区分の下に畳まれ、休日には「平日」の項目が畳まれる。「いつでも」はいつも上。見出しの件数は合う項目だけ</td><td>W-3</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>テーマ：分野ごとに3つまで。空欄は消す。前後の空白を取る。順番を保つ</td><td>T-1</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>古いデータ（themes・themeBarCollapsed・offDay が無い／変な値）は初期値で読み、ほかのデータはそのまま</td><td>データ互換</td><td>高</td><td>単体</td></tr>
+<tr><td>5</td><td>編集画面で「いつ」を休日にすると保存され、行に「休日」と出る。平日（月曜）には区分の下の「休日にやること（1）」に入り、押すと開く</td><td>W-1・W-3・W-4</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>「今日は休み」を押すと、その日は休日の並びになり、読み直しても続く。翌日（時刻を進める）は平日に戻る</td><td>W-2</td><td>中</td><td>E2E</td></tr>
+<tr><td>7</td><td>テーマが無いときは「＋ テーマを書く」。書くと1行に出て「ほか◯件」が正しい。分野のタブではその分野だけ</td><td>T-2・T-4</td><td>中</td><td>E2E</td></tr>
+<tr><td>8</td><td>テーマの1行を押すと開き、もう一度押すと畳む。読み直しても状態が残る</td><td>T-2</td><td>低</td><td>E2E</td></tr>
+<tr><td>9</td><td>利用者が書いたテーマの文字は、HTML として解釈されない</td><td>安全</td><td>中</td><td>E2E</td></tr>
+<tr><td>10</td><td>iPhone 実機：テーマの1行と「今日は休み」の押しやすさ、畳んだ見出しの見た目</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p>要注意領域：なし（保存データに項目が増えるだけで、古いデータは補って読む。削除・外部への通信・ライブラリの追加・公開はなし）。<b>AppState に themes を足すため、状態を丸ごと比べている既存テスト（store.test.ts の初期状態など）の期待値に <code>themes: []</code> などを書き足す（2026-11-30 の A で承認）。</b>テーマ（themeBar・themes.ts）と平日・休日（dayKind・listQuery・detailView）は、互いに独立して進められる。</p>
+
+<h3>4-2 やらないこと（大まかな方針。4-1 のあとで詳しく設計する）</h3>
+<ul>
+<li>タブに「やらないこと」を足す（A-1）。分野・時間区分は持たず、時間フィルタを隠す（A-2）。「すべて」タブには出さない（A-7）。</li>
+<li>保存データは項目とは別の <code>avoids</code>（タイトル・登録日・卒業したか・やらなかった日の一覧）。</li>
+<li>「今日はやらなかった」のチェックは、その日のうちならいつでも付け外しできる。次の日の区切りで自動で外れる（A-3。日付で持つので書き換えは要らない）。</li>
+<li>「卒業」でリストから外す（A-4）。色は使わず墨色と専用のアイコン（A-5）。数えるのは「やらなかった日」だけ（A-6）。積み上げ時間には入れない（A-8）。</li>
+</ul>
 
 </main>
 </div>

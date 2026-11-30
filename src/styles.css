@@ -44,8 +44,8 @@ svg { display: block; }
 .tabs button[aria-selected="true"] { background: var(--c-solid); color: #fff; }
 
 /* フィルタと並び順 */
-.filters { display: flex; align-items: center; gap: 6px; padding: 10px 14px 0; font-size: 12.5px; }
-.filters .chip { min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--rule); color: var(--mute); }
+.filters { display: flex; align-items: center; gap: 4px; padding: 10px 12px 0; font-size: 12.5px; }
+.filters .chip { min-height: 32px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--rule); color: var(--mute); }
 .filters .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .filters .sort { margin-left: auto; min-height: 32px; display: flex; align-items: center; gap: 4px; color: var(--mute); padding: 0 4px; }
 
@@ -193,8 +193,11 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 .settings .link-row + .link-row { border-top: 1px solid var(--rule); }
 .settings .link-row .chev { color: var(--mute); }
 .settings .link-row.danger { color: #b4432f; }
-/* 一覧の上の「今週やった」（要件 L-7） */
-.week-count { margin: -4px 16px 6px; text-align: right; font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+/* フィルタの行の右の「今週やった」（要件 L-7。試作画面どおり） */
+/* ボタンは折り返さない。狭い画面（360px など）では「今週やった」の方を省略して1行に収める */
+.filters .chip, .filters .sort { flex: none; white-space: nowrap; }
+.filters .week-count { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.filters .week-count + .sort { margin-left: 0; }
 /* 振り返り（要件 H-1〜H-4）。見た目は docs/design.html の「振り返り」 */
 .history { position: fixed; inset: 0; z-index: 15; background: var(--paper); overflow: auto; padding: 0 max(0px, calc(50% - 360px)) calc(24px + var(--safe-bottom)); }
 .history .bar { position: sticky; top: 0; z-index: 1; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 0; background: var(--paper); }
@@ -265,3 +268,30 @@ body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 .guide li small { display: block; font-size: 11.5px; color: var(--mute); }
 .guide .lock { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--mute); margin: 0 0 14px; }
 .guide .later { width: 100%; min-height: 46px; border-radius: 12px; background: var(--ground); font-weight: 700; }
+
+/* ---- 段階4-1：テーマの1行（要件 T-2・T-4。試作画面 design.html の「テーマ」の帯） ---- */
+.theme-bar { margin: 0 16px 8px; font-size: 12.5px; color: var(--mute); }
+.theme-bar .theme-add { min-height: 36px; padding: 0 2px; color: var(--mute); font-size: 12.5px; }
+.theme-bar .theme-toggle { width: 100%; min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 2px; font: inherit; color: inherit; text-align: left; }
+.theme-bar .theme-toggle > i, .theme-item > i { flex: none; width: 3px; height: 14px; border-radius: 2px; background: var(--c-line); }
+.theme-bar .theme-label { flex: none; }
+.theme-bar .theme-first { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-bar .theme-fill { flex: 1; }
+.theme-bar .theme-more { flex: none; }
+.theme-bar .theme-toggle svg { flex: none; }
+.theme-list { padding: 2px 0 4px; }
+.theme-item { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 2px; color: var(--ink); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.theme-bar .theme-edit { min-height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 2px; color: var(--mute); font-size: 12.5px; }
+.theme-sheet { max-height: 92vh; overflow-y: auto; }
+.theme-sheet .theme-area { border: 0; margin: 0 0 12px; padding: 0; }
+.theme-sheet .theme-area legend { display: flex; align-items: center; gap: 5px; padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--c-ink); }
+.theme-sheet .theme-area input { margin-bottom: 6px; border-left: 3px solid var(--c-line); }
+
+/* ---- 段階4-1：「今日は休み」と、今日に合わない項目（要件 W-2〜W-4） ---- */
+.dayrow { padding: 6px 14px 0; }
+.dayrow .offday { min-height: 32px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; border: 1px dashed var(--rule); color: var(--mute); font-size: 12px; }
+.dayrow .offday[aria-pressed="true"] { border-style: solid; border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.dayrow .offday:disabled { border-color: transparent; padding-left: 2px; cursor: default; }
+.row .meta .when { color: var(--ink); font-weight: 600; }
+.list .later { margin-top: 4px; }
+.later-toggle { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 2px; font-size: 12px; font-weight: 700; color: var(--mute); text-align: left; border-top: 1px dashed var(--rule); }

@@ -1,4 +1,4 @@
-// 編集画面（要件 E-8・E-9・E-14）。完了シートの「編集する」から開く。削除もここに置く。
+// 編集画面（要件 E-8・E-9・E-14・W-1）。完了シートの「編集する」から開く。削除もここに置く。
 import { isLinkableUrl } from '../domain/bulkParse';
 import { MINUTE_CHOICES, durationLabel, itemMinutes } from '../domain/duration';
 import type { ItemPatch } from '../domain/items';
@@ -16,6 +16,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   behind.inert = true;
   let size: Size = item.size;
   let area: Area = item.area;
+  let when: Item['when'] = item.when;
   /** 時間ありの所要時間。5分の項目を時間ありにしたときは60分から */
   const initialMinutes = itemMinutes({ size: 'long', minutes: item.minutes });
   let minutes = initialMinutes;
@@ -40,6 +41,10 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     <div class="field"><span>分野</span><div class="seg area" role="group" aria-label="分野">
       <button type="button" class="wk" data-testid="detail-area-work" data-area="work">${icons.bag(13)}仕事・学校</button>
       <button type="button" class="pv" data-testid="detail-area-private" data-area="private">${icons.home(13)}プライベート</button></div></div>
+    <div class="field"><span>いつ</span><div class="seg" role="group" aria-label="いつ">
+      <button type="button" data-testid="detail-when-any" data-when="any">いつでも</button>
+      <button type="button" data-testid="detail-when-weekday" data-when="weekday">平日</button>
+      <button type="button" data-testid="detail-when-holiday" data-when="holiday">休日</button></div></div>
     <div class="field"><span>タグ</span><div class="tags-slot"></div></div>
     <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
     <button type="button" class="primary" data-testid="detail-save">保存</button>
@@ -60,6 +65,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   const paint = () => {
     sheet.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
     sheet.querySelectorAll<HTMLButtonElement>('button[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
+    sheet.querySelectorAll<HTMLButtonElement>('button[data-when]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
     sheet.querySelectorAll<HTMLButtonElement>('button[data-minutes]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === minutes)));
     minutesField.hidden = size !== 'long';
     save.disabled = title.value.trim() === '';
@@ -89,6 +95,12 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
       tagEditor.refresh();
     }),
   );
+  sheet.querySelectorAll<HTMLButtonElement>('button[data-when]').forEach((b) =>
+    b.addEventListener('click', () => {
+      when = b.dataset.when as Item['when'];
+      paint();
+    }),
+  );
   title.addEventListener('input', paint);
   url.addEventListener('input', paint);
 
@@ -99,6 +111,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     size !== item.size ||
     (size === 'long' && minutes !== initialMinutes) ||
     area !== item.area ||
+    when !== item.when ||
     tagEditor.getTags().join('\n') !== item.tags.join('\n');
   /** 保存する所要時間。分数を持たない時間ありの項目で 60分のまま触らなかったときは、持たないまま（60分扱い）にする */
   const savedMinutes = (): number | undefined =>
@@ -118,7 +131,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   save.addEventListener('click', () => {
     if (save.disabled) return;
     close();
-    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes() });
+    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when });
   });
   sheet.querySelector('[data-testid="detail-delete"]')!.addEventListener('click', () => {
     close();

@@ -5,7 +5,8 @@ import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
 import { addLog, deleteLog, isLatestLog } from '../domain/logs';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
-import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
+import { MAX_THEMES, setAreaThemes } from '../domain/themes';
+import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size, Theme } from '../domain/types';
 
 /** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
 export const KEY_PREFIX = 'yaruzo-list:';
@@ -24,6 +25,8 @@ export type Action =
   | { type: 'deleteLogAndItem'; logId: string }
   /** 単発で完了した項目をリストに戻す（要件 H-3）。元に戻せる */
   | { type: 'restore'; itemId: string }
+  /** その分野のテーマを書き換える（要件 T-1。空欄は消す） */
+  | { type: 'setThemes'; area: Area; texts: string[] }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
 
 export interface Store {
@@ -50,10 +53,11 @@ const defaultPrefs = (): Prefs => ({
   collapsed: { short: false, long: false },
   dayStartHour: DEFAULT_DAY_START_HOUR,
   weekStart: 1,
+  themeBarCollapsed: true,
 });
 
 export function initialState(): AppState {
-  return { version: 1, items: [], logs: [], prefs: defaultPrefs() };
+  return { version: 1, items: [], logs: [], themes: [], prefs: defaultPrefs() };
 }
 
 // ---- 保存データの形のチェック ----
@@ -97,7 +101,20 @@ function sanitizePrefs(v: unknown): Prefs {
     collapsed: sanitizeCollapsed(p.collapsed),
     dayStartHour: isDayStartHour(p.dayStartHour) ? p.dayStartHour : d.dayStartHour,
     weekStart: p.weekStart === 0 || p.weekStart === 1 ? p.weekStart : d.weekStart,
+    themeBarCollapsed: typeof p.themeBarCollapsed === 'boolean' ? p.themeBarCollapsed : d.themeBarCollapsed,
+    offDay: isStr(p.offDay) && /^\d{4}-\d{2}-\d{2}$/.test(p.offDay) ? p.offDay : undefined,
   };
+}
+
+/** テーマは1件ずつ確かめ、形の変なものだけ捨てる。分野ごとに先頭3件まで（テーマのせいでほかのデータを失わないため） */
+function sanitizeThemes(v: unknown): Theme[] {
+  if (!Array.isArray(v)) return [];
+  const ok = v.filter((t): t is Theme => {
+    if (typeof t !== 'object' || t === null) return false;
+    const x = t as Record<string, unknown>;
+    return isStr(x.id) && isOneOf(x.area, AREAS) && isStr(x.text) && x.text.trim() !== '';
+  });
+  return AREAS.flatMap((a) => ok.filter((t) => t.area === a).slice(0, MAX_THEMES)).map((t) => ({ id: t.id, area: t.area, text: t.text }));
 }
 
 /** 1日の始まりとして選べる時刻（0〜12時の整数。要件 N-9） */
@@ -133,7 +150,13 @@ function parseState(raw: string): AppState | null {
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
-  return { version: 1, items: s.items.map(dropBadMinutes), logs: s.logs.map(dropBadMinutes), prefs: sanitizePrefs(s.prefs) };
+  return {
+    version: 1,
+    items: s.items.map(dropBadMinutes),
+    logs: s.logs.map(dropBadMinutes),
+    themes: sanitizeThemes(s.themes),
+    prefs: sanitizePrefs(s.prefs),
+  };
 }
 
 /** 壊れたデータを別キーへ退避する。同じ中身の退避キーが既にあれば作らない。成功したら true */
@@ -303,6 +326,11 @@ export function createStore(
             items: restoreItem(state.items, item.id),
             prefs: { ...state.prefs, collapsed: openGroup(state.prefs, item.size) },
           });
+          return;
+        }
+        case 'setThemes': {
+          undoSnapshot = null;
+          commit({ ...state, themes: setAreaThemes(state.themes, action.area, action.texts, newId) });
           return;
         }
         case 'setPrefs': {

@@ -15,6 +15,7 @@ import { parseShareParams } from './domain/shareParams';
 import { openSettings } from './ui/settingsView';
 import { openHistory, type HistoryView } from './ui/historyView';
 import { openInstallGuide } from './ui/installGuide';
+import { createThemeBar } from './ui/themeBar';
 import { icons } from './ui/icons';
 
 /** Android などでブラウザがインストールを許したときに届くイベント（型が標準に無いため最小限を書く） */
@@ -77,6 +78,12 @@ if (app) {
       });
     },
     swipeComplete: (item, kind) => complete(item, kind, false),
+  });
+
+  // ---- 段階4-1：テーマの1行（タブの上） ----
+  const themeBar = createThemeBar(app.querySelector('.theme-slot') as HTMLElement, app, {
+    setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
+    setThemes: (area, texts) => store.dispatch({ type: 'setThemes', area, texts }),
   });
 
   const entry = createEntryForm(app.querySelector('.entry') as HTMLElement, {
@@ -192,12 +199,18 @@ if (app) {
     document.body.classList.toggle('dock-open', state.prefs.dockOpen);
     const now = new Date();
     list.render(state, now);
+    themeBar.render(state);
     entry.render(state);
     // 振り返りを開いているあいだも、記録の削除・元に戻すなどで描き直す
     historyView?.render(state, now);
   };
   store.subscribe(render);
   render();
+  // ホーム画面から開き直したとき（日付が変わっていることがある）に描き直す。
+  // 「今日は休み」は翌日の1日の始まりで自動で戻り、「最終 ◯日前」も進む（要件 W-2）
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') render();
+  });
 
   // 共有で開かれたとき（Android の共有先。?title=&text=&url=）は、入力欄に入れてアドレスから引数を消す
   const shared = parseShareParams(location.search);
