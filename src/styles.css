@@ -50,7 +50,9 @@ svg { display: block; }
 .filters .sort { margin-left: auto; min-height: 32px; display: flex; align-items: center; gap: 4px; color: var(--mute); padding: 0 4px; }
 
 /* 一覧 */
+/* 入力欄を開いているときは、下の余白を入力欄の実際の高さ（main.ts が測って --dock-h に入れる）に合わせる。閉じているときは右下の＋ボタンの分。「＋詳細」を開くと入力欄が高くなり、固定の余白では下の行が隠れて押せなかった */
 .list { flex: 1; padding: 0 14px calc(96px + var(--safe-bottom)); }
+body.dock-open .list { padding-bottom: max(calc(96px + var(--safe-bottom)), calc(var(--dock-h, 0px) + 10px)); }
 .section-head { font-size: 12px; font-weight: 700; color: var(--mute); margin: 16px 2px 6px; display: flex; justify-content: space-between; }
 /* 畳める見出し（L-13）。指で押しやすい高さを取り、上下の余白はその分減らす */
 .section-head.foldable { margin: 6px 0 0; }
