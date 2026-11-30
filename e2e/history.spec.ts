@@ -230,8 +230,8 @@ test.describe('#8 振り返りで記録を消す', () => {
   });
 });
 
-test.describe('#6 振り返りからリストに戻す', () => {
-  test('#6 単発で完了した記録のシートで「リストに戻す」を押すと、トーストが出て、閉じた一覧に項目が戻る。記録は振り返りに残る', async ({ page }) => {
+test.describe('#6 振り返りの「もう一度やる」（旧「リストに戻す」）', () => {
+  test('#6 単発で完了した記録のシートで「もう一度やる」を押すと、トーストが出て、閉じた一覧に項目が戻る。記録は振り返りに残る', async ({ page }) => {
     await seedAndReload(page);
     await expect(rowOf(page, '本を読む')).toHaveCount(0); // 前提：完了済みで一覧に無い
     await openHistory(page);
@@ -275,7 +275,7 @@ test.describe('#6 振り返りからリストに戻す', () => {
     await expect(rowOf(page, '本を読む')).toHaveCount(0);
   });
 
-  test('#6 またやるの記録・項目を削除済みの記録には「リストに戻す」を出さない（消す・やめるは出る）', async ({ page }) => {
+  test('#6 またやるの記録・項目を削除済みの記録には「もう一度やる」を出さない（消す・やめるは出る）', async ({ page }) => {
     await seedAndReload(page);
     await openHistory(page);
 

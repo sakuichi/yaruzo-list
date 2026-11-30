@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { STORAGE_KEY, createStore } from '../src/state/store';
 import { FakeStorage } from './helpers/fakeStorage';
 
-// 単発の完了の記録を消したとき（2026-11-30 のユーザーの決定）：
-// その項目の単発の完了の記録が残らなくなったら、項目をリストに戻す（一覧にも振り返りにも出なくなるのを防ぐため）。
+// 単発の完了の記録を消したとき（「間違えて完了にした」。2026-11-30 の案1）：
+// 完了済みの項目の、いちばん新しい完了の記録を消したら、項目を一覧に戻す（完了の前に戻す）。古い完了の記録を消したときは完了のまま。
 
 const T1 = new Date(2026, 10, 28, 9, 0, 0);
 const T2 = new Date(2026, 10, 29, 9, 0, 0);
