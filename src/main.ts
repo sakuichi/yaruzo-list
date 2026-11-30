@@ -22,6 +22,11 @@ import { installKeyboardFix } from './ui/keyboard';
 import { logicalDay } from './domain/day';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
+import { firstScreen } from './domain/onboarding';
+import { MAX_THEMES } from './domain/themes';
+import { openTutorial } from './ui/tutorial';
+import { showCheckHint } from './ui/checkHint';
+import type { Area, Size } from './domain/types';
 import { icons } from './ui/icons';
 
 /** Android などでブラウザがインストールを許したときに届くイベント（型が標準に無いため最小限を書く） */
@@ -112,25 +117,28 @@ if (app) {
     onOpenSheet: () => toast.hide(),
   });
 
+  /** まとめて登録の画面を開く（入力欄の「まとめて登録」と、チュートリアルの「まとめて書く」から） */
+  const openBulk = (area: Area, size: Size) => {
+    toast.hide();
+    const state = store.getState();
+    openBulkForm(app, {
+      items: state.items,
+      tab: state.prefs.area === 'avoid' ? 'all' : state.prefs.area,
+      area,
+      size,
+      onSubmit: (entries, a, s, skipped) => {
+        store.dispatch({ type: 'addMany', entries, area: a, size: s });
+        toast.show(`${entries.length}件登録しました` + (skipped > 0 ? `（${skipped}件は飛ばしました）` : ''), () => store.undo());
+      },
+    });
+  };
+
   const entry = createEntryForm(app.querySelector('.entry') as HTMLElement, {
     add: (input) => store.dispatch({ type: 'add', ...input }),
     addAvoid: (title) => store.dispatch({ type: 'addAvoid', title }),
     setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
     suggestTags: tagSuggest,
-    openBulk: (area, size) => {
-      toast.hide();
-      const state = store.getState();
-      openBulkForm(app, {
-        items: state.items,
-        tab: state.prefs.area === 'avoid' ? 'all' : state.prefs.area,
-        area,
-        size,
-        onSubmit: (entries, a, s, skipped) => {
-          store.dispatch({ type: 'addMany', entries, area: a, size: s });
-          toast.show(`${entries.length}件登録しました` + (skipped > 0 ? `（${skipped}件は飛ばしました）` : ''), () => store.undo());
-        },
-      });
-    },
+    openBulk,
     notify: (message) => toast.show(message),
   });
 
@@ -144,10 +152,50 @@ if (app) {
     installPrompt = null;
   });
 
-  const showInstallGuide = () => {
+  /** afterClose：閉じたあとに続けること（初回は、まだならチュートリアル。要件 O-1） */
+  const showInstallGuide = (afterClose?: () => void) => {
     toast.hide();
     openInstallGuide(app, () => {
       if (!store.getState().prefs.installGuideDone) store.dispatch({ type: 'setPrefs', patch: { installGuideDone: true } });
+      afterClose?.();
+    });
+  };
+
+  // ---- 段階6：チュートリアル（要件 O-3・O-4） ----
+  const startTutorial = () => {
+    toast.hide();
+    openTutorial(app, {
+      // 選んだ分野が最初に開くタブになる。「すべて」タブで登録するときの分野もそろえる
+      chooseArea: (area) =>
+        store.dispatch({ type: 'setPrefs', patch: area === 'all' ? { area } : { area, lastArea: area } }),
+      addTheme: (area, text) => {
+        const current = store.getState().themes.filter((t) => t.area === area).map((t) => t.text);
+        // テーマは分野ごとに3つまで。埋まっているときは黙って捨てずに知らせる（設定から開き直したとき）
+        if (current.length >= MAX_THEMES) {
+          toast.show(`テーマは分野ごとに${MAX_THEMES}つまでです。テーマの1行の「編集」から書き換えられます`);
+          return;
+        }
+        store.dispatch({ type: 'setThemes', area, texts: [...current, text] });
+      },
+      addFirst: (title, area) => {
+        // 登録した項目が見えるようにする（設定から開き直したとき、「やらないこと」やほかの分野のタブ、「時間あり」の絞り込みのままだと見えないため）
+        const p = store.getState().prefs;
+        const view: Partial<typeof p> = {};
+        if (p.area !== 'all' && p.area !== area) view.area = area;
+        if (p.sizeFilter === 'long') view.sizeFilter = 'all';
+        if (Object.keys(view).length > 0) store.dispatch({ type: 'setPrefs', patch: view });
+        store.dispatch({ type: 'add', title, area, size: 'short', tags: [] });
+        const state = store.getState();
+        if (state.prefs.checkHintDone) return;
+        // 登録した行の □ に「やったらここをタップ」を1回だけ出す（要件 O-4）
+        const item = state.items[state.items.length - 1];
+        const check = app.querySelector<HTMLElement>(`[data-testid="item-row"][data-id="${CSS.escape(item.id)}"] [data-testid="item-check"]`);
+        if (check) showCheckHint(check, () => store.dispatch({ type: 'setPrefs', patch: { checkHintDone: true } }));
+      },
+      openBulk: (area) => openBulk(area, 'short'),
+      finish: () => {
+        if (!store.getState().prefs.tutorialDone) store.dispatch({ type: 'setPrefs', patch: { tutorialDone: true } });
+      },
     });
   };
 
@@ -158,7 +206,8 @@ if (app) {
       setPalette: (palette) => store.dispatch({ type: 'setPrefs', patch: { palette } }),
       setDayStart: (dayStartHour) => store.dispatch({ type: 'setPrefs', patch: { dayStartHour } }),
       setWeekStart: (weekStart) => store.dispatch({ type: 'setPrefs', patch: { weekStart } }),
-      openInstallGuide: showInstallGuide,
+      openInstallGuide: () => showInstallGuide(),
+      openTutorial: startTutorial,
       install: prompt
         ? () => {
             // 同じ案内は1回しか出せないので、使ったら捨てる（設定画面も閉じる）
@@ -248,41 +297,51 @@ if (app) {
   render();
   // ---- 段階5：ログボ。その日初めて開いたら「開いた日」を記録し、あいさつの帯を出す（要件 V-1・V-5） ----
   const banner = createBanner(app.querySelector('.banner-slot') as HTMLElement);
-  const greet = () => {
+  /** silent：あいさつの帯は出さずに、開いた日だけ記録する（チュートリアルを出す日。「はじめまして」が重なるため） */
+  const greet = (silent = false) => {
     const state = store.getState();
     const today = logicalDay(new Date(), state.prefs.dayStartHour);
     const scene = visitScene(state.visit.days, today);
     if (!scene) return; // 今日はもう記録済み
     store.dispatch({ type: 'recordVisit' });
+    if (silent) return;
     banner.show(greeting(scene, visitStats(store.getState().visit.days, today).streak));
   };
-  greet();
-
-  // ホーム画面から開き直したとき・PC でタブに戻ったとき（日付が変わっていることがある）に、その日を数えて描き直す。
-  // 「今日は休み」は翌日の1日の始まりで自動で戻り、「最終 ◯日前」も進む（要件 W-2・V-1）
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    greet();
-    render();
-  });
-
-  // 共有で開かれたとき（Android の共有先。?title=&text=&url=）は、入力欄に入れてアドレスから引数を消す
+  // 起動したときに最初に出すもの（共有から開いた → なし／iPhone の Safari で初回 → 案内のあとチュートリアル／初回 → チュートリアル）
   const shared = parseShareParams(location.search);
-  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
-  if (shared) {
-    // 共有で届いたものは、やりたいこととして入れる（やらないことのタブなら「すべて」に切り替える）
-    if (store.getState().prefs.area === 'avoid') store.dispatch({ type: 'setPrefs', patch: { area: 'all' } });
-    entry.prefill(shared.title, shared.url);
-  } else if (
+  const needInstallGuide =
     !store.getState().prefs.installGuideDone &&
     shouldShowInstallGuide({
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints,
       standalone: (navigator as Navigator & { standalone?: boolean }).standalone,
-    })
-  ) {
-    // iPhone の Safari で初めて開いたときは、ホーム画面追加の案内を出す（要件 O-1。共有から開いたときは登録を優先：O-5）
-    showInstallGuide();
+    });
+  const start = firstScreen({ shared: shared !== null, installGuide: needInstallGuide, tutorialDone: store.getState().prefs.tutorialDone });
+  // チュートリアルを出す日は、あいさつの帯を出さない（開いた日は記録する。2026-12-01 の案1）
+  greet(!shared && !store.getState().prefs.tutorialDone);
+
+  // ホーム画面から開き直したとき・PC でタブに戻ったとき（日付が変わっていることがある）に、その日を数えて描き直す。
+  // 「今日は休み」は翌日の1日の始まりで自動で戻り、「最終 ◯日前」も進む（要件 W-2・V-1）
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    // チュートリアルを開いたまま日付をまたいで戻ったときは、帯を出さない（チュートリアルの裏に出てしまうため）
+    greet(document.querySelector('[data-testid="tutorial"]') !== null);
+    render();
+  });
+
+  // 共有で開かれたとき（Android の共有先。?title=&text=&url=）は、入力欄に入れてアドレスから引数を消す。チュートリアルは次に開いたとき（O-5）
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  if (shared) {
+    // 共有で届いたものは、やりたいこととして入れる（やらないことのタブなら「すべて」に切り替える）
+    if (store.getState().prefs.area === 'avoid') store.dispatch({ type: 'setPrefs', patch: { area: 'all' } });
+    entry.prefill(shared.title, shared.url);
+  } else if (start === 'guide') {
+    // iPhone の Safari で初めて開いたときは、ホーム画面追加の案内を先に出し、閉じたらチュートリアル（要件 O-1）
+    showInstallGuide(() => {
+      if (!store.getState().prefs.tutorialDone) startTutorial();
+    });
+  } else if (start === 'tutorial') {
+    startTutorial();
   }
 }
 

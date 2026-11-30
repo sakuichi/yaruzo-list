@@ -68,6 +68,9 @@ const defaultPrefs = (): Prefs => ({
   weekStart: 1,
   themeBarCollapsed: true,
   recentTags: [],
+  // 保存データが無い初回だけ false（チュートリアルと吹き出しを出す）。古いデータに無いときは true で読む（sanitizePrefs）
+  tutorialDone: false,
+  checkHintDone: false,
 });
 
 export function initialState(): AppState {
@@ -118,6 +121,9 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     themeBarCollapsed: typeof p.themeBarCollapsed === 'boolean' ? p.themeBarCollapsed : d.themeBarCollapsed,
     offDay: isStr(p.offDay) && /^\d{4}-\d{2}-\d{2}$/.test(p.offDay) ? p.offDay : undefined,
     recentTags: sanitizeRecentTags(p.recentTags, items),
+    // この機能より前から使っている人（欄が無い）には、今さらチュートリアルや吹き出しを出さない（2026-12-01 の設計）
+    tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : true,
+    checkHintDone: typeof p.checkHintDone === 'boolean' ? p.checkHintDone : true,
   };
 }
 

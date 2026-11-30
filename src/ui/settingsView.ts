@@ -10,6 +10,8 @@ export interface SettingsHandlers {
   setDayStart(hour: number): void;
   setWeekStart(weekStart: WeekStart): void;
   openInstallGuide(): void;
+  /** チュートリアルをもう一度見る（要件 O-3） */
+  openTutorial(): void;
   /** Android などでブラウザがインストールを許しているとき（beforeinstallprompt を受け取ったとき）だけ渡す */
   install?: () => void;
   deleteAll(): void;
@@ -50,7 +52,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       <div class="set-row"><span class="txt" id="week-start-label"><b>週の始まり</b><small>「今週やった」の数え始め</small></span><span class="seg" role="radiogroup" aria-labelledby="week-start-label">${weeks}</span></div>
     </div>
     <h3>ホーム画面</h3>
-    <div class="group">${homeRow}</div>
+    <div class="group">${homeRow}<button type="button" class="link-row" data-testid="settings-tutorial">チュートリアルをもう一度見る<span class="chev">${icons.chevron()}</span></button></div>
     <h3>データ</h3>
     <div class="group"><button type="button" class="link-row danger" data-testid="settings-delete">このアプリのデータをすべて削除</button></div>
     <p class="small">項目・やった記録・設定（読み込めなかったデータの控えも含む）を消します。ほかのアプリのデータは消えません。</p>`;
@@ -85,7 +87,10 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       return;
     }
     if (t.closest('[data-testid="settings-close"]')) close();
-    else if (t.closest('[data-testid="settings-install-guide"]')) {
+    else if (t.closest('[data-testid="settings-tutorial"]')) {
+      close();
+      handlers.openTutorial();
+    } else if (t.closest('[data-testid="settings-install-guide"]')) {
       close();
       handlers.openInstallGuide();
     } else if (t.closest('[data-testid="settings-install"]')) {

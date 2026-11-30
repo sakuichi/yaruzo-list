@@ -344,3 +344,28 @@ body.dock-open .avoid-slot { padding-bottom: max(calc(96px + var(--safe-bottom))
 
 /* メモあり の印（要件 E-15。中身は出さない） */
 .row .meta .memo-mark { display: inline-flex; color: var(--mute); }
+
+/* ---- 段階6：チュートリアル（要件 O-3。ワイヤー 4-2・4-3：画面いっぱいの白い面に「1 / 3」と大きめの問いかけ） ---- */
+.tutorial { position: fixed; inset: 0; z-index: 30; overflow-y: auto; background: var(--paper); display: flex; flex-direction: column; padding: calc(28px + env(safe-area-inset-top, 0px)) max(22px, calc(50% - 300px)) calc(20px + var(--safe-bottom)); }
+.tutorial .tut-step { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--mute); font-variant-numeric: tabular-nums; }
+.tutorial h2 { margin: 14px 0 18px; font-size: 21px; line-height: 1.55; font-feature-settings: "palt" 1; }
+.tutorial .tut-hint { margin: -6px 0 16px; font-size: 13px; color: var(--mute); }
+.tutorial .tut-choices { display: grid; gap: 10px; margin-bottom: 14px; }
+.tutorial .tut-choice { min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: var(--c-tab); color: var(--c-ink); font-size: 16px; font-weight: 700; }
+.tutorial .tut-seg { display: flex; margin-bottom: 10px; }
+.tutorial .tut-seg button { flex: 1; justify-content: center; }
+.tutorial .tut-input { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--ground); padding: 12px 14px; font: inherit; font-size: 16px; color: var(--ink); margin-bottom: 12px; }
+.tutorial .tut-primary { width: 100%; min-height: 50px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 700; }
+.tutorial .tut-primary:disabled { opacity: .4; cursor: default; }
+.tutorial .tut-more { margin: 14px 0 0; text-align: center; font-size: 13.5px; color: var(--mute); }
+.tutorial .tut-link { min-height: 40px; padding: 0 6px; color: var(--work-ink); font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.tutorial .tut-skip { align-self: center; min-height: 44px; margin-top: 18px; padding: 0 18px; color: var(--mute); font-size: 14px; }
+.tutorial .tut-note { display: flex; justify-content: center; align-items: center; gap: 6px; margin: auto 0 0; padding-top: 20px; font-size: 11.5px; color: var(--mute); text-align: center; }
+
+/* 「やったらここをタップ」の吹き出し（要件 O-4）。□ の真上に、下向きの矢印で □ を指す。押せない（□ をふさがない） */
+.check-hint { position: absolute; z-index: 12; transform: translateY(-100%); padding: 7px 11px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(38, 42, 49, .22); animation: greeting-in .25s ease; }
+.check-hint::before { content: ""; position: absolute; left: calc(var(--arrow-x, 16px) - 6px); bottom: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .check-hint { animation: none; } }
+.tutorial:focus { outline: none; }
+/* チュートリアルを開いているあいだも、お知らせ（テーマが3つまで など）はチュートリアルの上に出す */
+body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)); }

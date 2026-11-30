@@ -38,6 +38,8 @@ describe('initialState', () => {
         weekStart: 1,
         themeBarCollapsed: true,
         recentTags: [],
+        tutorialDone: false,
+        checkHintDone: false,
       },
     });
   });
@@ -194,6 +196,8 @@ describe('store：保存と読み込み', () => {
       weekStart: 1,
       themeBarCollapsed: true,
       recentTags: [],
+      tutorialDone: true,
+      checkHintDone: true,
     },
   };
 

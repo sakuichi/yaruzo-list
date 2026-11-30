@@ -76,6 +76,8 @@ describe('#7 collapsed の無い古いデータ・変な値の読み込み', () 
       weekStart: 1,
       themeBarCollapsed: true,
       recentTags: ['読書'],
+      tutorialDone: true,
+      checkHintDone: true,
     });
     expect(s.items).toEqual([ITEM]);
   });

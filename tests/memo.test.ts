@@ -142,6 +142,8 @@ const PREFS = {
   weekStart: 0,
   themeBarCollapsed: false,
   recentTags: ['読書'],
+  tutorialDone: true,
+  checkHintDone: true,
 };
 
 const OLD_ITEMS = [

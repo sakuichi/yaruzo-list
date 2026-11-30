@@ -90,7 +90,8 @@ flowchart LR
     ThemeBar["テーマの1行・テーマを書くシート&lt;br/&gt;src/ui/themeBar.ts"]
     AvoidV["やらないことの一覧・シート&lt;br/&gt;src/ui/avoidView.ts"]
     Settings["設定&lt;br/&gt;src/ui/settingsView.ts"]
-    Tutorial["チュートリアル&lt;br/&gt;src/ui/tutorial.ts"]
+    Tutorial["チュートリアル 3ステップ（段階6）&lt;br/&gt;src/ui/tutorial.ts"]
+    Hint["「やったらここをタップ」の吹き出し&lt;br/&gt;src/ui/checkHint.ts"]
     Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
     Toast["トースト&lt;br/&gt;src/ui/toast.ts"]
     Banner["あいさつの帯&lt;br/&gt;src/ui/banner.ts"]
@@ -120,7 +121,8 @@ flowchart LR
   History -->|"deleteLog / restoreItem"| Store
   ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Store
   Settings -->|"設定変更・データ削除"| Store
-  Tutorial -->|"初期設定・最初の項目"| Store
+  Tutorial -->|"メインの分野・テーマ・最初の項目・終わった印"| Store
+  Hint -->|"出し終えた印（checkHintDone）"| Store
   Install -->|"ガイド表示済み"| Store
   Toast -->|"undo"| Store
 </pre>
@@ -157,6 +159,7 @@ flowchart LR
     Day["日付（1日の始まり・週の始まり）&lt;br/&gt;day.ts"]
     DayKind["今日は平日か休日か（土日・今日は休み）&lt;br/&gt;dayKind.ts"]
     AvoidsD["やらないこと（追加・今日の印・卒業・今週の日数）&lt;br/&gt;avoids.ts"]
+    Onb["最初に出すもの（案内・チュートリアル・なし）&lt;br/&gt;onboarding.ts"]
   end
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
@@ -187,6 +190,7 @@ flowchart LR
   Store -->|"avoids + 入力 + 今日の日付"| AvoidsD -->|"新しい avoids"| Store
   AvoidC -->|"avoid + 現在時刻 + 区切りの設定"| AvoidsD -->|"今日の印があるか・今週の日数"| AvoidC
   AvoidsD --> Day
+  Main -->|"共有から開いたか・案内がまだか・チュートリアル済みか"| Onb -->|"guide / tutorial / none"| Main
   Logs --> Day
 </pre>
 </div>
@@ -253,6 +257,8 @@ type Prefs = {
   installGuideDone: boolean;            // ホーム画面追加の案内を見終えたか（段階2で実装）
   offDay?: string;                      // 「今日は休み」にした日（1日の始まりで区切った日付。段階4-1で実装）
   recentTags: string[];                 // 最近使ったプリセット外のタグ（新しい順・3つまで。タグの候補の先頭に出す。古いデータは項目から作る。12章）
+  tutorialDone: boolean;                // チュートリアルを終えたか（初回だけ false。古いデータに無いときは true。段階6。16章）
+  checkHintDone: boolean;               // 「やったらここをタップ」を出し終えたか（同上）
   palette: 'standard' | 'vivid' | 'forest' | 'gorgeous' | 'natural'; // 配色：標準／くっきり／森／華やか／ナチュラル（初期値 standard。段階2で実装）
   dockOpen: boolean;                    // 入力欄を開いているか（前回の状態）
   collapsed: { short: boolean; long: boolean }; // 時間順の一覧で各グループを畳んでいるか（初期値は両方 false。L-13）
@@ -1078,7 +1084,7 @@ flowchart TD
 <tr><td>テスト</td><td>tests/keyboard.test.ts（キーボードは出せないので、見えている範囲を作り物にして真似る）。最終確認は iPhone 実機（公開して確認）</td></tr>
 </table>
 
-<h2 id="stage6">16. 段階6 チュートリアル（2026-12-01 承認・実装中。決めごとはすべて案1）</h2>
+<h2 id="stage6">16. 段階6 チュートリアル（実装済み 2026-12-01。決めごとはすべて案1）</h2>
 <p>要件 5章の O-3〜O-5（O-1・O-2 のホーム画面追加の案内は段階2で作り済み）。ワイヤーの「4-2・4-3 チュートリアル」。<b>太枠</b>は新しく作る箱か、今回変える箱。</p>
 
 <h3>完成イメージ</h3>
@@ -1137,7 +1143,9 @@ flowchart TD
 <tr><td>3/3 で登録するもの</td><td>「5分あったら」の項目として、メインの分野に登録する（「両方」ならプライベート）。空欄で［登録してはじめる］は押せない（スキップは押せる）</td></tr>
 <tr><td>吹き出し（O-4）</td><td><b>【決定：案1】</b>□ を押すか、画面のどこかを押すと消え、二度と出ない</td></tr>
 <tr><td>スキップ</td><td>各段の「スキップ」はその段だけを飛ばす。3/3 のスキップでチュートリアルを終える（何も登録しない）。途中で閉じた（アプリを閉じた）ときは、次に開いたら最初から</td></tr>
-<tr><td>見た目</td><td>試作画面（ワイヤー 4-2・4-3）どおり、画面いっぱいの白い面に「1 / 3」、大きめの問いかけ、選ぶボタンは横いっぱい。色は分野の色だけ（N-11）</td></tr>
+<tr><td>見た目</td><td>試作画面（ワイヤー 4-2・4-3）どおり、画面いっぱいの白い面に「1 / 3」、大きめの問いかけ、選ぶボタンは横いっぱい。色は分野の色だけ（N-11）。1/3 を開いたときは最初のボタンではなく画面そのものにカーソルを置く（最初のボタンが「選ばれている」ように見えないように）</td></tr>
+<tr><td>吹き出しの位置</td><td>□ の真上に、下向きの矢印で □ を指す（□ の右に出すと行の文字を隠したため）。吹き出し自体は押せない（□ をふさがない）。画面のどこかを押す・キーを押す・画面の大きさが変わると消える。いつも1つだけ</td></tr>
+<tr><td>設定から開き直したとき</td><td>登録した項目が見えるよう、「やらないこと」やほかの分野のタブ・「時間あり」の絞り込みなら切り替える。その分野のテーマがすでに3つあれば、書いたテーマは足さずに「3つまで」と知らせる（レビューの指摘。e2e/tutorial-review.spec.ts）</td></tr>
 </table>
 
 <h3>テスト項目案</h3>

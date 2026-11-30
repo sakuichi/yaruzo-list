@@ -90,6 +90,10 @@ export interface Prefs {
   offDay?: string;
   /** 最近使ったプリセット外のタグ（新しい順・3つまで。タグの候補の先頭に出す）。古いデータに無いときは項目から作る */
   recentTags: string[];
+  /** チュートリアルを終えたか（スキップを含む。要件 O-3）。保存データが無い初回だけ false。古いデータに無いときは true */
+  tutorialDone: boolean;
+  /** 「やったらここをタップ」の吹き出しを出し終えたか（要件 O-4）。古いデータに無いときは true */
+  checkHintDone: boolean;
 }
 
 export interface AppState {
