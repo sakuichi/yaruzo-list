@@ -83,13 +83,18 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     minutesRow.hidden = size !== 'long';
   };
 
+  /** 「＋詳細」を URL の貼り付け・📋・共有で自動で開いたか（自分で開いたときは false）。要件 E-13 */
+  let openedByUrl = false;
+  /** URL を URL 欄へ移したときに開く。すでに開いていれば（自分で開いていれば）そのまま */
   const openMore = () => {
+    if (more.hidden) openedByUrl = true;
     more.hidden = false;
     moreBtn.setAttribute('aria-expanded', 'true');
     moreBtn.textContent = '－詳細';
     tagEditor.refresh();
   };
   const closeMore = () => {
+    openedByUrl = false;
     more.hidden = true;
     moreBtn.setAttribute('aria-expanded', 'false');
     moreBtn.textContent = '＋詳細';
@@ -110,7 +115,8 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     input.value = '';
     urlInput.value = '';
     tagEditor.setTags([]);
-    closeMore(); // 登録したら「＋詳細」を閉じ、1行の入力欄に戻す（要件 E-13）
+    // 貼り付けなどで自動で開いた「＋詳細」だけ、登録したら閉じる。自分で開いたときは開いたまま（要件 E-13）
+    if (openedByUrl) closeMore();
     input.focus();
   };
 
@@ -230,6 +236,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     }),
   );
   moreBtn.addEventListener('click', () => {
+    openedByUrl = false; // 自分で開いた（または閉じた）
     more.hidden = !more.hidden;
     moreBtn.setAttribute('aria-expanded', String(!more.hidden));
     moreBtn.textContent = more.hidden ? '＋詳細' : '－詳細';

@@ -92,7 +92,8 @@ test.describe('#4 所要時間を選んで登録する', () => {
     expect((await savedItem(page, '部屋を片付ける')).minutes).toBe(30);
 
     await page.getByTestId('entry-size-long').click();
-    await page.getByTestId('entry-more').click();
+    // 自分で開いた「＋詳細」は、登録しても開いたまま（要件 E-13。2026-11-30 に変更）
+    await expect(page.getByTestId('entry-more')).toHaveAttribute('aria-expanded', 'true');
     await page.getByTestId('entry-minutes-120').click();
     await page.getByTestId('entry-title').fill('資料を作る');
     await page.getByTestId('entry-add').click();
@@ -146,7 +147,7 @@ test.describe('#7 「＋詳細」の所要時間', () => {
     await expect(page.getByTestId('entry-minutes')).toBeHidden();
   });
 
-  test('#7 15分を選んで登録すると「＋詳細」が閉じ、次に開くと60分に戻っている', async ({ page }) => {
+  test('#7 自分で開いた「＋詳細」で15分を選んで登録すると、「＋詳細」は開いたままで60分に戻っている', async ({ page }) => {
     await page.goto('./');
     await page.getByTestId('entry-size-long').click();
     await page.getByTestId('entry-more').click();
@@ -155,10 +156,7 @@ test.describe('#7 「＋詳細」の所要時間', () => {
     await page.getByTestId('entry-title').fill('ストレッチ');
     await page.getByTestId('entry-add').click();
     await expect(rowIn(page, 'long', 'ストレッチ').getByTestId('item-minutes')).toHaveText('約15分');
-    await expect(page.getByTestId('entry-more')).toHaveAttribute('aria-expanded', 'false');
-
-    await page.getByTestId('entry-size-long').click();
-    await page.getByTestId('entry-more').click();
+    await expect(page.getByTestId('entry-more')).toHaveAttribute('aria-expanded', 'true');
 
     await expect(page.getByTestId('entry-minutes')).toBeVisible();
     await expectPressed(page, 'entry-minutes', 60);

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
-// 設計案 8：登録後に「＋詳細」を閉じる（#1〜#3）・時間のグループの折り畳み（#4〜#6、#8、#9）。
+// 設計案 8：登録後の「＋詳細」（#1〜#3。2026-11-30 に変更：閉じるのは貼り付けなどで自動で開いたときだけ）・時間のグループの折り畳み（#4〜#6、#8、#9）。
 // 各テストは新しいブラウザコンテキストで、localStorage は空から始まる。
 
 const STORAGE_KEY = 'yaruzo-list:data';
@@ -42,7 +42,7 @@ function visibleRows(section: Locator): Locator {
 }
 
 test.describe('#1〜#3 登録後の「＋詳細」', () => {
-  test('#1 「＋詳細」を開いて URL 付きで登録すると、「＋詳細」が閉じて表記が「＋詳細」に戻る', async ({ page }) => {
+  test('#1 自分で開いた「＋詳細」は、URL 付きで登録しても開いたまま。URL 欄は空になる', async ({ page }) => {
     await page.goto('./');
     const more = page.getByTestId('entry-more');
     await page.getByTestId('entry-title').fill('記事を読む');
@@ -54,9 +54,10 @@ test.describe('#1〜#3 登録後の「＋詳細」', () => {
 
     await expect(page.getByTestId('item-row')).toHaveCount(1);
     await expect(page.getByTestId('item-row')).toContainText('記事を読む');
-    await expect(more).toHaveAttribute('aria-expanded', 'false');
-    await expect(more).toHaveText('＋詳細');
-    await expect(page.getByTestId('entry-url')).toBeHidden();
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(more).toHaveText('－詳細');
+    await expect(page.getByTestId('entry-url')).toBeVisible();
+    await expect(page.getByTestId('entry-url')).toHaveValue('');
   });
 
   test('#2 URL を貼り付けて自動で開いた「＋詳細」も、登録したら閉じる。次に「＋詳細」を押すと URL 欄は空', async ({ page }, testInfo) => {

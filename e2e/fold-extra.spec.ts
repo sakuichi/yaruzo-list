@@ -70,7 +70,7 @@ test('時間フィルタで「5分」だけを出しているときも、見出�
   await expect(page.getByTestId('section-toggle-short')).toContainText('2');
 });
 
-test('タグを付けて登録したあと「＋詳細」を開くと、タグ欄も URL 欄も空', async ({ page }) => {
+test('自分で開いた「＋詳細」でタグと URL を付けて登録すると、「＋詳細」は開いたままで、タグ欄も URL 欄も空になる', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('entry-title').fill('記事を読む');
   await page.getByTestId('entry-more').click();
@@ -81,8 +81,8 @@ test('タグを付けて登録したあと「＋詳細」を開くと、タグ�
 
   await page.getByTestId('entry-add').click();
   await expect(page.getByTestId('item-row')).toHaveCount(1);
-  await page.getByTestId('entry-more').click();
 
+  await expect(page.getByTestId('entry-more')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('entry-tag')).toHaveCount(0);
   await expect(page.getByTestId('entry-url')).toHaveValue('');
 });
