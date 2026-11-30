@@ -205,7 +205,15 @@ if (app) {
 
   // iPhone でキーボードが出たときに、入力欄をキーボードの上へ動かし、一覧の位置がずれないようにする（2026-11-30 の不具合。案1）
   const dockForKeyboard = app.querySelector<HTMLElement>('.dock');
-  if (dockForKeyboard) installKeyboardFix(dockForKeyboard);
+  if (dockForKeyboard) {
+    installKeyboardFix(dockForKeyboard, {
+      // キーボードが出ているあいだは、一覧の先頭より上には戻さない（ヘッダー・テーマ・タブ・フィルタを画面の外へ出す。2026-11-30 の案1）
+      minScroll: () => {
+        const list = app.querySelector<HTMLElement>('.avoid-slot:not([hidden])') ?? app.querySelector<HTMLElement>('.list');
+        return list ? list.getBoundingClientRect().top + window.scrollY : 0;
+      },
+    });
+  }
 
   // トーストを入力欄のすぐ上に出すため、入力欄の高さ（分野の行や「＋詳細」で変わる）を CSS に渡す
   const dockEl = app.querySelector<HTMLElement>('.dock');

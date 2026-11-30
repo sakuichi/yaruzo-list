@@ -335,3 +335,6 @@ body.dock-open .avoid-slot { padding-bottom: max(calc(96px + var(--safe-bottom))
 .history .cal-grid .cd.today { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
 .history .cal-note { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 11.5px; color: var(--mute); }
 .history .cal-note i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+
+/* キーボードが出ているあいだは、入力欄の下のホームバー分の空白を詰める（キーボードがホームバーを隠すため。src/ui/keyboard.ts が kb-open を付ける） */
+.dock.kb-open { padding-bottom: 8px; }

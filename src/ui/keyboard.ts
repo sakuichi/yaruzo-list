@@ -15,20 +15,31 @@ export interface KeyboardEnv {
   innerHeight(): number;
   scrollY(): number;
   scrollTo(x: number, y: number): void;
+  /**
+   * キーボードが出ているあいだ、これより上には戻さない位置（一覧の先頭）。省略時は 0。
+   * 一番上で押したときに、ヘッダー・テーマ・タブ・フィルタが残って一覧が見えなくならないように（2026-11-30 の案1）
+   */
+  minScroll?(): number;
 }
 
 /** Safari の自動スクロールを戻すあいだ（キーボードが出る・閉じる動きのあいだ） */
 const GUARD_MS = 500;
 
-/** 入力欄（dock）に取り付ける。外すための関数を返す。visualViewport が無いブラウザでは何もしない */
-export function installKeyboardFix(dock: HTMLElement, env?: KeyboardEnv): () => void {
-  const vv = env?.visualViewport ?? window.visualViewport;
+/**
+ * 入力欄（dock）に取り付ける。外すための関数を返す。visualViewport が無いブラウザでは何もしない。
+ * env で渡さなかった項目は本物（window）を使う。テストでは visualViewport などを作り物にして渡す
+ */
+export function installKeyboardFix(dock: HTMLElement, env: Partial<KeyboardEnv> = {}): () => void {
+  const vv = env.visualViewport ?? window.visualViewport;
   if (!vv) return () => {};
-  const e: KeyboardEnv = env ?? {
+  /** 本物のページで動いているか（そのときだけ window のスクロールも見張る） */
+  const real = env.visualViewport === undefined;
+  const e: KeyboardEnv = {
     visualViewport: vv,
-    innerHeight: () => window.innerHeight,
-    scrollY: () => window.scrollY,
-    scrollTo: (x, y) => window.scrollTo(x, y),
+    innerHeight: env.innerHeight ?? (() => window.innerHeight),
+    scrollY: env.scrollY ?? (() => window.scrollY),
+    scrollTo: env.scrollTo ?? ((x, y) => window.scrollTo(x, y)),
+    minScroll: env.minScroll,
   };
 
   /** 入力欄を押す前のスクロール位置。入力欄を使っていないときは null */
@@ -48,8 +59,14 @@ export function installKeyboardFix(dock: HTMLElement, env?: KeyboardEnv): () => 
     el instanceof HTMLTextAreaElement ||
     (el instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'submit', 'reset', 'file', 'range', 'color'].includes(el.type));
   const keyboardOpen = () => keyboardInset(e.innerHeight(), vv.height, vv.offsetTop) > 0;
+  /** 戻す先：キーボードが出ているあいだは一覧の先頭より上には戻さない。閉じたら押す前の位置 */
+  const target = (): number | null => {
+    if (saved === null) return null;
+    return keyboardOpen() ? Math.max(saved, Math.round(e.minScroll?.() ?? 0)) : saved;
+  };
   const restore = () => {
-    if (saved !== null && e.scrollY() !== saved) e.scrollTo(0, saved);
+    const y = target();
+    if (y !== null && e.scrollY() !== y) e.scrollTo(0, y);
   };
   /** いま・少しあと・もう少しあとに戻す（Safari のスクロールは少し遅れて動くため） */
   const restoreSoon = () => {
@@ -62,6 +79,8 @@ export function installKeyboardFix(dock: HTMLElement, env?: KeyboardEnv): () => 
   const place = () => {
     const inset = keyboardInset(e.innerHeight(), vv.height, vv.offsetTop);
     dock.style.transform = inset > 0 ? `translateY(${-inset}px)` : '';
+    // キーボードが出ているあいだは、入力欄の下の空白（ホームバーの分）を詰める（styles.css の .dock.kb-open）
+    dock.classList.toggle('kb-open', inset > 0);
   };
 
   // 文字の欄を押した瞬間の位置を覚える（フォーカスが移るとすぐ Safari がスクロールするため、その前に）
@@ -98,7 +117,8 @@ export function installKeyboardFix(dock: HTMLElement, env?: KeyboardEnv): () => 
   const onScroll = () => {
     place();
     // キーボードが出ているあいだに自分でスクロールした位置は、そのまま覚え直す（引き戻さない）
-    if (saved !== null && !guard && !awaiting) saved = e.scrollY();
+    // （キーボードで一覧の先頭まで動かした分は、押す前の位置として覚え直さない）
+    if (saved !== null && !guard && !awaiting && e.scrollY() !== target()) saved = e.scrollY();
   };
 
   dock.addEventListener('touchstart', onPress, { capture: true, passive: true });
@@ -107,7 +127,7 @@ export function installKeyboardFix(dock: HTMLElement, env?: KeyboardEnv): () => 
   dock.addEventListener('focusout', onFocusOut);
   vv.addEventListener('resize', onResize);
   vv.addEventListener('scroll', onScroll);
-  if (!env) window.addEventListener('scroll', onScroll, { passive: true });
+  if (real) window.addEventListener('scroll', onScroll, { passive: true });
 
   return () => {
     dock.removeEventListener('touchstart', onPress, { capture: true });
@@ -116,11 +136,12 @@ export function installKeyboardFix(dock: HTMLElement, env?: KeyboardEnv): () => 
     dock.removeEventListener('focusout', onFocusOut);
     vv.removeEventListener('resize', onResize);
     vv.removeEventListener('scroll', onScroll);
-    if (!env) window.removeEventListener('scroll', onScroll);
+    if (real) window.removeEventListener('scroll', onScroll);
     window.clearTimeout(guardTimer);
     window.clearTimeout(clearTimer);
     window.clearTimeout(awaitTimer);
     timers.forEach((t) => window.clearTimeout(t));
     dock.style.transform = '';
+    dock.classList.remove('kb-open');
   };
 }

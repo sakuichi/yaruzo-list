@@ -161,3 +161,64 @@ describe('installKeyboardFix：キーボードが出ないとき（PC・ボタ�
     vi.useRealTimers();
   });
 });
+
+// ユーザーの依頼（2026-11-30、案1）：一覧の一番上で入力欄を押すと、ヘッダー・テーマ・タブ・フィルタが残って一覧が見えなかった。
+// キーボードが出ているあいだは、一覧の先頭より上には戻さない（ヘッダーなどを画面の外へ出す）。閉じたら押す前の位置に戻す。
+// また、キーボードが出ているあいだは入力欄の下の空白（ホームバーの分）を詰めるため、入力欄に kb-open を付ける。
+describe('installKeyboardFix：キーボードが出ているあいだは一覧の先頭を見せる', () => {
+  function setup(start: number) {
+    vi.useFakeTimers();
+    const vv = new FakeViewport();
+    document.body.innerHTML = '<div class="dock"><input type="text"></div>';
+    const dock = document.querySelector('.dock') as HTMLElement;
+    const input = dock.querySelector('input') as HTMLInputElement;
+    const pos = { y: start };
+    const scrollTo = vi.fn((_x: number, y: number) => {
+      pos.y = y;
+    });
+    const uninstall = installKeyboardFix(dock, {
+      visualViewport: vv,
+      innerHeight: () => 800,
+      scrollY: () => pos.y,
+      scrollTo,
+      minScroll: () => 400, // 一覧の先頭の位置
+    });
+    return { vv, dock, input, pos, uninstall };
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it('一番上（0）で押すと、キーボードが出たら一覧の先頭（400）までスクロールし、閉じたら 0 に戻す', () => {
+    const { vv, input, pos, uninstall } = setup(0);
+    input.focus();
+    vv.set(460);
+    vi.advanceTimersByTime(400);
+    expect(pos.y).toBe(400);
+    input.blur();
+    vv.set(800);
+    vi.advanceTimersByTime(400);
+    expect(pos.y).toBe(0);
+    uninstall();
+  });
+
+  it('一覧の途中（1200）で押したときは、今までどおりその位置のまま', () => {
+    const { vv, input, pos, uninstall } = setup(1200);
+    input.focus();
+    pos.y = 1500; // Safari が動かした
+    vv.set(460);
+    vi.advanceTimersByTime(400);
+    expect(pos.y).toBe(1200);
+    uninstall();
+  });
+
+  it('キーボードが出ているあいだだけ、入力欄に kb-open が付く', () => {
+    const { vv, dock, input, uninstall } = setup(0);
+    expect(dock.classList.contains('kb-open')).toBe(false);
+    input.focus();
+    vv.set(460);
+    expect(dock.classList.contains('kb-open')).toBe(true);
+    input.blur();
+    vv.set(800);
+    expect(dock.classList.contains('kb-open')).toBe(false);
+    uninstall();
+  });
+});
