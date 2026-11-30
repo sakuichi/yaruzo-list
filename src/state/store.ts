@@ -2,8 +2,11 @@
 // 決まりごと：キーは必ず `yaruzo-list:` で始める。clear() は使わない（同じドメインの他のアプリのデータまで消えるため）。
 import { addItem, completeItem, deleteItem, editItem, type ItemPatch } from '../domain/items';
 import { addLog } from '../domain/logs';
+import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
 
+/** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
+export const KEY_PREFIX = 'yaruzo-list:';
 export const STORAGE_KEY = 'yaruzo-list:data';
 const BROKEN_KEY_PREFIX = 'yaruzo-list:data-broken-';
 
@@ -23,6 +26,8 @@ export interface Store {
   /** 保存内容を読み直す（ほかのタブで保存されたとき用）。元に戻す先は捨てる */
   reload(): void;
   subscribe(fn: (s: AppState) => void): () => void;
+  /** このアプリのデータをすべて消す（`yaruzo-list:` で始まるキーだけを removeItem。元に戻せない） */
+  resetAll(): void;
 }
 
 const defaultPrefs = (): Prefs => ({
@@ -32,6 +37,8 @@ const defaultPrefs = (): Prefs => ({
   lastArea: 'private',
   lastSize: 'short',
   dockOpen: true,
+  palette: DEFAULT_PALETTE,
+  installGuideDone: false,
 });
 
 export function initialState(): AppState {
@@ -74,6 +81,8 @@ function sanitizePrefs(v: unknown): Prefs {
     lastArea: isOneOf(p.lastArea, AREAS) ? p.lastArea : d.lastArea,
     lastSize: isOneOf(p.lastSize, SIZES) ? p.lastSize : d.lastSize,
     dockOpen: typeof p.dockOpen === 'boolean' ? p.dockOpen : d.dockOpen,
+    palette: isPaletteId(p.palette) ? p.palette : d.palette,
+    installGuideDone: typeof p.installGuideDone === 'boolean' ? p.installGuideDone : d.installGuideDone,
   };
 }
 
@@ -241,6 +250,21 @@ export function createStore(
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
+    },
+
+    resetAll() {
+      // 先にキーを集めてから消す（消しながら数えると番号がずれるため）。clear() は使わない
+      const keys: string[] = [];
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (k !== null && k.startsWith(KEY_PREFIX)) keys.push(k);
+      }
+      for (const k of keys) storage.removeItem(k);
+      state = initialState();
+      // 利用者が消すと決めたので、壊れたデータの退避に失敗して止めていた保存も再開する
+      canSave = true;
+      undoSnapshot = null;
+      notify();
     },
   };
 }

@@ -1,6 +1,8 @@
 // アプリ全体で使うデータの形。保存データ（localStorage の yaruzo-list:data）もこの形。
 // 形を変えるときは version を上げ、src/state/store.ts で古い形からの移行を書く。
 
+import type { PaletteId } from './palettes';
+
 export type Area = 'work' | 'private';
 export type Size = 'short' | 'long';
 export type CompleteKind = 'once' | 'repeat';
@@ -39,6 +41,10 @@ export interface Prefs {
   lastArea: Area;
   lastSize: Size;
   dockOpen: boolean;
+  /** 配色（要件 L-12）。古いデータに無いときは標準 */
+  palette: PaletteId;
+  /** ホーム画面追加の案内を見終えたか（要件 O-1） */
+  installGuideDone: boolean;
 }
 
 export interface AppState {

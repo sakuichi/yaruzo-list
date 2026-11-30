@@ -12,4 +12,12 @@ export const icons = {
   repeat: (s = 18) => svg(s, '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>'),
   link: (s = 16) => svg(s, '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   lock: (s = 13) => svg(s, '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+  // ---- 段階2 ----
+  gear: (s = 22) => svg(s, '<path d="M9.9 5.8L10.1 3.2L13.9 3.2L14.1 5.8L16.3 7L18.7 6L20.6 9.2L18.5 10.7L18.5 13.3L20.6 14.8L18.7 18L16.3 17L14.1 18.2L13.9 20.8L10.1 20.8L9.9 18.2L7.7 17L5.3 18L3.4 14.8L5.5 13.3L5.5 10.7L3.4 9.2L5.3 6L7.7 7Z" stroke-width="1.7"/><circle cx="12" cy="12" r="2.8" stroke-width="1.7"/>'),
+  clipboard: (s = 18) => svg(s, '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3.8c0-.7.5-1.3 1.2-1.3h2.6c.7 0 1.2.6 1.2 1.3v.7M9 10h6M9 14h4" stroke-width="1.8"/>'),
+  chevron: (s = 16) => svg(s, '<path d="M9 6l6 6-6 6"/>'),
+  /** Safari の共有ボタン（四角から上向きの矢印） */
+  share: (s = 18) => svg(s, '<path d="M12 3.5v11M8 7l4-3.5L16 7M7 10.5H5.5v9.5h13v-9.5H17" stroke-width="1.8"/>'),
+  /** Safari の「ホーム画面に追加」 */
+  plusSquare: (s = 18) => svg(s, '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7" stroke-width="1.8"/>'),
 };

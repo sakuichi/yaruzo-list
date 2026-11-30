@@ -6,7 +6,7 @@
 - テスト：`npm test`（Vitest。テストは `tests/` に置く）
 - 型チェック＋ビルド：`npm run build`（出力先は `dist/`）
 - E2E：`npm run test:e2e`（Playwright。毎回ビルドして vite preview で配信。PC＝Chromium、iPhone相当＝WebKit）
-- iPhone実機で確認：`npm run dev -- --host` → iPhone（同じWi-Fi）のSafariで表示された Network のURLを開く。同じWi-Fiの他の端末からも見えるので、家のWi-Fiでだけ使い、終わったら止める
+- iPhone実機で確認：`npm run dev -- --host`（PowerShellでは `npm.cmd run dev -- --host`。`--host` がないとスマホから開けない）→ iPhone（同じWi-Fi）のSafariで、Network のURLのうち「Wi-Fi」と書かれた行（192.168.… のもの）を開く。Tailscale の行（169.254.…）は開けない。同じWi-Fiの他の端末からも見えるので、家のWi-Fiでだけ使い、終わったら止める
 - `npm test` は scripts/vitest.mjs 経由（ドライブ文字が小文字の c:\ から Vitest を起動すると全テストが失敗する Windows の問題を避けるため）
 
 ## ドキュメント（docs/。ブラウザで開く）

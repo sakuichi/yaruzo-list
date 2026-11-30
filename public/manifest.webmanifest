@@ -1,0 +1,20 @@
+{
+  "name": "やるぞリスト",
+  "short_name": "やるぞリスト",
+  "description": "隙間時間に使う、やりたいことリスト。データはこの端末の中だけに保存されます。",
+  "lang": "ja",
+  "start_url": "/yaruzo-list/",
+  "scope": "/yaruzo-list/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1F7A8C",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "share_target": {
+    "action": "/yaruzo-list/",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

@@ -153,3 +153,75 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 @media (prefers-reduced-motion: reduce) {
   .row { transition: none; }
 }
+
+/* ---- 段階2：配色・設定画面・ホーム画面追加の案内・📋 ---- */
+/* 配色5種（要件 L-12。docs/design.html の値で、どれも N-11 の基準を満たす）。標準は :root の値と同じ */
+[data-palette="standard"] { --work-line: #1F7A8C; --work-soft: #EDF4F6; --work-tab: #DBEAED; --work-ink: #1E7788; --work-solid: #1F7A8C; --priv-line: #D2811B; --priv-soft: #FDF6ED; --priv-tab: #FAECDB; --priv-ink: #9E6012; --priv-solid: #A76613; }
+[data-palette="vivid"]    { --work-line: #1F4FB0; --work-soft: #EDF1F9; --work-tab: #DBE3F2; --work-ink: #1F4FB0; --work-solid: #1F4FB0; --priv-line: #E0582B; --priv-soft: #FDF2EE; --priv-tab: #FAE4DD; --priv-ink: #BD4923; --priv-solid: #C64D25; }
+[data-palette="forest"]   { --work-line: #2E6B4F; --work-soft: #EEF3F1; --work-tab: #DEE7E3; --work-ink: #2E6B4F; --work-solid: #2E6B4F; --priv-line: #BA8B24; --priv-soft: #FDF8EE; --priv-tab: #FAF1DE; --priv-ink: #8D6919; --priv-solid: #946E1B; }
+[data-palette="gorgeous"] { --work-line: #7B4FB0; --work-soft: #F4F1F9; --work-tab: #EAE3F2; --work-ink: #7B4FB0; --work-solid: #7B4FB0; --priv-line: #BB8B16; --priv-soft: #FCF8ED; --priv-tab: #F9F0DB; --priv-ink: #906A0E; --priv-solid: #936D0F; }
+[data-palette="natural"]  { --work-line: #8A5A2B; --work-soft: #F6F2EE; --work-tab: #ECE5DD; --work-ink: #8A5A2B; --work-solid: #8A5A2B; --priv-line: #2E8FD6; --priv-soft: #EEF6FC; --priv-tab: #DEEDF8; --priv-ink: #2373AD; --priv-solid: #2679B7; }
+
+/* 見出しの ⚙ */
+.head { display: flex; align-items: flex-start; justify-content: space-between; }
+.head .gear { width: 44px; height: 44px; margin: -8px -10px 0 0; display: grid; place-items: center; color: var(--mute); border-radius: 10px; flex: none; }
+
+/* 📋：タイトル欄の右端（スマホだけ表示） */
+.dock .field { position: relative; flex: 1; min-width: 0; display: flex; }
+.dock .field input { flex: 1; }
+.dock .field:has(.paste-in:not([hidden])) input { padding-right: 44px; }
+.dock .field .paste-in { position: absolute; right: 2px; top: 2px; width: 38px; height: 38px; display: grid; place-items: center; color: var(--mute); border-radius: 8px; }
+
+/* 設定画面（全画面） */
+.settings { position: fixed; inset: 0; z-index: 15; background: var(--ground); overflow: auto; padding: 0 max(0px, calc(50% - 360px)) calc(24px + var(--safe-bottom)); }
+.settings .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: calc(14px + env(safe-area-inset-top, 0px)) 8px 10px 16px; background: var(--ground); }
+.settings .bar h2 { margin: 0; font-size: 17px; }
+.settings .bar button { width: 44px; height: 44px; font-size: 22px; color: var(--mute); }
+.settings .note { display: flex; gap: 8px; align-items: flex-start; margin: 0 14px 18px; font-size: 12.5px; }
+.settings .note svg { flex: none; margin-top: 3px; color: var(--mute); }
+.settings h3 { font-size: 12px; color: var(--mute); font-weight: 700; margin: 0 18px 6px; }
+.settings .group { margin: 0 14px 22px; background: var(--paper); border-radius: 12px; overflow: hidden; }
+.settings .group > p { margin: 0; padding: 10px 14px 4px; font-size: 12px; color: var(--mute); }
+.settings .link-row { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; font-size: 14.5px; }
+.settings .link-row + .link-row { border-top: 1px solid var(--rule); }
+.settings .link-row .chev { color: var(--mute); }
+.settings .link-row.danger { color: #b4432f; }
+.settings .small { margin: -14px 18px 22px; font-size: 11.5px; color: var(--mute); }
+
+/* 配色の選択：分野タブの小さな見本そのものを選ぶ */
+.pal { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; }
+.pal + .pal { border-top: 1px solid var(--rule); }
+.pal .mini { flex: none; width: 128px; }
+.pal .mini .t { display: flex; gap: 3px; border-bottom: 2.5px solid var(--work-solid); }
+.pal .mini .t span { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; height: 24px; border-radius: 6px 6px 0 0; font-size: 10px; font-weight: 700; }
+.pal .mini .t .w { background: var(--work-solid); color: #fff; }
+.pal .mini .t .p { background: var(--priv-tab); color: var(--priv-ink); }
+.pal .mini .r { display: flex; gap: 3px; margin-top: 4px; }
+.pal .mini .r i { flex: 1; height: 13px; border-radius: 2px 4px 4px 2px; }
+.pal .mini .r .w { background: var(--work-soft); border-left: 3px solid var(--work-line); }
+.pal .mini .r .p { background: var(--priv-soft); border-left: 3px solid var(--priv-line); }
+.pal .txt { flex: 1; min-width: 0; }
+.pal .txt b { display: block; font-size: 14.5px; }
+.pal .txt small { display: block; font-size: 11.5px; color: var(--mute); line-height: 1.4; }
+.pal .mark { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid var(--rule); display: grid; place-items: center; color: transparent; }
+.pal[aria-checked="true"] .mark { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pal[aria-checked="true"] .txt b::after { content: "（使用中）"; font-weight: 400; font-size: 12px; color: var(--mute); }
+
+/* 全削除の確認・ホーム画面追加の案内（.sheet を使い、中身だけ足す） */
+.sheet .lead { margin: 0 0 14px; font-size: 14px; }
+.sheet .safe { font-size: 12.5px; color: var(--mute); margin: -6px 0 16px; }
+.sheet .pair { display: flex; gap: 8px; }
+.sheet .pair button { flex: 1; min-height: 46px; border-radius: 12px; font-weight: 700; font-size: 15px; }
+.sheet .pair .quiet { background: var(--ground); }
+.sheet .pair .del { background: #b4432f; color: #fff; }
+
+.guide h2 { font-size: 18px; }
+.guide .why { font-size: 13.5px; margin: -4px 0 14px; }
+.guide ol { list-style: none; margin: 0 0 14px; padding: 0; counter-reset: s; }
+.guide li { counter-increment: s; display: flex; gap: 10px; align-items: center; padding: 9px 0; font-size: 14.5px; }
+.guide li + li { border-top: 1px solid var(--rule); }
+.guide li::before { content: counter(s); flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
+.guide .glyph { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--ground); color: #1a73e8; vertical-align: middle; margin: 0 2px; }
+.guide li small { display: block; font-size: 11.5px; color: var(--mute); }
+.guide .lock { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--mute); margin: 0 0 14px; }
+.guide .later { width: 100%; min-height: 46px; border-radius: 12px; background: var(--ground); font-weight: 700; }

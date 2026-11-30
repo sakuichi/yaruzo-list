@@ -26,7 +26,8 @@
     <li><a href="#flows">3. 主な処理の流れ</a></li>
     <li><a href="#deploy">4. 公開の流れ</a></li>
     <li><a href="#stage1-1">5. 段階1-1の処理フロー</a></li>
-    <li><a href="#stage1-2">6. 段階1-2の処理フロー（設計案）</a></li>
+    <li><a href="#stage1-2">6. 段階1-2の処理フロー</a></li>
+    <li><a href="#stage2">7. 段階2の処理フロー（実装済み・検収待ち）</a></li>
   </ol>
 </nav>
 <main>
@@ -217,9 +218,9 @@ type Prefs = {
   lastSize: 'short' | 'long';
   themeBarCollapsed: boolean;
   tutorialDone: boolean;
-  installGuideDismissed: boolean;
+  installGuideDone: boolean;            // ホーム画面追加の案内を見終えたか（段階2で実装）
   offDay?: string;                      // 「今日は休み」にした日（朝4時区切りの日付）
-  palette: 'standard' | 'clear' | 'forest' | 'vivid' | 'natural'; // 配色（初期値 standard）
+  palette: 'standard' | 'vivid' | 'forest' | 'gorgeous' | 'natural'; // 配色：標準／くっきり／森／華やか／ナチュラル（初期値 standard。段階2で実装）
   dockOpen: boolean;                    // 入力欄を開いているか（前回の状態）
   shareWorkOn: boolean;                 // シェアで仕事・学校をオンにしたか（前回の状態）
 };</code></pre>
@@ -282,7 +283,7 @@ flowchart LR
 <li>Vite の <code>base</code> は <code>/yaruzo-list/</code></li>
 <li>Service Worker のスコープは <code>/yaruzo-list/</code>。キャッシュ名は <code>yaruzo-list-</code> で始め、古いキャッシュを消すときもこの接頭辞のものだけにする</li>
 </ul>
-<h2 id="stage1-1">5. 段階1-1の処理フロー（実装済み・検収待ち）</h2>
+<h2 id="stage1-1">5. 段階1-1の処理フロー（実装済み）</h2>
 <p>段階1の前半（一覧・1件ずつの登録・完了／またやる・元に戻す・削除・分野タブ・時間フィルタ・並び順・スワイプ・保存）で作る箱。<b>太枠</b>は構成図（1-2）になかった新しい箱。</p>
 <div class="diagram">
 <pre class="mermaid">
@@ -332,7 +333,7 @@ flowchart TD
 <li>同じ端末で複数のタブで開いたときは、ほかのタブで保存されたら読み直す（あとから保存した方が変更を消さないように）。</li>
 </ul>
 
-<h2 id="stage1-2">6. 段階1-2の処理フロー（実装済み・検収待ち）</h2>
+<h2 id="stage1-2">6. 段階1-2の処理フロー（実装済み）</h2>
 <p>段階1の後半（編集画面・タグ・URL・まとめて登録）。<b>太枠</b>は新しく作る箱。完了シートの「編集する」から編集画面を開き、削除は編集画面へ移す。</p>
 <div class="diagram">
 <pre class="mermaid">
@@ -402,6 +403,159 @@ flowchart TD
 <li>タグ入力は、入力欄の「＋詳細」と編集画面で同じ部品（src/ui/tagEditor.ts）を使う。</li>
 <li>トーストは入力欄の高さに合わせて、そのすぐ上に出す（分野の行や「＋詳細」で入力欄の高さが変わるため）。</li>
 </ul>
+
+<h2 id="stage2">7. 段階2の処理フロー（実装済み）</h2>
+<p>PWA化（ホーム画面に追加・オフラインで動く・Androidの共有先・iPhoneの📋貼り付け）と設定画面（配色5種・ホーム画面追加の案内の再表示・データの全削除）。<b>太枠</b>は新しく作る箱か、今回変える箱。見た目は試作で確認済み（試作は検収後に削除）。iPhone で URL を長押し→ペーストしてもタイトル欄に残る不具合も、入力欄（src/ui/entryForm.ts）で直した（text/uri-list も読み、読めなかったときは貼り付け後の欄から URL を分ける）。</p>
+
+<h3 id="stage2-app">7-1. 画面とロジック</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["エントリ（起動時の判定・部品をつなぐ）&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存・全削除&lt;br/&gt;src/state/store.ts"]
+  Settings["設定画面&lt;br/&gt;src/ui/settingsView.ts"]
+  Guide["ホーム画面追加の案内&lt;br/&gt;src/ui/installGuide.ts"]
+  Form["入力欄（📋 ボタンを追加）&lt;br/&gt;src/ui/entryForm.ts"]
+  Pal["配色5種の名前と色&lt;br/&gt;src/domain/palettes.ts"]
+  Plat["端末の判定（iPhoneのSafariか・ホーム画面から開いたか）&lt;br/&gt;src/domain/platform.ts"]
+  Share["共有で渡された値の読み取り&lt;br/&gt;src/domain/shareParams.ts"]
+  Parse["タイトルとURLの分離（既存）&lt;br/&gt;src/domain/bulkParse.ts"]
+
+  Main -->|"userAgent・表示モード"| Plat
+  Plat -->|"案内を出すか"| Main
+  Main -->|"初回だけ開く"| Guide
+  Guide -->|"setPrefs {installGuideDone}"| Store
+  Main -->|"⚙ で開く（state）"| Settings
+  Settings -->|"setPrefs {palette}・resetAll"| Store
+  Settings -->|"案内をもう一度（コールバック）"| Main
+  Main -->|"beforeinstallprompt を受け取ったときだけ「インストールする」"| Settings
+  Main -->|"palette"| Pal
+  Pal -->|"html の data-palette・theme-color"| Main
+  Main -->|"起動時の ?title=&amp;text=&amp;url="| Share
+  Share -->|"text の中のURL"| Parse
+  Share -->|"{title, url}"| Form
+  Form -->|"クリップボードの文字"| Parse
+  Parse -->|"{title, url}"| Form
+
+  classDef newbox stroke-width:3px
+  class Settings,Guide,Pal,Plat,Share,Form,Store newbox
+</pre>
+</div>
+
+<h3 id="stage2-pwa">7-2. PWA（ビルドと配信）</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  Build["ビルド（vite build）&lt;br/&gt;vite.config.ts"]
+  Plug["SWにファイル一覧と版を書き込む&lt;br/&gt;scripts/swPlugin.ts"]
+  SWsrc["Service Worker（手書き）&lt;br/&gt;src/pwa/sw.js"]
+  SW["配信される SW&lt;br/&gt;dist/sw.js"]
+  Mani["manifest・アイコン&lt;br/&gt;public/manifest.webmanifest・public/icons/"]
+  Reg["SWの登録（本番だけ・範囲は /yaruzo-list/）&lt;br/&gt;src/main.ts"]
+  Cache[("キャッシュ yaruzo-list-版")]
+
+  Build -->|"出力ファイルの一覧"| Plug
+  SWsrc --> Plug
+  Plug -->|"一覧と版を埋めた sw.js"| SW
+  Reg -->|"register"| SW
+  SW -->|"初回に全ファイルを入れる"| Cache
+  Cache -->|"以後はここから表示"| SW
+  SW -->|"古い yaruzo-list- だけ消す"| Cache
+  Mani -->|"Androidの共有先：GET で /yaruzo-list/?title&amp;text&amp;url を開く（引数は main.ts → shareParams.ts）"| Reg
+</pre>
+</div>
+
+<h3>主な決めごと</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>オフライン</td><td>ビルドしたファイルをすべて、最初に開いたときにキャッシュへ入れ、以後はキャッシュから表示する。新しい版は次に開いたときに切り替わる（データは localStorage なので消えない）。開発サーバーでは登録しない</td></tr>
+<tr><td>キャッシュ名</td><td><code>yaruzo-list-&lt;版&gt;</code>。消すのも <code>yaruzo-list-</code> で始まる古いものだけ（sakuichi.github.io の全アプリで共通の場所のため）</td></tr>
+<tr><td>Androidの共有</td><td>manifest の share_target（GET）で受け取り、入力欄に入れて「＋詳細」を開く。そのあとアドレスから引数を消す。<code>http(s)</code> で始まらないURLは使わない</td></tr>
+<tr><td>📋 ボタン</td><td>タイトル欄の右端に置く（試作の案B）。スマホ（指で操作する端末）だけに出す。コピーした文字にURLがあればURL欄へ入れて「＋詳細」を開き、URL以外の文字はタイトル欄へ入れる（URLだけならタイトル欄は空のまま）。読めないとき（許可しなかった・LANのhttp）はトーストで知らせる</td></tr>
+<tr><td>設定画面</td><td>右上の⚙で全画面で開く。並びは「端末の中だけ」の文言（N-10）→ 配色 → ホーム画面 → データ。配色は分野タブの小さな見本ごと選び、押すとすぐ変わる（試作のとおり）</td></tr>
+<tr><td>全削除の確認</td><td>下から出るシート。消える件数と「元に戻せません」「ほかのアプリのデータは消えません」を出し、「やめる」「削除する」の2つ（試作のとおり）</td></tr>
+<tr><td>アプリのアイコン</td><td>試作の案2（墨色の地に白い枠と橙のチェック、下に青緑と橙の帯）。案3（青緑の地に項目の行）は次点。SVG から 180・192・512px の PNG を書き出す</td></tr>
+<tr><td>案内（O-1・O-2）</td><td>iPhoneのSafariで開いたとき、最初の1回だけ出す。Androidはブラウザが許したときだけ設定画面に「インストール」を出す</td></tr>
+<tr><td>全削除</td><td>確認画面で「削除する」を押したときだけ、<code>yaruzo-list:</code> で始まるキー（バックアップも含む）を removeItem で消して初期状態に戻す</td></tr>
+<tr><td>設定の追加</td><td><code>palette</code>（初期値は標準）と <code>installGuideDone</code>。古いデータは初期値で補う</td></tr>
+<tr><td>実機のオフライン確認</td><td>iPhoneは https でないと SW が動かないため、公開後に GitHub Pages で確認する。それまでは PC（Chromium）の E2E で確認する</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>守りたいこと</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>配色を選ぶとすぐ色が変わり、再読み込み後も残る。5種すべて選べる</td><td>L-12</td><td>高</td><td>E2E</td></tr>
+<tr><td>2</td><td>配色の設定がない古いデータ・知らない値は「標準」になる</td><td>データ互換</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>全削除で <code>yaruzo-list:</code> のキー（バックアップも）だけ消え、他アプリのキーは残る。「やめる」なら何も消えない</td><td>共通オリジンの保護・誤削除の防止</td><td>高</td><td>単体＋E2E</td></tr>
+<tr><td>4</td><td>一度開いたあと通信を切って再読み込みしても、一覧が開けて登録できる</td><td>N-4</td><td>高</td><td>E2E（PCのみ）</td></tr>
+<tr><td>5</td><td>古いキャッシュを消すとき、<code>yaruzo-list-</code> で始まる今の版以外だけを消す</td><td>共通オリジンの保護</td><td>高</td><td>単体</td></tr>
+<tr><td>6</td><td>共有の引数：text の中のURLを分ける、title がなければURLを仮のタイトル、<code>javascript:</code> は捨てる、引数なしなら何もしない</td><td>共有・XSS対策</td><td>中</td><td>単体</td></tr>
+<tr><td>7</td><td><code>?title=&amp;url=</code> で開くと入力欄と「＋詳細」に入り、アドレスから引数が消える</td><td>共有</td><td>中</td><td>E2E</td></tr>
+<tr><td>8</td><td>📋：「タイトル URL」が分かれて入る。空・読めないときは案内が出る</td><td>iPhone貼り付け</td><td>中</td><td>E2E（PC）</td></tr>
+<tr><td>9</td><td>端末の判定：iPhoneのSafariなら案内を出し、ホーム画面から・PC・Androidでは出さない。iPadOS も判定する</td><td>O-1</td><td>中</td><td>単体</td></tr>
+<tr><td>10</td><td>案内は初回だけ、「Safariのまま使う」後は出ない、設定から再表示できる。設定画面の先頭に「端末の中だけ」の文言（N-10）。×・Escで閉じる</td><td>O-1・N-10</td><td>中</td><td>E2E（iPhone相当）</td></tr>
+<tr><td>11</td><td>iPhone実機：ホーム画面に追加して起動、機内モードで開いて登録。📋の確認バブル</td><td>実機</td><td>高</td><td>手動（公開後）</td></tr>
+<tr><td>12</td><td>（検収時に追加）SW がキャッシュに入れるとき、ブラウザの一時保存を使わずサーバーから取り直す（<code>cache: 'reload'</code>）</td><td>公開直後の白い画面の防止</td><td>高</td><td>単体</td></tr>
+<tr><td>13</td><td>（検収時に追加）全削除：確認シートに件数が出る／全削除のあとも保存できる（保存を止めていたときも）／配色が標準に戻る</td><td>誤削除の防止・データ保護</td><td>中</td><td>単体＋E2E</td></tr>
+<tr><td>14</td><td>（検収時に追加）共有：text が <code>javascript:</code> でもURLにしない／共有で開いて再読み込みしても二重に入らない</td><td>共有・XSS対策</td><td>中</td><td>単体＋E2E</td></tr>
+<tr><td>15</td><td>（検収時に追加）配色5種で、仕事とプライベートの色が違い、5種の組み合わせもすべて違う</td><td>L-12</td><td>中</td><td>E2E</td></tr>
+<tr><td>16</td><td>（検収時に追加）⚙アイコンの真ん中の丸が歯車の中心にある</td><td>見た目の不具合の再発防止</td><td>低</td><td>単体</td></tr>
+</table>
+<p>要注意領域：あり（承認済み）。①データの全削除（元に戻せない。確認画面を挟み、このアプリのキーだけ消す）②Service Worker のキャッシュは全アプリ共通の場所（名前に <code>yaruzo-list-</code> を付け、自分のものだけ消す）。ライブラリの追加・外部への通信・公開はなし。</p>
+
+<h2 id="fold">8. 設計案：登録後に「＋詳細」を閉じる・時間のグループの折り畳み（承認済み・実装中）</h2>
+<p>①登録したら「＋詳細」（タグ・URL欄）を閉じる。②一覧の「5分あったらやること」「時間があったらやること」の見出しを押すと、そのグループを畳む／開く。<b>太枠</b>は今回変える箱。新しく作る箱はない。</p>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Form["入力欄&lt;br/&gt;src/ui/entryForm.ts"]
+  Main["エントリ（部品をつなぐ）&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存&lt;br/&gt;src/state/store.ts"]
+  Types["保存データの形（Prefs に collapsed を追加）&lt;br/&gt;src/domain/types.ts"]
+  List["一覧（見出しを畳むボタンにする）&lt;br/&gt;src/ui/listView.ts"]
+  Css["見た目（畳んだ見出しの印）&lt;br/&gt;src/styles.css"]
+
+  Form -->|"登録 {title, area, size, tags, url}"| Main
+  Form -->|"登録したら「＋詳細」を閉じる（入力欄の中だけで完結）"| Form
+  Main -->|"dispatch add"| Store
+  Store -->|"登録先のグループが畳まれていたら開く（collapsed[size]=false を同じ保存で）"| Types
+  List -->|"見出しを押す：setPrefs {collapsed: {short, long}}"| Main
+  Main -->|"dispatch setPrefs"| Store
+  Store -->|"state（prefs.collapsed）"| List
+  List -->|"畳んだグループは見出しと件数だけ"| Css
+
+  classDef newbox stroke-width:3px
+  class Form,Store,Types,List,Css newbox
+</pre>
+</div>
+
+<h3>主な決めごと（案）</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>E-13（新）登録後の「＋詳細」</td><td>登録したら必ず閉じ、ボタンの表記を「＋詳細」に戻す（自分で開いた場合も、貼り付けで自動で開いた場合も）。何も入っていなくて登録しなかったときは閉じない</td></tr>
+<tr><td>L-13（新）グループの折り畳み</td><td>時間順の並びのとき、「5分あったら」「時間があったら」の見出しを押すと、そのグループを畳む／開く。2つは別々に畳める。畳んでも見出しと件数は残し、右端に「›」（畳んだ）／「⌄」（開いた）を出す</td></tr>
+<tr><td>畳んだ状態の記録</td><td>前回の状態を記録する（時間フィルタ・並び順と同じ。L-2・L-3）。分野タブごとではなく全体で1つ</td></tr>
+<tr><td>畳んだグループへの登録</td><td>登録した項目が見えないと「入らなかった」と思うため、登録先のグループが畳まれていたら開く</td></tr>
+<tr><td>登録順の並び</td><td>グループが1つだけ（「登録の新しい順」）なので畳まない</td></tr>
+<tr><td>保存データ</td><td><code>prefs.collapsed: { short: boolean; long: boolean }</code>（初期値はどちらも false＝開いている）。古いデータ・変な値は false で補う</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>守りたいこと</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>「＋詳細」を開いて URL 付きで登録すると、「＋詳細」が閉じて表記が「＋詳細」に戻る</td><td>E-13</td><td>高</td><td>E2E</td></tr>
+<tr><td>2</td><td>URL を貼り付けて自動で開いた「＋詳細」も、登録したら閉じる。次に「＋詳細」を押すと URL 欄は空</td><td>E-13</td><td>中</td><td>E2E</td></tr>
+<tr><td>3</td><td>空のまま「追加」を押したとき（登録しない）は「＋詳細」は開いたまま</td><td>E-13</td><td>低</td><td>E2E</td></tr>
+<tr><td>4</td><td>見出しを押すと行が隠れ、見出しと件数は残る。もう一度押すと戻る。見出しのボタンに aria-expanded が付く</td><td>L-13</td><td>高</td><td>E2E</td></tr>
+<tr><td>5</td><td>「5分」を畳んでも「時間あり」は開いたまま（別々に畳める）</td><td>L-13</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>畳んだ状態は再読み込みしても残る</td><td>前回の状態の記録</td><td>中</td><td>E2E</td></tr>
+<tr><td>7</td><td>collapsed の無い古いデータ・変な値は、両方開いた状態で読み込む。項目やほかの設定はそのまま</td><td>データ互換</td><td>高</td><td>単体</td></tr>
+<tr><td>8</td><td>畳んだグループに登録（1件・まとめて登録）すると、そのグループが開く。もう一方は畳んだまま</td><td>登録の見落とし防止</td><td>中</td><td>単体＋E2E</td></tr>
+<tr><td>9</td><td>登録順の並びでは、見出しを押しても畳まない（ボタンにしない）</td><td>L-13</td><td>低</td><td>E2E</td></tr>
+<tr><td>10</td><td>iPhone 実機：見出しの押しやすさ、畳んだときの見た目</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p>要注意領域：なし（保存データに設定が1つ増えるだけ。古いデータは補って読む。外部への通信・削除・ライブラリの追加・公開はなし）。①と②は別々の箱で、互いに独立して進められる。</p>
 
 </main>
 </div>

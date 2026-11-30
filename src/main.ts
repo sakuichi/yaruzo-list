@@ -9,12 +9,23 @@ import { openDetailView } from './ui/detailView';
 import { openBulkForm } from './ui/bulkForm';
 import { createToast } from './ui/toast';
 import { suggestTags } from './domain/tags';
+import { PALETTES } from './domain/palettes';
+import { shouldShowInstallGuide } from './domain/platform';
+import { parseShareParams } from './domain/shareParams';
+import { openSettings } from './ui/settingsView';
+import { openInstallGuide } from './ui/installGuide';
+import { icons } from './ui/icons';
+
+/** Android などでブラウザがインストールを許したときに届くイベント（型が標準に無いため最小限を書く） */
+interface InstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+}
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
   app.className = 'app';
   app.innerHTML = `
-    <header class="head"><h1 class="name">やるぞリスト<span class="sub">やりたいことリスト</span></h1></header>
+    <header class="head"><h1 class="name">やるぞリスト<span class="sub">やりたいことリスト</span></h1><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></header>
     <main class="main"></main>
     <div class="entry"></div>`;
 
@@ -85,6 +96,44 @@ if (app) {
         },
       });
     },
+    notify: (message) => toast.show(message),
+  });
+
+  // ---- 段階2：設定画面・ホーム画面追加の案内・インストール ----
+  let installPrompt: InstallPromptEvent | null = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); // ブラウザの案内を出さず、設定画面の「インストールする」から出す（要件 O-2）
+    installPrompt = e as InstallPromptEvent;
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+  });
+
+  const showInstallGuide = () => {
+    toast.hide();
+    openInstallGuide(app, () => {
+      if (!store.getState().prefs.installGuideDone) store.dispatch({ type: 'setPrefs', patch: { installGuideDone: true } });
+    });
+  };
+
+  app.querySelector('[data-testid="settings-open"]')!.addEventListener('click', () => {
+    toast.hide();
+    const prompt = installPrompt;
+    openSettings(store.getState(), app, {
+      setPalette: (palette) => store.dispatch({ type: 'setPrefs', patch: { palette } }),
+      openInstallGuide: showInstallGuide,
+      install: prompt
+        ? () => {
+            // 同じ案内は1回しか出せないので、使ったら捨てる（設定画面も閉じる）
+            installPrompt = null;
+            prompt.prompt().catch(() => toast.show('インストールの案内を出せませんでした。ブラウザのメニューから追加してください'));
+          }
+        : undefined,
+      deleteAll: () => {
+        store.resetAll();
+        toast.show('このアプリのデータを削除しました');
+      },
+    });
   });
 
   // トーストを入力欄のすぐ上に出すため、入力欄の高さ（分野の行や「＋詳細」で変わる）を CSS に渡す
@@ -93,8 +142,17 @@ if (app) {
     new ResizeObserver(() => document.body.style.setProperty('--dock-h', `${dockEl.offsetHeight}px`)).observe(dockEl);
   }
 
+  // 配色は html の data-palette で切り替える（色の値は styles.css）。ブラウザのツールバーの色も合わせる
+  const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const applyPalette = (id: string) => {
+    if (document.documentElement.dataset.palette !== id) document.documentElement.dataset.palette = id;
+    const p = PALETTES.find((x) => x.id === id);
+    if (themeMeta && p) themeMeta.content = p.themeColor;
+  };
+
   const render = () => {
     const state = store.getState();
+    applyPalette(state.prefs.palette);
     // 戻す先が無くなった（タブの切り替えなど）ら、効かない「元に戻す」を残さない
     if (!store.canUndo()) toast.hideUndo();
     // トーストを入力欄の上に出すため、入力欄が開いているかを body に示す
@@ -104,4 +162,30 @@ if (app) {
   };
   store.subscribe(render);
   render();
+
+  // 共有で開かれたとき（Android の共有先。?title=&text=&url=）は、入力欄に入れてアドレスから引数を消す
+  const shared = parseShareParams(location.search);
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  if (shared) {
+    entry.prefill(shared.title, shared.url);
+  } else if (
+    !store.getState().prefs.installGuideDone &&
+    shouldShowInstallGuide({
+      userAgent: navigator.userAgent,
+      maxTouchPoints: navigator.maxTouchPoints,
+      standalone: (navigator as Navigator & { standalone?: boolean }).standalone,
+    })
+  ) {
+    // iPhone の Safari で初めて開いたときは、ホーム画面追加の案内を出す（要件 O-1。共有から開いたときは登録を優先：O-5）
+    showInstallGuide();
+  }
+}
+
+// Service Worker（オフラインで動くため。要件 N-4）。開発サーバーでは登録しない。範囲はこのアプリのパスだけ
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {
+      // 登録できなくても（LAN の http など）アプリはそのまま使える
+    });
+  });
 }

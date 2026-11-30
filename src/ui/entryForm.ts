@@ -10,6 +10,8 @@ export interface EntryHandlers {
   setPrefs(patch: Partial<Prefs>): void;
   suggestTags(area: Area, query: string, chosen: string[]): string[];
   openBulk(area: Area, size: Size): void;
+  /** 📋 で読めなかったときなどの案内をトーストで出す */
+  notify(message: string): void;
 }
 
 export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
@@ -21,7 +23,10 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     <div class="dock" data-testid="dock">
       <div class="dock-inner">
         <div class="r1">
-          <input type="text" data-testid="entry-title" placeholder="やりたいことを書く" aria-label="やりたいこと" enterkeyhint="done" autocomplete="off">
+          <span class="field">
+            <input type="text" data-testid="entry-title" placeholder="やりたいことを書く" aria-label="やりたいこと" enterkeyhint="done" autocomplete="off">
+            <button type="button" class="paste-in" data-testid="entry-paste" aria-label="コピーした文字を貼り付ける" hidden>${icons.clipboard()}</button>
+          </span>
           <button type="button" class="add" data-testid="entry-add">追加</button>
           <button type="button" class="close" data-testid="dock-close" aria-label="入力欄を閉じる">${icons.down()}</button>
         </div>
@@ -93,9 +98,15 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
 
   root.querySelector('[data-testid="entry-add"]')!.addEventListener('click', submit);
   // タイトル欄に URL 付きの文字を貼り付けたら、URL は URL 欄へ移し「＋詳細」を開く（要件 E-7）
+  // iPhone でコピーした URL は text/plain に入っていないことがあるため、text/uri-list も読む
+  const pastedText = (dt: DataTransfer | null): string => {
+    if (!dt) return '';
+    const plain = dt.getData('text/plain') || dt.getData('text');
+    if (plain) return plain;
+    return dt.getData('text/uri-list').split(/\r?\n/).find((l) => l.trim() !== '' && !l.startsWith('#')) ?? '';
+  };
   input.addEventListener('paste', (e) => {
-    const text = e.clipboardData?.getData('text') ?? '';
-    const split = splitTitleAndUrl(text);
+    const split = splitTitleAndUrl(pastedText(e.clipboardData));
     if (!split.url || urlInput.value.trim() !== '') return;
     e.preventDefault();
     const rest = split.title === split.url ? '' : split.title;
@@ -103,6 +114,74 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     const end = input.selectionEnd ?? input.value.length;
     input.value = input.value.slice(0, start) + rest + input.value.slice(end);
     input.setSelectionRange(start + rest.length, start + rest.length);
+    urlInput.value = split.url;
+    openMore();
+  });
+  // タイトルと URL を入力欄に入れて「＋詳細」を開く（📋 と、共有で開かれたとき）。URL だけならタイトル欄は空にする
+  const fill = (title: string, url: string | undefined) => {
+    if (url) {
+      input.value = title === url ? '' : title;
+      urlInput.value = url;
+      openMore();
+    } else {
+      input.value = title;
+    }
+    input.focus();
+  };
+
+  // 📋：スマホ（指で操作する端末）だけに出す（要件6章：iPhone の貼り付け）
+  const pasteBtn = root.querySelector('[data-testid="entry-paste"]') as HTMLButtonElement;
+  pasteBtn.hidden = !window.matchMedia?.('(pointer: coarse)').matches;
+  pasteBtn.addEventListener('click', async () => {
+    const failed = '貼り付けできませんでした。タイトル欄を長押しして「ペースト」を選んでください';
+    let text: string;
+    try {
+      if (!navigator.clipboard?.readText) throw new Error('readText がない（https でない、または未対応）');
+      text = await navigator.clipboard.readText();
+    } catch {
+      handlers.notify(failed);
+      return;
+    }
+    if (text.trim() === '') {
+      handlers.notify('コピーした文字がありません');
+      return;
+    }
+    // 打ちかけのタイトルは消さず、URL 以外の文字だけをカーソルの位置に入れる
+    const split = splitTitleAndUrl(text);
+    const rest = split.url && split.title === split.url ? '' : split.title;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.value = input.value.slice(0, start) + rest + input.value.slice(end);
+    if (split.url) {
+      urlInput.value = split.url;
+      openMore();
+    }
+    input.focus();
+    input.setSelectionRange(start + rest.length, start + rest.length);
+  });
+
+  // 貼り付けイベントから中身を読めなかったとき（ブラウザがそのまま貼り付けたとき）は、貼り付けた部分だけから URL を分ける。
+  // 貼り付ける前の欄の中身と選択範囲を覚えておき、増えた部分を「貼り付けた文字」とみなす
+  let beforePaste: { value: string; start: number; end: number } | null = null;
+  input.addEventListener('beforeinput', (e) => {
+    beforePaste =
+      e.inputType === 'insertFromPaste'
+        ? { value: input.value, start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length }
+        : null;
+  });
+  input.addEventListener('input', (e) => {
+    const before = beforePaste;
+    beforePaste = null;
+    if ((e as InputEvent).inputType !== 'insertFromPaste' || urlInput.value.trim() !== '') return;
+    // beforeinput が届かなかったとき（古いブラウザ）は、どこが貼り付けた部分か分からないので欄の全文から分ける
+    const b = before ?? { value: '', start: 0, end: 0 };
+    const tailLen = b.value.length - b.end;
+    const pasted = input.value.slice(b.start, input.value.length - tailLen);
+    const split = splitTitleAndUrl(pasted);
+    if (!split.url) return;
+    const rest = split.title === split.url ? '' : split.title;
+    input.value = b.value.slice(0, b.start) + rest + b.value.slice(b.end);
+    input.setSelectionRange(b.start + rest.length, b.start + rest.length);
     urlInput.value = split.url;
     openMore();
   });
@@ -140,6 +219,11 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   });
 
   return {
+    /** 共有で開かれたときに、渡されたタイトルと URL を入れる（入力欄が閉じていたら開く） */
+    prefill(title: string, url: string | undefined) {
+      if (state && !state.prefs.dockOpen) handlers.setPrefs({ dockOpen: true });
+      fill(title, url);
+    },
     render(next: AppState) {
       const first = state === null;
       const tabChanged = !first && state!.prefs.area !== next.prefs.area;

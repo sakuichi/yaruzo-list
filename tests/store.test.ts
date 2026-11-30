@@ -21,7 +21,16 @@ describe('initialState', () => {
       version: 1,
       items: [],
       logs: [],
-      prefs: { area: 'all', sizeFilter: 'all', sort: 'size', lastArea: 'private', lastSize: 'short', dockOpen: true },
+      prefs: {
+        area: 'all',
+        sizeFilter: 'all',
+        sort: 'size',
+        lastArea: 'private',
+        lastSize: 'short',
+        dockOpen: true,
+        palette: 'standard',
+        installGuideDone: false,
+      },
     });
   });
 });
@@ -160,7 +169,16 @@ describe('store：保存と読み込み', () => {
       { id: 'l1', itemId: 'i1', titleSnapshot: '英単語', size: 'short', doneAt: new Date(2026, 10, 20, 21, 0).toISOString(), kind: 'repeat' },
       { id: 'l2', itemId: 'i2', titleSnapshot: '資料作成', size: 'long', doneAt: new Date(2026, 10, 21, 15, 0).toISOString(), kind: 'once' },
     ],
-    prefs: { area: 'work', sizeFilter: 'long', sort: 'created', lastArea: 'work', lastSize: 'long', dockOpen: false },
+    prefs: {
+      area: 'work',
+      sizeFilter: 'long',
+      sort: 'created',
+      lastArea: 'work',
+      lastSize: 'long',
+      dockOpen: false,
+      palette: 'standard',
+      installGuideDone: false,
+    },
   };
 
   it('#5 saveState → loadState で items・logs・prefs がすべて同じに戻る', () => {
