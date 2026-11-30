@@ -31,6 +31,8 @@ describe('initialState', () => {
         palette: 'standard',
         installGuideDone: false,
         collapsed: { short: false, long: false },
+        dayStartHour: 4,
+        weekStart: 1,
       },
     });
   });
@@ -180,6 +182,8 @@ describe('store：保存と読み込み', () => {
       palette: 'standard',
       installGuideDone: false,
       collapsed: { short: false, long: false },
+      dayStartHour: 4,
+      weekStart: 1,
     },
   };
 

@@ -1,6 +1,7 @@
 // 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。
 import { daysSince } from '../domain/day';
 import { isLinkableUrl } from '../domain/bulkParse';
+import { durationLabel, itemMinutes } from '../domain/duration';
 import { queryItems } from '../domain/listQuery';
 import type { AppState, CompleteKind, Item, Prefs, Size } from '../domain/types';
 import { icons } from './icons';
@@ -23,8 +24,8 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 }
 
-function lastDoneLabel(iso: string, now: Date): string {
-  const d = daysSince(iso, now);
+function lastDoneLabel(iso: string, now: Date, dayStartHour: number): string {
+  const d = daysSince(iso, now, dayStartHour);
   return d <= 0 ? '最終 今日' : d === 1 ? '最終 昨日' : `最終 ${d}日前`;
 }
 
@@ -167,17 +168,19 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       `<button type="button" class="sort" data-testid="sort-toggle" aria-label="並び順を切り替える（今は${p.sort === 'size' ? '時間順' : '登録順'}）">${icons.sort()}${p.sort === 'size' ? '時間順' : '登録順'}</button>`;
   }
 
-  function rowHtml(item: Item, showArea: boolean, now: Date): string {
+  function rowHtml(item: Item, showArea: boolean, now: Date, dayStartHour: number): string {
     const cls = item.area === 'work' ? 'wk' : 'pv';
     const meta: string[] = [];
     if (showArea) {
       const label = item.area === 'work' ? '仕事・学校' : 'プライベート';
       meta.push(`<span class="area-icon" title="${label}" aria-label="${label}">${item.area === 'work' ? icons.bag(12) : icons.home(12)}</span>`);
     }
+    // 時間ありの行は所要時間を出す（隙間時間に合う物を選びやすくするため。要件 E-14）
+    if (item.size === 'long') meta.push(`<span data-testid="item-minutes">約${durationLabel(itemMinutes(item))}</span>`);
     for (const t of item.tags) {
       meta.push(`<button type="button" class="tag" data-testid="item-tag" data-tag="${esc(t)}" aria-label="タグ「${esc(t)}」で絞り込む">#${esc(t)}</button>`);
     }
-    if (item.lastCompleteKind === 'repeat' && item.lastDoneAt) meta.push(`<span>またやる</span><span>${lastDoneLabel(item.lastDoneAt, now)}</span>`);
+    if (item.lastCompleteKind === 'repeat' && item.lastDoneAt) meta.push(`<span>またやる</span><span>${lastDoneLabel(item.lastDoneAt, now, dayStartHour)}</span>`);
     const title = esc(item.title);
     // URL は http(s) で始まるものだけリンクにする（javascript: などを開かないため）
     const link = isLinkableUrl(item.url)
@@ -207,7 +210,7 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       if (s.items.length === 0) continue; // 空の区分は見出しも出さない
       if (!s.size) {
         html += `<section data-testid="section-all"><h2 class="section-head"><span>登録の新しい順</span><span>${s.items.length}</span></h2>${s.items
-          .map((i) => rowHtml(i, showArea, now))
+          .map((i) => rowHtml(i, showArea, now, p.dayStartHour))
           .join('')}</section>`;
         continue;
       }
@@ -215,7 +218,7 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       const open = !p.collapsed[s.size];
       const rowsId = `rows-${s.size}`;
       html += `<section data-testid="section-${s.size}"><h2 class="section-head foldable"><button type="button" class="fold" data-testid="section-toggle-${s.size}" data-fold="${s.size}" aria-expanded="${open}" aria-controls="${rowsId}"><span class="fold-title">${SECTION_TITLE[s.size]}</span><span class="fold-end"><span>${s.items.length}</span>${open ? icons.down(14) : icons.chevron(14)}</span></button></h2><div id="${rowsId}" class="rows"${open ? '' : ' hidden'}>${
-        open ? s.items.map((i) => rowHtml(i, showArea, now)).join('') : ''
+        open ? s.items.map((i) => rowHtml(i, showArea, now, p.dayStartHour)).join('') : ''
       }</div></section>`;
     }
     html += `<p class="local-note">${icons.lock()}データはこの端末の中だけに保存され、外部には送信されません</p>`;

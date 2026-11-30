@@ -191,6 +191,19 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 .settings .link-row + .link-row { border-top: 1px solid var(--rule); }
 .settings .link-row .chev { color: var(--mute); }
 .settings .link-row.danger { color: #b4432f; }
+/* 日付の区切り（要件 N-9） */
+.settings .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; }
+.settings .set-row + .set-row { border-top: 1px solid var(--rule); }
+.settings .set-row .txt { display: grid; gap: 2px; font-size: 14.5px; }
+.settings .set-row .txt b { font-weight: 400; }
+.settings .set-row .txt small { font-size: 11.5px; color: var(--mute); }
+.settings .set-row select { flex: none; min-height: 40px; min-width: 88px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--ground); font: inherit; font-size: 16px; color: var(--ink); }
+.seg button[role="radio"][aria-checked="true"] { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(38, 42, 49, .14); }
+/* 所要時間（要件 E-14）。7つ並ぶので、狭い画面では折り返す */
+.seg.minutes { flex-wrap: wrap; }
+.seg.minutes button { padding: 0 9px; white-space: nowrap; }
+.sheet .seg.minutes button { padding: 0 4px; }
+.dock .minutes-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .settings .small { margin: -14px 18px 22px; font-size: 11.5px; color: var(--mute); }
 
 /* 配色の選択：分野タブの小さな見本そのものを選ぶ */

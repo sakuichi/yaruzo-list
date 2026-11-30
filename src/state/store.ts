@@ -1,6 +1,8 @@
 // 状態の保持と保存。localStorage に読み書きするのはこのファイルだけ。
 // 決まりごと：キーは必ず `yaruzo-list:` で始める。clear() は使わない（同じドメインの他のアプリのデータまで消えるため）。
 import { addItem, completeItem, deleteItem, editItem, type ItemPatch } from '../domain/items';
+import { DEFAULT_DAY_START_HOUR } from '../domain/day';
+import { isValidMinutes } from '../domain/duration';
 import { addLog } from '../domain/logs';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
@@ -11,7 +13,7 @@ export const STORAGE_KEY = 'yaruzo-list:data';
 const BROKEN_KEY_PREFIX = 'yaruzo-list:data-broken-';
 
 export type Action =
-  | { type: 'add'; title: string; area: Area; size: Size; tags?: string[]; url?: string }
+  | { type: 'add'; title: string; area: Area; size: Size; tags?: string[]; url?: string; minutes?: number }
   | { type: 'addMany'; entries: { title: string; url?: string }[]; area: Area; size: Size }
   | { type: 'edit'; itemId: string; patch: ItemPatch }
   | { type: 'complete'; itemId: string; kind: CompleteKind }
@@ -40,6 +42,8 @@ const defaultPrefs = (): Prefs => ({
   palette: DEFAULT_PALETTE,
   installGuideDone: false,
   collapsed: { short: false, long: false },
+  dayStartHour: DEFAULT_DAY_START_HOUR,
+  weekStart: 1,
 });
 
 export function initialState(): AppState {
@@ -85,7 +89,22 @@ function sanitizePrefs(v: unknown): Prefs {
     palette: isPaletteId(p.palette) ? p.palette : d.palette,
     installGuideDone: typeof p.installGuideDone === 'boolean' ? p.installGuideDone : d.installGuideDone,
     collapsed: sanitizeCollapsed(p.collapsed),
+    dayStartHour: isDayStartHour(p.dayStartHour) ? p.dayStartHour : d.dayStartHour,
+    weekStart: p.weekStart === 0 || p.weekStart === 1 ? p.weekStart : d.weekStart,
   };
+}
+
+/** 1日の始まりとして選べる時刻（0〜12時の整数。要件 N-9） */
+const isDayStartHour = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 12;
+
+/**
+ * 項目・記録の所要時間は、時間ありで正しい分数のときだけ残す。
+ * 変な値は分数だけを取り除いて読む（そのせいで項目や記録まで失わないため）
+ */
+function dropBadMinutes<T extends { size: Size; minutes?: unknown }>(x: T): T {
+  if (!('minutes' in x) || (x.size === 'long' && isValidMinutes(x.minutes))) return x;
+  const { minutes: _drop, ...rest } = x;
+  return rest as T;
 }
 
 /** 畳んだグループ。short・long を1つずつ確かめ、boolean でなければ開いている（false）にする */
@@ -108,7 +127,7 @@ function parseState(raw: string): AppState | null {
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
-  return { version: 1, items: s.items, logs: s.logs, prefs: sanitizePrefs(s.prefs) };
+  return { version: 1, items: s.items.map(dropBadMinutes), logs: s.logs.map(dropBadMinutes), prefs: sanitizePrefs(s.prefs) };
 }
 
 /** 壊れたデータを別キーへ退避する。同じ中身の退避キーが既にあれば作らない。成功したら true */

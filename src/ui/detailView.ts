@@ -1,5 +1,6 @@
-// 編集画面（要件 E-8・E-9）。完了シートの「編集する」から開く。削除もここに置く。
+// 編集画面（要件 E-8・E-9・E-14）。完了シートの「編集する」から開く。削除もここに置く。
 import { isLinkableUrl } from '../domain/bulkParse';
+import { MINUTE_CHOICES, durationLabel, itemMinutes } from '../domain/duration';
 import type { ItemPatch } from '../domain/items';
 import type { Area, Item, Size } from '../domain/types';
 import { icons } from './icons';
@@ -15,6 +16,9 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   behind.inert = true;
   let size: Size = item.size;
   let area: Area = item.area;
+  /** 時間ありの所要時間。5分の項目を時間ありにしたときは60分から */
+  const initialMinutes = itemMinutes({ size: 'long', minutes: item.minutes });
+  let minutes = initialMinutes;
 
   const shade = document.createElement('div');
   shade.className = 'shade';
@@ -30,6 +34,9 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     <div class="field"><span>時間</span><div class="seg" role="group" aria-label="時間">
       <button type="button" data-testid="detail-size-short" data-size="short">5分あったら</button>
       <button type="button" data-testid="detail-size-long" data-size="long">時間があったら</button></div></div>
+    <div class="field minutes-field"><span>所要時間</span><div class="seg minutes" role="group" aria-label="所要時間">${MINUTE_CHOICES.map(
+      (m) => `<button type="button" data-testid="detail-minutes-${m}" data-minutes="${m}">${durationLabel(m)}</button>`,
+    ).join('')}</div></div>
     <div class="field"><span>分野</span><div class="seg area" role="group" aria-label="分野">
       <button type="button" class="wk" data-testid="detail-area-work" data-area="work">${icons.bag(13)}仕事・学校</button>
       <button type="button" class="pv" data-testid="detail-area-private" data-area="private">${icons.home(13)}プライベート</button></div></div>
@@ -42,6 +49,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   const url = sheet.querySelector('[data-testid="detail-url"]') as HTMLInputElement;
   const open = sheet.querySelector('[data-testid="detail-url-open"]') as HTMLAnchorElement;
   const save = sheet.querySelector('[data-testid="detail-save"]') as HTMLButtonElement;
+  const minutesField = sheet.querySelector('.minutes-field') as HTMLElement;
   title.value = item.title;
   url.value = item.url ?? '';
   const tagEditor = createTagEditor(sheet.querySelector('.tags-slot') as HTMLElement, 'detail', (q, chosen) =>
@@ -52,6 +60,8 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   const paint = () => {
     sheet.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
     sheet.querySelectorAll<HTMLButtonElement>('button[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
+    sheet.querySelectorAll<HTMLButtonElement>('button[data-minutes]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === minutes)));
+    minutesField.hidden = size !== 'long';
     save.disabled = title.value.trim() === '';
     const u = url.value.trim();
     // http(s) で始まるものだけをリンクにする（javascript: などを開かないため）
@@ -63,6 +73,12 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   sheet.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) =>
     b.addEventListener('click', () => {
       size = b.dataset.size as Size;
+      paint();
+    }),
+  );
+  sheet.querySelectorAll<HTMLButtonElement>('button[data-minutes]').forEach((b) =>
+    b.addEventListener('click', () => {
+      minutes = Number(b.dataset.minutes);
       paint();
     }),
   );
@@ -81,8 +97,12 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     title.value !== item.title ||
     url.value !== (item.url ?? '') ||
     size !== item.size ||
+    (size === 'long' && minutes !== initialMinutes) ||
     area !== item.area ||
     tagEditor.getTags().join('\n') !== item.tags.join('\n');
+  /** 保存する所要時間。分数を持たない時間ありの項目で 60分のまま触らなかったときは、持たないまま（60分扱い）にする */
+  const savedMinutes = (): number | undefined =>
+    size === 'long' && (item.minutes !== undefined || minutes !== initialMinutes) ? minutes : undefined;
   const closeIfClean = () => {
     if (!isDirty()) close();
   };
@@ -98,7 +118,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   save.addEventListener('click', () => {
     if (save.disabled) return;
     close();
-    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value });
+    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes() });
   });
   sheet.querySelector('[data-testid="detail-delete"]')!.addEventListener('click', () => {
     close();

@@ -52,7 +52,7 @@
 <tr><td class="id">N-6</td><td>データは端末ごとに独立。端末間の同期はしない（会社PCと私用スマホを分ける運用に合わせる）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-7</td><td>フォントは端末標準。ダークモード対応</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-8</td><td>技術構成：Vite + TypeScript + Vitest（+ happy-dom）、UIは素のTS、Service Workerは手書き。本番に入る他人のコードはゼロ</td><td class="st"><span class="b ok">確定</span></td></tr>
-<tr><td class="id">N-9</td><td>「1日」の区切りは朝4時（ログボ・履歴・今週の集計すべて共通）。週の始まりは月曜</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">N-9</td><td>「1日」の区切りは朝4時、週の始まりは月曜（ログボ・履歴・今週の集計・「最終 ◯日前」すべて共通）。どちらも設定画面で変えられる：1日の始まりは0時〜12時の1時間刻み、週の始まりは月曜／日曜。以下の「朝4時」は、この設定の時刻のこと</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-10</td><td>「データはこの端末の中だけに保存され、外部に送信されない」ことを画面で伝える。表示場所：チュートリアル1ステップ目、ホーム画面追加ガイド、設定画面の先頭、一覧の最下部（リストをスクロールした末尾に小さく出す。画面に常に表示はしない）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-11</td><td>色弱への配慮：分野を色だけで示さない（タブに分野名とアイコン、「すべて」タブの行にもアイコン：仕事・学校＝かばん、プライベート＝家）。P型・D型・T型の見え方をシミュレーションし、2色の色差がP型・D型で60以上、T型で40以上のものだけを使う（T型は非常にまれで、分野名とアイコンでも区別できるため基準を緩める）。文字色は白地とのコントラスト比4.5以上、チェックの枠・帯は3以上</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">N-12</td><td>テスト：ロジックは単体テスト（Vitest）、画面の動きはE2Eテスト（Playwright。PC＝Chromium、iPhone相当＝WebKit）。どちらも実装より先に書く。GitHub上の自動処理では、テストとE2Eが通ったときだけ公開する</td><td class="st"><span class="b ok">確定</span></td></tr>
@@ -64,7 +64,7 @@
 <tr><th>項目</th><th>必須</th><th>一覧での表示</th><th>備考</th></tr>
 <tr><td>タイトル</td><td>必須</td><td>表示</td><td></td></tr>
 <tr><td>分野</td><td>必須</td><td>タブで区別</td><td>仕事・学校／プライベート（内部の値は work / private。学生の利用も想定）</td></tr>
-<tr><td>時間区分</td><td>必須</td><td>見出しで区別</td><td>「5分あったらやること」（目安5分）／「時間があったらやること」（目安60分）</td></tr>
+<tr><td>時間区分</td><td>必須</td><td>見出しで区別</td><td>「5分あったらやること」（目安5分）／「時間があったらやること」（目安60分。項目ごとに所要時間を選べる：E-14）</td></tr>
 <tr><td>タグ</td><td>任意</td><td>小さく表示</td><td>3つまで</td></tr>
 <tr><td>URL</td><td>任意</td><td>🔗アイコンのみ</td><td>詳細画面から開く</td></tr>
 </table>
@@ -107,6 +107,7 @@
 <tr><td class="id">E-4</td><td>登録後も入力欄にフォーカスを残し、続けて登録できる</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-12</td><td>入力欄は畳める。開いた状態の右端の「⌄」で畳み、畳んだ状態からは右下の丸い「＋」ボタンで開く。リストの最後の行が隠れないよう、リストの下に余白を空ける。開いた／畳んだ状態は前回のものを記録する</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-13</td><td>登録したら「＋詳細」（タグ・URL）を閉じ、1行の入力欄に戻す（自分で開いた場合も、貼り付けで自動で開いた場合も）。何も入っておらず登録しなかったときは閉じない</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-14</td><td>「時間あり」の項目は所要時間を選べる：15分・30分・45分・60分・90分・2時間・3時間（初期値60分）。入力欄の「＋詳細」（「時間あり」のときだけ出す）と編集画面で選ぶ。まとめて登録は60分。一覧の時間ありの行に「約30分」のように小さく出す。完了したときの所要時間を記録に残し、あとで変えても過去の記録は変わらない</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-5</td><td>タグ入力時は候補を表示：この端末で使ったタグ（使用頻度順）＋その分野のプリセット（<a href="#preset">2.6</a>）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-6</td><td>タグのプリセット（初期候補）をカテゴリーで持つ</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-7</td><td>タイトル欄にURL付きの文字を貼り付けたら、URLは自動でURL欄へ移し「＋詳細」を開く。手で打った場合も、登録するときにタイトルとURLを分ける（URL欄に入力があるときは、タイトルはそのまま使う）</td><td class="st"><span class="b ok">確定</span></td></tr>
@@ -152,7 +153,7 @@
 <tr><td class="id">H-1</td><td>日付ごとの完了一覧</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">H-2</td><td>誤って付けた完了記録を消せる</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">H-3</td><td>完了済みの単発項目をリストに戻せる</td><td class="st"><span class="b ok">確定</span></td></tr>
-<tr><td class="id">H-4</td><td>積み上げ時間（5分項目＝5分、時間あり項目＝60分）を「東京からどこまで行けたか」で表示</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">H-4</td><td>積み上げ時間（5分項目＝5分、時間あり項目＝完了したときのその項目の所要時間。E-14）を「東京からどこまで行けたか」で表示</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">H-5</td><td>通算日数・最高連続日数・訪問スタンプのカレンダー</td><td class="st"><span class="b ok">確定</span></td></tr>
 </table>
 <p>積み上げ時間の換算（目安。所要時間の値は実装時に公開時刻表で確定 <span class="b tbd">仮</span>）</p>
@@ -278,6 +279,7 @@
 <table>
 <tr><th>内容</th><th>状態</th></tr>
 <tr><td>配色（L-12）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>1日の始まり（0時〜12時。初期値 朝4時）・週の始まり（月曜／日曜。初期値 月曜）（N-9）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>チュートリアルの再表示</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>ホーム画面追加ガイドの再表示</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>このアプリのデータをすべて削除（<code>yaruzo-list:</code> のキーだけ消す）</td><td class="st"><span class="b ok">確定</span></td></tr>

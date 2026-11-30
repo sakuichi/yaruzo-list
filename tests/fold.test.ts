@@ -72,6 +72,8 @@ describe('#7 collapsed の無い古いデータ・変な値の読み込み', () 
       palette: 'forest',
       installGuideDone: true,
       collapsed: { short: false, long: false },
+      dayStartHour: 4,
+      weekStart: 1,
     });
     expect(s.items).toEqual([ITEM]);
   });

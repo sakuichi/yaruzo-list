@@ -121,6 +121,8 @@ if (app) {
     const prompt = installPrompt;
     openSettings(store.getState(), app, {
       setPalette: (palette) => store.dispatch({ type: 'setPrefs', patch: { palette } }),
+      setDayStart: (dayStartHour) => store.dispatch({ type: 'setPrefs', patch: { dayStartHour } }),
+      setWeekStart: (weekStart) => store.dispatch({ type: 'setPrefs', patch: { weekStart } }),
       openInstallGuide: showInstallGuide,
       install: prompt
         ? () => {

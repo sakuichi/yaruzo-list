@@ -1,12 +1,13 @@
-// 入力欄（ドック）：1件ずつの登録、「＋詳細」（タグ・URL）、まとめて登録への入口、開閉（要件 E-1〜E-7、E-12、B-1）。
+// 入力欄（ドック）：1件ずつの登録、「＋詳細」（所要時間・タグ・URL）、まとめて登録への入口、開閉（要件 E-1〜E-7、E-12〜E-14、B-1）。
 // 入力中の文字とフォーカスを保つため、作るのは最初の1回だけで、以後は表示の切り替えだけ行う。
 import { splitTitleAndUrl } from '../domain/bulkParse';
+import { DEFAULT_LONG_MINUTES, MINUTE_CHOICES, durationLabel } from '../domain/duration';
 import type { AppState, Area, Prefs, Size } from '../domain/types';
 import { icons } from './icons';
 import { createTagEditor } from './tagEditor';
 
 export interface EntryHandlers {
-  add(input: { title: string; area: Area; size: Size; tags: string[]; url?: string }): void;
+  add(input: { title: string; area: Area; size: Size; tags: string[]; url?: string; minutes?: number }): void;
   setPrefs(patch: Partial<Prefs>): void;
   suggestTags(area: Area, query: string, chosen: string[]): string[];
   openBulk(area: Area, size: Size): void;
@@ -18,6 +19,8 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   let state: AppState | null = null;
   let size: Size = 'short';
   let area: Area = 'private';
+  /** 時間ありの所要時間（要件 E-14）。登録したら60分に戻す */
+  let minutes: number = DEFAULT_LONG_MINUTES;
 
   root.innerHTML = `
     <div class="dock" data-testid="dock">
@@ -48,6 +51,9 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
           </span>
         </div>
         <div class="more" hidden>
+          <div class="minutes-row" data-testid="entry-minutes"><span class="label">所要時間</span><span class="seg minutes" role="group" aria-label="所要時間">${MINUTE_CHOICES.map(
+            (m) => `<button type="button" data-testid="entry-minutes-${m}" data-minutes="${m}">${durationLabel(m)}</button>`,
+          ).join('')}</span></div>
           <div class="tags-slot"></div>
           <input type="url" class="url" data-testid="entry-url" placeholder="URL（任意）https://" aria-label="URL" autocomplete="off" inputmode="url">
         </div>
@@ -62,6 +68,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   const areaGroup = root.querySelector('.area-group') as HTMLElement;
   const more = root.querySelector('.more') as HTMLElement;
   const moreBtn = root.querySelector('[data-testid="entry-more"]') as HTMLButtonElement;
+  const minutesRow = root.querySelector('[data-testid="entry-minutes"]') as HTMLElement;
 
   const targetArea = (): Area => (state && state.prefs.area !== 'all' ? state.prefs.area : area);
   const tagEditor = createTagEditor(root.querySelector('.tags-slot') as HTMLElement, 'entry', (q, chosen) =>
@@ -71,6 +78,9 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   const paintToggles = () => {
     root.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
     root.querySelectorAll<HTMLButtonElement>('button[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
+    root.querySelectorAll<HTMLButtonElement>('button[data-minutes]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === minutes)));
+    // 所要時間は「時間あり」のときだけ選べる
+    minutesRow.hidden = size !== 'long';
   };
 
   const openMore = () => {
@@ -94,7 +104,9 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     const { title, url } = typedUrl
       ? { title: input.value.trim() || typedUrl, url: typedUrl }
       : splitTitleAndUrl(input.value);
-    handlers.add({ title, area: targetArea(), size, tags: tagEditor.getTags(), url });
+    handlers.add({ title, area: targetArea(), size, tags: tagEditor.getTags(), url, minutes: size === 'long' ? minutes : undefined });
+    minutes = DEFAULT_LONG_MINUTES;
+    paintToggles();
     input.value = '';
     urlInput.value = '';
     tagEditor.setTags([]);
@@ -201,6 +213,12 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   root.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) =>
     b.addEventListener('click', () => {
       size = b.dataset.size as Size;
+      paintToggles();
+    }),
+  );
+  root.querySelectorAll<HTMLButtonElement>('button[data-minutes]').forEach((b) =>
+    b.addEventListener('click', () => {
+      minutes = Number(b.dataset.minutes);
       paintToggles();
     }),
   );

@@ -1,4 +1,5 @@
 // 項目の追加・編集・完了・削除。どれも純粋関数で、受け取った配列は変更せず新しい配列を返す。
+import { isValidMinutes } from './duration';
 import { normalizeTags } from './tags';
 import type { Area, CompleteKind, Item, Size } from './types';
 
@@ -8,11 +9,13 @@ export interface ItemPatch {
   area?: Area;
   tags?: string[];
   url?: string;
+  /** 時間ありの所要時間。5分の項目には付けない */
+  minutes?: number;
 }
 
 export function addItem(
   items: Item[],
-  input: { title: string; area: Area; size: Size; tags?: string[]; url?: string },
+  input: { title: string; area: Area; size: Size; tags?: string[]; url?: string; minutes?: number },
   now: Date,
   id: string,
 ): Item[] {
@@ -30,6 +33,7 @@ export function addItem(
   };
   const url = input.url?.trim();
   if (url) item.url = url;
+  if (input.size === 'long' && isValidMinutes(input.minutes)) item.minutes = input.minutes;
   return [...items, item];
 }
 
@@ -48,6 +52,9 @@ export function editItem(items: Item[], itemId: string, patch: ItemPatch): Item[
       if (url) next.url = url;
       else delete next.url;
     }
+    // 所要時間は時間ありの項目だけが持つ（5分にしたら消す。無効な値は無視）
+    if (next.size === 'short') delete next.minutes;
+    else if (isValidMinutes(patch.minutes)) next.minutes = patch.minutes;
     return next;
   });
 }

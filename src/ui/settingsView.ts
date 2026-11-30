@@ -1,10 +1,14 @@
-// 設定画面（要件 7章・L-12・N-10）。右上の⚙から全画面で開く。
+// 設定画面（要件 7章・L-12・N-9・N-10）。右上の⚙から全画面で開く。
+import type { WeekStart } from '../domain/day';
 import { PALETTES, type PaletteId } from '../domain/palettes';
 import type { AppState } from '../domain/types';
 import { icons } from './icons';
 
 export interface SettingsHandlers {
   setPalette(id: PaletteId): void;
+  /** 1日の始まり（0〜12時） */
+  setDayStart(hour: number): void;
+  setWeekStart(weekStart: WeekStart): void;
   openInstallGuide(): void;
   /** Android などでブラウザがインストールを許しているとき（beforeinstallprompt を受け取ったとき）だけ渡す */
   install?: () => void;
@@ -28,6 +32,10 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       <span class="mark">${icons.check(13)}</span>
     </button>`,
   ).join('');
+  const hours = Array.from({ length: 13 }, (_, h) => `<option value="${h}"${h === state.prefs.dayStartHour ? ' selected' : ''}>${h}時</option>`).join('');
+  const weeks = ([[1, 'mon', '月曜'], [0, 'sun', '日曜']] as const)
+    .map(([w, id, label]) => `<button type="button" role="radio" data-testid="settings-week-${id}" data-week="${w}" aria-checked="${w === state.prefs.weekStart}">${label}</button>`)
+    .join('');
   const homeRow = handlers.install
     ? `<button type="button" class="link-row" data-testid="settings-install">このアプリをインストールする<span class="chev">${icons.chevron()}</span></button>`
     : `<button type="button" class="link-row" data-testid="settings-install-guide">ホーム画面に追加する方法を見る<span class="chev">${icons.chevron()}</span></button>`;
@@ -36,6 +44,11 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
     <p class="note" data-testid="settings-local-note">${icons.lock(14)}<span>データはこの端末の中だけに保存され、外部には送信されません。ほかの端末とは同期しません。</span></p>
     <h3>配色</h3>
     <div class="group" role="radiogroup" aria-label="配色"><p>仕事・学校とプライベートの色。どれも、色の見え方にかかわらず見分けやすい組み合わせです。</p>${pals}</div>
+    <h3>日付の区切り</h3>
+    <div class="group">
+      <label class="set-row"><span class="txt"><b>1日の始まり</b><small>この時刻より前は、前の日として数えます</small></span><select data-testid="settings-day-start">${hours}</select></label>
+      <div class="set-row"><span class="txt" id="week-start-label"><b>週の始まり</b><small>「今週やった」の数え始め</small></span><span class="seg" role="radiogroup" aria-labelledby="week-start-label">${weeks}</span></div>
+    </div>
     <h3>ホーム画面</h3>
     <div class="group">${homeRow}</div>
     <h3>データ</h3>
@@ -64,6 +77,13 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       handlers.setPalette(id);
       return;
     }
+    const week = t.closest<HTMLElement>('[data-week]');
+    if (week) {
+      const w = Number(week.dataset.week) as WeekStart;
+      view.querySelectorAll<HTMLElement>('[data-week]').forEach((b) => b.setAttribute('aria-checked', String(b === week)));
+      handlers.setWeekStart(w);
+      return;
+    }
     if (t.closest('[data-testid="settings-close"]')) close();
     else if (t.closest('[data-testid="settings-install-guide"]')) {
       close();
@@ -77,6 +97,9 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       handlers.deleteAll();
     });
   });
+  view.querySelector<HTMLSelectElement>('[data-testid="settings-day-start"]')!.addEventListener('change', (e) =>
+    handlers.setDayStart(Number((e.target as HTMLSelectElement).value)),
+  );
   document.addEventListener('keydown', onKey);
   document.body.append(view);
   (view.querySelector('[data-testid="settings-close"]') as HTMLButtonElement).focus();

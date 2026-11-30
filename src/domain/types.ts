@@ -1,6 +1,8 @@
 // アプリ全体で使うデータの形。保存データ（localStorage の yaruzo-list:data）もこの形。
 // 形を変えるときは version を上げ、src/state/store.ts で古い形からの移行を書く。
+// ただし項目を足すだけのときは version を変えず、読み込み時に足りない所を初期値で補う（store.ts の sanitize）。
 
+import type { WeekStart } from './day';
 import type { PaletteId } from './palettes';
 
 export type Area = 'work' | 'private';
@@ -14,6 +16,8 @@ export interface Item {
   url?: string;
   area: Area;
   size: Size;
+  /** 時間ありの所要時間（分。要件 E-14）。無ければ60分。5分の項目は持たない */
+  minutes?: number;
   /** false = 単発で完了済み（一覧に出さない） */
   active: boolean;
   /** ISO 日時 */
@@ -29,6 +33,8 @@ export interface Log {
   /** 項目を削除しても履歴に出せるように、完了時のタイトルを控える */
   titleSnapshot: string;
   size: Size;
+  /** 完了した時点の所要時間（分）。無ければ size から（5分＝5、時間あり＝60） */
+  minutes?: number;
   doneAt: string;
   kind: CompleteKind;
 }
@@ -47,6 +53,10 @@ export interface Prefs {
   installGuideDone: boolean;
   /** 時間順の一覧で、各グループを畳んでいるか（要件 L-13）。古いデータに無いときは両方開く */
   collapsed: Record<Size, boolean>;
+  /** 1日の始まり（0〜12時。要件 N-9）。古いデータに無いときは4 */
+  dayStartHour: number;
+  /** 週の始まり（0＝日曜・1＝月曜。要件 N-9）。古いデータに無いときは月曜 */
+  weekStart: WeekStart;
 }
 
 export interface AppState {
