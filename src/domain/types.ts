@@ -68,6 +68,8 @@ export interface Prefs {
   themeBarCollapsed: boolean;
   /** 「今日は休み」にした日（要件 W-2。区切りの時刻で分けた日付 'YYYY-MM-DD'）。その日だけ休日の並びになる */
   offDay?: string;
+  /** 最近使ったプリセット外のタグ（新しい順・3つまで。タグの候補の先頭に出す）。古いデータに無いときは項目から作る */
+  recentTags: string[];
 }
 
 export interface AppState {

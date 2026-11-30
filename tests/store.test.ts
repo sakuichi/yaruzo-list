@@ -35,6 +35,7 @@ describe('initialState', () => {
         dayStartHour: 4,
         weekStart: 1,
         themeBarCollapsed: true,
+        recentTags: [],
       },
     });
   });
@@ -188,6 +189,7 @@ describe('store：保存と読み込み', () => {
       dayStartHour: 4,
       weekStart: 1,
       themeBarCollapsed: true,
+      recentTags: [],
     },
   };
 

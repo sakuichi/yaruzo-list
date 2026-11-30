@@ -56,7 +56,7 @@ if (app) {
   };
 
   const tagSuggest = (area: Parameters<typeof suggestTags>[1], query: string, chosen: string[]) =>
-    suggestTags(store.getState().items, area, query, chosen);
+    suggestTags(store.getState().items, area, query, chosen, store.getState().prefs.recentTags);
 
   const openDetail = (item: Item) =>
     openDetailView(item, app, {

@@ -184,7 +184,7 @@ describe('#3 minutes・dayStartHour・weekStart の無い古いデータ', () =>
 
     const s = loadState(storage, NOW);
 
-    expect(s.prefs).toEqual({ ...OLD_PREFS, dayStartHour: 4, weekStart: 1, themeBarCollapsed: true });
+    expect(s.prefs).toEqual({ ...OLD_PREFS, dayStartHour: 4, weekStart: 1, themeBarCollapsed: true, recentTags: ['読書'] });
     expect(s.items).toEqual(OLD_ITEMS);
     expect(s.logs).toEqual(OLD_LOGS);
     expect(storage.keys()).toEqual([STORAGE_KEY]);
@@ -201,7 +201,7 @@ describe('#3 dayStartHour の変な値は 4 で読む', () => {
     ['true', true],
   ])('#3 %s → 4（ほかの設定・項目はそのまま）', (_label, v) => {
     const s = loadState(storageWith({ prefs: { ...OLD_PREFS, dayStartHour: v, weekStart: 0 } }), NOW);
-    expect(s.prefs).toEqual({ ...OLD_PREFS, dayStartHour: 4, weekStart: 0, themeBarCollapsed: true });
+    expect(s.prefs).toEqual({ ...OLD_PREFS, dayStartHour: 4, weekStart: 0, themeBarCollapsed: true, recentTags: ['読書'] });
     expect(s.items.map((i) => i.title)).toEqual(['本を読む', '部屋の片付け']);
   });
 
@@ -220,7 +220,7 @@ describe('#3 weekStart の変な値は 1（月曜）で読む', () => {
     ['null', null],
   ])('#3 %s → 1（ほかの設定・項目はそのまま）', (_label, v) => {
     const s = loadState(storageWith({ prefs: { ...OLD_PREFS, dayStartHour: 6, weekStart: v } }), NOW);
-    expect(s.prefs).toEqual({ ...OLD_PREFS, dayStartHour: 6, weekStart: 1, themeBarCollapsed: true });
+    expect(s.prefs).toEqual({ ...OLD_PREFS, dayStartHour: 6, weekStart: 1, themeBarCollapsed: true, recentTags: ['読書'] });
     expect(s.items.map((i) => i.title)).toEqual(['本を読む', '部屋の片付け']);
   });
 

@@ -75,6 +75,7 @@ describe('#7 collapsed の無い古いデータ・変な値の読み込み', () 
       dayStartHour: 4,
       weekStart: 1,
       themeBarCollapsed: true,
+      recentTags: ['読書'],
     });
     expect(s.items).toEqual([ITEM]);
   });

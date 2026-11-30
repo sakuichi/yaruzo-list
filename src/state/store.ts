@@ -6,6 +6,7 @@ import { isValidMinutes } from '../domain/duration';
 import { addLog, deleteLog, isLatestLog } from '../domain/logs';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import { MAX_THEMES, setAreaThemes } from '../domain/themes';
+import { isPresetTag, MAX_RECENT_TAGS, cleanTag, recentFromItems, rememberTags } from '../domain/tags';
 import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size, Theme } from '../domain/types';
 
 /** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
@@ -54,6 +55,7 @@ const defaultPrefs = (): Prefs => ({
   dayStartHour: DEFAULT_DAY_START_HOUR,
   weekStart: 1,
   themeBarCollapsed: true,
+  recentTags: [],
 });
 
 export function initialState(): AppState {
@@ -86,7 +88,7 @@ function isLog(v: unknown): v is Log {
 }
 
 /** 設定は1つずつ確かめ、想定外の値だけ既定値に戻す（設定のせいで項目まで失わないため） */
-function sanitizePrefs(v: unknown): Prefs {
+function sanitizePrefs(v: unknown, items: Item[]): Prefs {
   const d = defaultPrefs();
   const p = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   return {
@@ -103,7 +105,19 @@ function sanitizePrefs(v: unknown): Prefs {
     weekStart: p.weekStart === 0 || p.weekStart === 1 ? p.weekStart : d.weekStart,
     themeBarCollapsed: typeof p.themeBarCollapsed === 'boolean' ? p.themeBarCollapsed : d.themeBarCollapsed,
     offDay: isStr(p.offDay) && /^\d{4}-\d{2}-\d{2}$/.test(p.offDay) ? p.offDay : undefined,
+    recentTags: sanitizeRecentTags(p.recentTags, items),
   };
+}
+
+/** 最近のタグ。文字列だけの配列なら整えて使い、無い・変な値なら項目から作る */
+function sanitizeRecentTags(v: unknown, items: Item[]): string[] {
+  if (!Array.isArray(v) || !v.every(isStr)) return recentFromItems(items);
+  const out: string[] = [];
+  for (const raw of v) {
+    const t = cleanTag(raw);
+    if (t !== '' && !isPresetTag(t) && !out.includes(t)) out.push(t);
+  }
+  return out.slice(0, MAX_RECENT_TAGS);
 }
 
 /** テーマは1件ずつ確かめ、形の変なものだけ捨てる。分野ごとに先頭3件まで（テーマのせいでほかのデータを失わないため） */
@@ -150,12 +164,13 @@ function parseState(raw: string): AppState | null {
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
+  const items = s.items.map(dropBadMinutes);
   return {
     version: 1,
-    items: s.items.map(dropBadMinutes),
+    items,
     logs: s.logs.map(dropBadMinutes),
     themes: sanitizeThemes(s.themes),
-    prefs: sanitizePrefs(s.prefs),
+    prefs: sanitizePrefs(s.prefs, items),
   };
 }
 
@@ -242,10 +257,18 @@ export function createStore(
           const items = addItem(state.items, action, now(), newId());
           if (items.length === state.items.length) return;
           undoSnapshot = null;
+          const added = items[items.length - 1];
           commit({
             ...state,
             items,
-            prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size, collapsed: openGroup(state.prefs, action.size) },
+            prefs: {
+              ...state.prefs,
+              lastArea: action.area,
+              lastSize: action.size,
+              collapsed: openGroup(state.prefs, action.size),
+              // 付けたプリセット外のタグを、タグの候補の先頭に出す
+              recentTags: rememberTags(state.prefs.recentTags, added.tags),
+            },
           });
           return;
         }
@@ -268,9 +291,14 @@ export function createStore(
         }
         case 'edit': {
           if (action.patch.title !== undefined && action.patch.title.trim() === '') return;
-          if (!state.items.some((i) => i.id === action.itemId)) return;
+          const before = state.items.find((i) => i.id === action.itemId);
+          if (!before) return;
           undoSnapshot = null;
-          commit({ ...state, items: editItem(state.items, action.itemId, action.patch) });
+          const items = editItem(state.items, action.itemId, action.patch);
+          const after = items.find((i) => i.id === action.itemId) as Item;
+          // 新しく付けたタグだけを最近のタグにする（タイトルだけ直したときに、もとからのタグが「最近」にならないように）
+          const newTags = after.tags.filter((t) => !before.tags.includes(t));
+          commit({ ...state, items, prefs: { ...state.prefs, recentTags: rememberTags(state.prefs.recentTags, newTags) } });
           return;
         }
         case 'complete': {

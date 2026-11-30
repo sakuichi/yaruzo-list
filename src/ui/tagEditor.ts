@@ -1,5 +1,5 @@
 // タグの入力（入力欄の「＋詳細」と編集画面で共通）。付いているタグ・入力欄・候補を出す（要件 E-5）。
-import { MAX_TAGS, normalizeTags } from '../domain/tags';
+import { MAX_RECENT_TAGS, MAX_TAGS, TAG_PRESETS, normalizeTags } from '../domain/tags';
 
 export interface TagEditor {
   getTags(): string[];
@@ -8,7 +8,8 @@ export interface TagEditor {
   refresh(): void;
 }
 
-const MAX_SUGGESTIONS = 8;
+/** 候補の上限：最近のタグ3つ＋プリセット（多い方の分野の数。今はどちらも8つ） */
+const MAX_SUGGESTIONS = MAX_RECENT_TAGS + Math.max(TAG_PRESETS.work.length, TAG_PRESETS.private.length);
 
 /**
  * prefix：data-testid の頭（'entry' または 'detail'）。
