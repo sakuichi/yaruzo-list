@@ -1,7 +1,7 @@
 {
   "name": "やるぞリスト",
   "short_name": "やるぞリスト",
-  "description": "隙間時間に使う、やりたいことリスト。データはこの端末の中だけに保存されます。",
+  "description": "すきま時間に見るリスト。データはこの端末の中だけに保存されます。",
   "lang": "ja",
   "start_url": "/yaruzo-list/",
   "scope": "/yaruzo-list/",

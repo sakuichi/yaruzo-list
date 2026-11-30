@@ -33,7 +33,7 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
   app.className = 'app';
   app.innerHTML = `
-    <header class="head"><h1 class="name">やるぞリスト<span class="sub">やりたいことリスト</span></h1><span class="head-icons"><button type="button" class="gear" data-testid="history-open" aria-label="振り返り">${icons.calendar()}</button><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></span></header>
+    <header class="head"><h1 class="name">やるぞリスト<span class="sub">すきま時間に見るリスト</span></h1><span class="head-icons"><button type="button" class="gear" data-testid="history-open" aria-label="振り返り">${icons.calendar()}</button><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></span></header>
     <div class="banner-slot"></div>
     <main class="main"></main>
     <div class="entry"></div>`;
