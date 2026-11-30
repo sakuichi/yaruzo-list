@@ -1,9 +1,9 @@
 // 状態の保持と保存。localStorage に読み書きするのはこのファイルだけ。
 // 決まりごと：キーは必ず `yaruzo-list:` で始める。clear() は使わない（同じドメインの他のアプリのデータまで消えるため）。
-import { addItem, completeItem, deleteItem, editItem, type ItemPatch } from '../domain/items';
+import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restoreItem, type ItemPatch } from '../domain/items';
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
-import { addLog } from '../domain/logs';
+import { addLog, deleteLog } from '../domain/logs';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size } from '../domain/types';
 
@@ -18,6 +18,10 @@ export type Action =
   | { type: 'edit'; itemId: string; patch: ItemPatch }
   | { type: 'complete'; itemId: string; kind: CompleteKind }
   | { type: 'delete'; itemId: string }
+  /** 完了の記録を1件消す（要件 H-2）。単発の完了の記録が残らなくなった項目はリストに戻す。元に戻せる */
+  | { type: 'deleteLog'; logId: string }
+  /** 単発で完了した項目をリストに戻す（要件 H-3）。元に戻せる */
+  | { type: 'restore'; itemId: string }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
 
 export interface Store {
@@ -185,7 +189,7 @@ export function createStore(
   const newId = opts.newId ?? makeId;
   const onSaveError = opts.onSaveError ?? (() => {});
   let { state, canSave } = load(storage, now());
-  /** 「元に戻す」で戻す先。直前の完了・削除の1段階だけ持つ */
+  /** 「元に戻す」で戻す先。直前の完了・削除・記録の削除・リストに戻すの1段階だけ持つ */
   let undoSnapshot: AppState | null = null;
   const listeners = new Set<(s: AppState) => void>();
   const notify = () => listeners.forEach((fn) => fn(state));
@@ -260,6 +264,34 @@ export function createStore(
           if (!state.items.some((i) => i.id === action.itemId)) return;
           undoSnapshot = clone(state);
           commit({ ...state, items: deleteItem(state.items, action.itemId) });
+          return;
+        }
+        case 'deleteLog': {
+          const log = state.logs.find((l) => l.id === action.logId);
+          if (!log) return;
+          const logs = deleteLog(state.logs, log.id);
+          undoSnapshot = clone(state);
+          // 項目が残っていれば、最終実施日を残りの記録から計算し直す
+          let items = recomputeLastDone(state.items, logs, log.itemId);
+          let prefs = state.prefs;
+          // 単発の完了の記録が残らなくなった項目は、リストに戻す（一覧にも振り返りにも出なくなるのを防ぐ。2026-11-30 の決定）
+          const item = items.find((i) => i.id === log.itemId);
+          if (item && !item.active && !logs.some((l) => l.itemId === item.id && l.kind === 'once')) {
+            items = restoreItem(items, item.id);
+            prefs = { ...prefs, collapsed: openGroup(prefs, item.size) };
+          }
+          commit({ ...state, logs, items, prefs });
+          return;
+        }
+        case 'restore': {
+          const item = state.items.find((i) => i.id === action.itemId);
+          if (!item || item.active) return;
+          undoSnapshot = clone(state);
+          commit({
+            ...state,
+            items: restoreItem(state.items, item.id),
+            prefs: { ...state.prefs, collapsed: openGroup(state.prefs, item.size) },
+          });
           return;
         }
         case 'setPrefs': {

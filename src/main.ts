@@ -13,6 +13,7 @@ import { PALETTES } from './domain/palettes';
 import { shouldShowInstallGuide } from './domain/platform';
 import { parseShareParams } from './domain/shareParams';
 import { openSettings } from './ui/settingsView';
+import { openHistory, type HistoryView } from './ui/historyView';
 import { openInstallGuide } from './ui/installGuide';
 import { icons } from './ui/icons';
 
@@ -25,7 +26,7 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
   app.className = 'app';
   app.innerHTML = `
-    <header class="head"><h1 class="name">やるぞリスト<span class="sub">やりたいことリスト</span></h1><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></header>
+    <header class="head"><h1 class="name">やるぞリスト<span class="sub">やりたいことリスト</span></h1><span class="head-icons"><button type="button" class="gear" data-testid="history-open" aria-label="振り返り">${icons.calendar()}</button><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></span></header>
     <main class="main"></main>
     <div class="entry"></div>`;
 
@@ -138,6 +139,32 @@ if (app) {
     });
   });
 
+  // ---- 段階3：振り返り ----
+  let historyView: HistoryView | null = null;
+  app.querySelector('[data-testid="history-open"]')!.addEventListener('click', () => {
+    toast.hide();
+    const view = openHistory(app, {
+      deleteLog: (log) => {
+        const wasDone = store.getState().items.find((i) => i.id === log.itemId)?.active === false;
+        store.dispatch({ type: 'deleteLog', logId: log.id });
+        const item = store.getState().items.find((i) => i.id === log.itemId);
+        // 単発の完了の記録を消して項目がリストに戻ったときは、そう伝える
+        const message = wasDone && item?.active ? `記録を消し、「${item.title}」をリストに戻しました` : '記録を消しました';
+        toast.show(message, () => store.undo());
+      },
+      restore: (item) => {
+        store.dispatch({ type: 'restore', itemId: item.id });
+        toast.show(`「${item.title}」をリストに戻しました`, () => store.undo());
+      },
+      onOpenSheet: () => toast.hide(),
+      onClose: () => {
+        historyView = null;
+      },
+    });
+    historyView = view;
+    view.render(store.getState(), new Date());
+  });
+
   // トーストを入力欄のすぐ上に出すため、入力欄の高さ（分野の行や「＋詳細」で変わる）を CSS に渡す
   const dockEl = app.querySelector<HTMLElement>('.dock');
   if (dockEl && 'ResizeObserver' in window) {
@@ -159,8 +186,11 @@ if (app) {
     if (!store.canUndo()) toast.hideUndo();
     // トーストを入力欄の上に出すため、入力欄が開いているかを body に示す
     document.body.classList.toggle('dock-open', state.prefs.dockOpen);
-    list.render(state, new Date());
+    const now = new Date();
+    list.render(state, now);
     entry.render(state);
+    // 振り返りを開いているあいだも、記録の削除・元に戻すなどで描き直す
+    historyView?.render(state, now);
   };
   store.subscribe(render);
   render();

@@ -1,7 +1,7 @@
 // 項目の追加・編集・完了・削除。どれも純粋関数で、受け取った配列は変更せず新しい配列を返す。
 import { isValidMinutes } from './duration';
 import { normalizeTags } from './tags';
-import type { Area, CompleteKind, Item, Size } from './types';
+import type { Area, CompleteKind, Item, Log, Size } from './types';
 
 export interface ItemPatch {
   title?: string;
@@ -69,4 +69,31 @@ export function completeItem(items: Item[], itemId: string, kind: CompleteKind, 
 
 export function deleteItem(items: Item[], itemId: string): Item[] {
   return items.filter((item) => item.id !== itemId);
+}
+
+/** 単発で完了した項目をリストに戻す（要件 H-3）。最終実施日などはそのまま */
+export function restoreItem(items: Item[], itemId: string): Item[] {
+  return items.map((item) => (item.id === itemId ? { ...item, active: true } : item));
+}
+
+/**
+ * 最終実施日を、残っている記録のうち最も新しいものから入れ直す（記録を消したとき用。要件 H-2）。
+ * 記録が無くなったら最終実施日を消す。active は変えない（単発で完了した項目は完了のまま）
+ */
+export function recomputeLastDone(items: Item[], logs: Log[], itemId: string): Item[] {
+  const latest = logs
+    .filter((l) => l.itemId === itemId)
+    .reduce<Log | undefined>((a, l) => (!a || new Date(l.doneAt).getTime() > new Date(a.doneAt).getTime() ? l : a), undefined);
+  return items.map((item) => {
+    if (item.id !== itemId) return item;
+    const next: Item = { ...item };
+    if (latest) {
+      next.lastDoneAt = latest.doneAt;
+      next.lastCompleteKind = latest.kind;
+    } else {
+      delete next.lastDoneAt;
+      delete next.lastCompleteKind;
+    }
+    return next;
+  });
 }

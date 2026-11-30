@@ -1,4 +1,4 @@
-// 完了の記録。履歴の画面（段階3）より前から記録しておく。
+// 完了の記録。振り返りの画面（段階3）で見る・消す（要件 H-2）。
 import type { CompleteKind, Item, Log } from './types';
 
 /** 記録を1件足す。時間ありの項目が所要時間を持つときは、その時点の分数を写す（あとで項目を変えても記録は変わらない） */
@@ -6,4 +6,9 @@ export function addLog(logs: Log[], item: Item, kind: CompleteKind, now: Date, i
   const log: Log = { id, itemId: item.id, titleSnapshot: item.title, size: item.size, doneAt: now.toISOString(), kind };
   if (item.size === 'long' && item.minutes !== undefined) log.minutes = item.minutes;
   return [...logs, log];
+}
+
+/** 記録を1件消す（無い id なら何もしない） */
+export function deleteLog(logs: Log[], logId: string): Log[] {
+  return logs.filter((l) => l.id !== logId);
 }

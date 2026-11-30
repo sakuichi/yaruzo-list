@@ -1,5 +1,6 @@
 // 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。
 import { daysSince } from '../domain/day';
+import { countThisWeek } from '../domain/history';
 import { isLinkableUrl } from '../domain/bulkParse';
 import { durationLabel, itemMinutes } from '../domain/duration';
 import { queryItems } from '../domain/listQuery';
@@ -37,10 +38,12 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
   let tagFilter: string | undefined;
 
   root.innerHTML = `
+    <p class="week-count" data-testid="week-count"></p>
     <div class="tabs" role="tablist" aria-label="分野"></div>
     <div class="filters"></div>
     <div class="tagbar"></div>
     <div class="list"></div>`;
+  const weekEl = root.querySelector('.week-count') as HTMLElement;
   const tabsEl = root.querySelector('.tabs') as HTMLElement;
   const filtersEl = root.querySelector('.filters') as HTMLElement;
   const tagbarEl = root.querySelector('.tagbar') as HTMLElement;
@@ -235,6 +238,8 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     render(state: AppState, now: Date) {
       current = state;
       lastNow = now;
+      // 今週やった数（要件 L-7）。週の始まり・1日の始まりは設定に従う
+      weekEl.textContent = `今週やった：${countThisWeek(state.logs, now, state.prefs.dayStartHour, state.prefs.weekStart)}件`;
       renderTabs(state.prefs);
       renderFilters(state.prefs);
       renderTagbar();

@@ -167,6 +167,8 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 
 /* 見出しの ⚙ */
 .head { display: flex; align-items: flex-start; justify-content: space-between; }
+.head .head-icons { display: flex; gap: 0; flex: none; margin: -8px -10px 0 0; }
+.head .head-icons .gear { margin: 0; }
 .head .gear { width: 44px; height: 44px; margin: -8px -10px 0 0; display: grid; place-items: center; color: var(--mute); border-radius: 10px; flex: none; }
 
 /* 📋：タイトル欄の右端（スマホだけ表示） */
@@ -189,6 +191,26 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 .settings .link-row + .link-row { border-top: 1px solid var(--rule); }
 .settings .link-row .chev { color: var(--mute); }
 .settings .link-row.danger { color: #b4432f; }
+/* 一覧の上の「今週やった」（要件 L-7） */
+.week-count { margin: -4px 16px 6px; text-align: right; font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+/* 振り返り（要件 H-1〜H-4）。見た目は docs/design.html の「振り返り」 */
+.history { position: fixed; inset: 0; z-index: 15; background: var(--paper); overflow: auto; padding: 0 max(0px, calc(50% - 360px)) calc(24px + var(--safe-bottom)); }
+.history .bar { position: sticky; top: 0; z-index: 1; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 0; background: var(--paper); }
+.history .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; font-size: 15px; color: var(--ink); border-radius: 10px; }
+.history h2 { margin: 2px 20px 0; font-size: 22px; font-feature-settings: "palt" 1; }
+.history .stat { margin: 6px 20px 0; font-size: 14px; line-height: 1.8; }
+.history .stat b { font-variant-numeric: tabular-nums; }
+.history .trip { margin: 12px 20px 0; padding: 12px 14px; background: var(--ground); border-radius: 12px; font-size: 13px; }
+.history .trip small { display: block; color: var(--mute); font-size: 11.5px; margin-top: 2px; }
+.history .empty { margin: 24px 20px; color: var(--mute); font-size: 14px; }
+.history .day { margin: 0; padding: 18px 20px 4px; font-size: 12px; font-weight: 400; color: var(--mute); }
+.history .log { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 12px; min-height: 44px; padding: 10px 20px; font-size: 14px; border-bottom: 1px solid var(--rule); }
+.history .log .tm { flex: none; width: 38px; color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+.history .log .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.history .log .k { flex: none; color: var(--mute); font-size: 12px; }
+.sheet .choice.danger { color: #b4432f; }
+/* 振り返りには入力欄が無いので、トーストは下端に出す */
+body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 /* 日付の区切り（要件 N-9） */
 .settings .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; }
 .settings .set-row + .set-row { border-top: 1px solid var(--rule); }
