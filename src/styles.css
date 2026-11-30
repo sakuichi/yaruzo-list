@@ -30,6 +30,8 @@ svg { display: block; }
 .wk { --c-line: var(--work-line); --c-soft: var(--work-soft); --c-tab: var(--work-tab); --c-ink: var(--work-ink); --c-solid: var(--work-solid); }
 .pv { --c-line: var(--priv-line); --c-soft: var(--priv-soft); --c-tab: var(--priv-tab); --c-ink: var(--priv-ink); --c-solid: var(--priv-solid); }
 .al { --c-tab: var(--ground); --c-ink: var(--ink); --c-solid: var(--ink); --c-line: var(--ink); }
+/* やらないこと：色は使わず墨色だけ（要件 A-5） */
+.av { --c-tab: var(--ground); --c-ink: var(--ink); --c-solid: var(--ink); --c-line: var(--ink); --c-soft: var(--paper); }
 
 .app { max-width: 720px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
 
@@ -40,7 +42,8 @@ svg { display: block; }
 
 /* 分野タブ：上だけ角を丸めた札。選んだタブは濃い色で塗り、下に同じ色の線 */
 .tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 3px solid var(--on-line, var(--ink)); }
-.tabs button { flex: 1; display: flex; justify-content: center; align-items: center; gap: 5px; min-height: 40px; padding: 8px 0 7px; border-radius: 10px 10px 0 0; background: var(--c-tab); color: var(--c-ink); font-size: 13.5px; font-weight: 600; }
+/* タブは4つ（要件 A-1）。360px 幅でも1行に収まるよう、文字を少し小さくしている */
+.tabs button { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: center; gap: 3px; min-height: 40px; padding: 8px 0 7px; border-radius: 10px 10px 0 0; background: var(--c-tab); color: var(--c-ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .tabs button[aria-selected="true"] { background: var(--c-solid); color: #fff; }
 
 /* フィルタと並び順 */
@@ -295,3 +298,17 @@ body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 .row .meta .when { color: var(--ink); font-weight: 600; }
 .list .later { margin-top: 4px; }
 .later-toggle { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 2px; font-size: 12px; font-weight: 700; color: var(--mute); text-align: left; border-top: 1px dashed var(--rule); }
+
+/* ---- 段階4-2：やらないこと（要件 A-1〜A-8。墨色とアイコンだけ） ---- */
+.avoid-slot { flex: 1; padding: 12px 14px calc(96px + var(--safe-bottom)); }
+body.dock-open .avoid-slot { padding-bottom: max(calc(96px + var(--safe-bottom)), calc(var(--dock-h, 0px) + 10px)); }
+.row.av { border: 1px solid var(--rule); border-left: 4px solid var(--ink); border-radius: 4px 10px 10px 4px; }
+.row.av .check i { display: grid; place-items: center; color: #fff; }
+.row.av .check.on i { background: var(--ink); border-color: var(--ink); }
+.avoid-list .empty small { display: block; margin-top: 6px; font-size: 12px; }
+.graduated-row { display: flex; align-items: center; gap: 8px; padding: 6px 2px 6px 8px; font-size: 14px; color: var(--mute); border-left: 3px solid var(--rule); margin-bottom: 4px; }
+.graduated-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.graduated-row .tb { min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--ground); color: var(--ink); font-size: 13px; }
+.avoid-graduated { margin-top: 10px; }
+.row.av .body { text-align: left; }
+.row.av .meta { display: flex; }

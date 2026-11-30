@@ -4,10 +4,12 @@ import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restore
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
 import { addLog, deleteLog, isLatestLog } from '../domain/logs';
+import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, toggleAvoidDay } from '../domain/avoids';
+import { logicalDay } from '../domain/day';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import { MAX_THEMES, setAreaThemes } from '../domain/themes';
 import { isPresetTag, MAX_RECENT_TAGS, cleanTag, recentFromItems, rememberTags } from '../domain/tags';
-import type { AppState, Area, CompleteKind, Item, Log, Prefs, Size, Theme } from '../domain/types';
+import type { AppState, Area, Avoid, CompleteKind, Item, Log, Prefs, Size, Theme } from '../domain/types';
 
 /** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
 export const KEY_PREFIX = 'yaruzo-list:';
@@ -28,6 +30,13 @@ export type Action =
   | { type: 'restore'; itemId: string }
   /** その分野のテーマを書き換える（要件 T-1。空欄は消す） */
   | { type: 'setThemes'; area: Area; texts: string[] }
+  /** やらないこと（要件 A-1〜A-8）。卒業・戻す・削除は元に戻せる */
+  | { type: 'addAvoid'; title: string }
+  | { type: 'toggleAvoidDay'; avoidId: string }
+  | { type: 'graduateAvoid'; avoidId: string }
+  | { type: 'restoreAvoid'; avoidId: string }
+  | { type: 'editAvoid'; avoidId: string; title: string }
+  | { type: 'deleteAvoid'; avoidId: string }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
 
 export interface Store {
@@ -59,7 +68,7 @@ const defaultPrefs = (): Prefs => ({
 });
 
 export function initialState(): AppState {
-  return { version: 1, items: [], logs: [], themes: [], prefs: defaultPrefs() };
+  return { version: 1, items: [], logs: [], themes: [], avoids: [], prefs: defaultPrefs() };
 }
 
 // ---- 保存データの形のチェック ----
@@ -92,7 +101,7 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
   const d = defaultPrefs();
   const p = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   return {
-    area: isOneOf(p.area, ['all', ...AREAS] as const) ? p.area : d.area,
+    area: isOneOf(p.area, ['all', ...AREAS, 'avoid'] as const) ? p.area : d.area,
     sizeFilter: isOneOf(p.sizeFilter, ['all', ...SIZES] as const) ? p.sizeFilter : d.sizeFilter,
     sort: isOneOf(p.sort, ['size', 'created'] as const) ? p.sort : d.sort,
     lastArea: isOneOf(p.lastArea, AREAS) ? p.lastArea : d.lastArea,
@@ -118,6 +127,24 @@ function sanitizeRecentTags(v: unknown, items: Item[]): string[] {
     if (t !== '' && !isPresetTag(t) && !out.includes(t)) out.push(t);
   }
   return out.slice(0, MAX_RECENT_TAGS);
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** やらないことは1件ずつ確かめ、形の変なものだけ捨てる。やらなかった日の変な日付も捨てる（ほかのデータを失わないため） */
+function sanitizeAvoids(v: unknown): Avoid[] {
+  if (!Array.isArray(v)) return [];
+  const out: Avoid[] = [];
+  for (const x of v) {
+    if (typeof x !== 'object' || x === null) continue;
+    const a = x as Record<string, unknown>;
+    if (!isStr(a.id) || !isStr(a.title) || !isStr(a.createdAt) || !(a.graduatedAt === undefined || isStr(a.graduatedAt))) continue;
+    const days = Array.isArray(a.days) ? [...new Set(a.days.filter((d): d is string => isStr(d) && DAY_RE.test(d)))].sort() : [];
+    const avoid: Avoid = { id: a.id, title: a.title, createdAt: a.createdAt, days };
+    if (isStr(a.graduatedAt)) avoid.graduatedAt = a.graduatedAt;
+    out.push(avoid);
+  }
+  return out;
 }
 
 /** テーマは1件ずつ確かめ、形の変なものだけ捨てる。分野ごとに先頭3件まで（テーマのせいでほかのデータを失わないため） */
@@ -170,6 +197,7 @@ function parseState(raw: string): AppState | null {
     items,
     logs: s.logs.map(dropBadMinutes),
     themes: sanitizeThemes(s.themes),
+    avoids: sanitizeAvoids(s.avoids),
     prefs: sanitizePrefs(s.prefs, items),
   };
 }
@@ -359,6 +387,44 @@ export function createStore(
         case 'setThemes': {
           undoSnapshot = null;
           commit({ ...state, themes: setAreaThemes(state.themes, action.area, action.texts, newId) });
+          return;
+        }
+        case 'addAvoid': {
+          const avoids = addAvoid(state.avoids, action.title, now(), newId());
+          if (avoids.length === state.avoids.length) return;
+          undoSnapshot = null;
+          commit({ ...state, avoids });
+          return;
+        }
+        case 'toggleAvoidDay': {
+          if (!state.avoids.some((a) => a.id === action.avoidId)) return;
+          // もう一度押せば戻るので、元に戻す先は持たない
+          undoSnapshot = null;
+          commit({ ...state, avoids: toggleAvoidDay(state.avoids, action.avoidId, logicalDay(now(), state.prefs.dayStartHour)) });
+          return;
+        }
+        case 'graduateAvoid': {
+          if (!state.avoids.some((a) => a.id === action.avoidId)) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, avoids: graduateAvoid(state.avoids, action.avoidId, now()) });
+          return;
+        }
+        case 'restoreAvoid': {
+          if (!state.avoids.some((a) => a.id === action.avoidId)) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, avoids: restoreAvoid(state.avoids, action.avoidId) });
+          return;
+        }
+        case 'editAvoid': {
+          if (action.title.trim() === '' || !state.avoids.some((a) => a.id === action.avoidId)) return;
+          undoSnapshot = null;
+          commit({ ...state, avoids: editAvoid(state.avoids, action.avoidId, action.title) });
+          return;
+        }
+        case 'deleteAvoid': {
+          if (!state.avoids.some((a) => a.id === action.avoidId)) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, avoids: deleteAvoid(state.avoids, action.avoidId) });
           return;
         }
         case 'setPrefs': {

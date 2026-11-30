@@ -22,6 +22,9 @@ export const icons = {
   back: (s = 18) => svg(s, '<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   /** 編集（鉛筆） */
   pencil: (s = 16) => svg(s, '<path d="M15.5 5.5l3 3L9 18H6v-3z" stroke-width="1.8"/><path d="M13.5 7.5l3 3" stroke-width="1.8"/>'),
+  // ---- 段階4-2 ----
+  /** やらないこと（丸に斜線） */
+  avoid: (s = 14) => svg(s, '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>'),
   chevron: (s = 16) => svg(s, '<path d="M9 6l6 6-6 6"/>'),
   /** Safari の共有ボタン（四角から上向きの矢印） */
   share: (s = 18) => svg(s, '<path d="M12 3.5v11M8 7l4-3.5L16 7M7 10.5H5.5v9.5h13v-9.5H17" stroke-width="1.8"/>'),

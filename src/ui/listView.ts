@@ -44,13 +44,15 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
   const openLater = new Set<string>();
 
   // テーマの1行（src/ui/themeBar.ts）はタブの上の theme-slot に入る
+  // やらないことの一覧（src/ui/avoidView.ts）は avoid-slot に入る。そのタブではフィルタなどと一覧を隠す（要件 A-2）
   root.innerHTML = `
     <div class="theme-slot"></div>
     <div class="tabs" role="tablist" aria-label="分野"></div>
     <div class="filters"></div>
     <div class="dayrow"></div>
     <div class="tagbar"></div>
-    <div class="list"></div>`;
+    <div class="list"></div>
+    <div class="avoid-slot" hidden></div>`;
   const tabsEl = root.querySelector('.tabs') as HTMLElement;
   const filtersEl = root.querySelector('.filters') as HTMLElement;
   const dayrowEl = root.querySelector('.dayrow') as HTMLElement;
@@ -178,11 +180,12 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       ['all', 'tab-all', 'al', 'すべて'],
       ['work', 'tab-work', 'wk', '仕事・学校'],
       ['private', 'tab-private', 'pv', 'プライベート'],
+      ['avoid', 'tab-avoid', 'av', 'やらないこと'],
     ];
     tabsEl.style.setProperty('--on-line', p.area === 'work' ? 'var(--work-solid)' : p.area === 'private' ? 'var(--priv-solid)' : 'var(--ink)');
     tabsEl.innerHTML = tabs
       .map(([area, id, cls, label]) => {
-        const icon = area === 'work' ? icons.bag() : area === 'private' ? icons.home() : '';
+        const icon = area === 'work' ? icons.bag() : area === 'private' ? icons.home() : area === 'avoid' ? icons.avoid() : '';
         return `<button type="button" role="tab" class="${cls}" data-area="${area}" data-testid="${id}" aria-selected="${p.area === area}">${icon}${label}</button>`;
       })
       .join('');
@@ -232,8 +235,9 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   function renderList(state: AppState, now: Date) {
     const p = state.prefs;
+    if (p.area === 'avoid') return; // やらないことは avoidView が描く
     const today = todayKind(now, p.dayStartHour, p.offDay);
-    const sections = queryItems(state.items, { ...p, tag: tagFilter, today });
+    const sections = queryItems(state.items, { ...p, area: p.area, tag: tagFilter, today });
     const total = sections.reduce((n, s) => n + s.items.length + s.later.length, 0);
     const rows = (list: Item[]) => list.map((i) => rowHtml(i, showArea, now, p.dayStartHour)).join('');
     /** 区分のいちばん下に、今日に合わない項目を畳んで出す（要件 W-3） */
@@ -289,6 +293,12 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       current = state;
       lastNow = now;
       renderTabs(state.prefs);
+      // やらないことのタブでは、時間フィルタ・今週やった・今日は休み・タグの絞り込み・やりたいことの一覧を隠す（要件 A-2）
+      const avoid = state.prefs.area === 'avoid';
+      filtersEl.hidden = avoid;
+      dayrowEl.hidden = avoid;
+      tagbarEl.hidden = avoid;
+      listEl.hidden = avoid;
       renderFilters(state, now);
       renderDayrow(state.prefs, now);
       renderTagbar();

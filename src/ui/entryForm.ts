@@ -8,6 +8,8 @@ import { createTagEditor } from './tagEditor';
 
 export interface EntryHandlers {
   add(input: { title: string; area: Area; size: Size; tags: string[]; url?: string; minutes?: number }): void;
+  /** やらないことのタブで登録したとき（要件 A-2。タイトルだけ） */
+  addAvoid(title: string): void;
   setPrefs(patch: Partial<Prefs>): void;
   suggestTags(area: Area, query: string, chosen: string[]): string[];
   openBulk(area: Area, size: Size): void;
@@ -69,8 +71,11 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   const more = root.querySelector('.more') as HTMLElement;
   const moreBtn = root.querySelector('[data-testid="entry-more"]') as HTMLButtonElement;
   const minutesRow = root.querySelector('[data-testid="entry-minutes"]') as HTMLElement;
+  const row2 = root.querySelector('.r2') as HTMLElement;
+  /** やらないことのタブか（タイトルだけを登録する） */
+  const avoidMode = () => state?.prefs.area === 'avoid';
 
-  const targetArea = (): Area => (state && state.prefs.area !== 'all' ? state.prefs.area : area);
+  const targetArea = (): Area => (state && (state.prefs.area === 'work' || state.prefs.area === 'private') ? state.prefs.area : area);
   const tagEditor = createTagEditor(root.querySelector('.tags-slot') as HTMLElement, 'entry', (q, chosen) =>
     handlers.suggestTags(targetArea(), q, chosen),
   );
@@ -102,6 +107,14 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
 
   const submit = () => {
     if (!state) return;
+    if (avoidMode()) {
+      // やらないことはタイトルだけ。URL を分けたりはしない
+      if (input.value.trim() === '') return;
+      handlers.addAvoid(input.value);
+      input.value = '';
+      input.focus();
+      return;
+    }
     const typedUrl = urlInput.value.trim();
     if (input.value.trim() === '' && typedUrl === '') return;
     // URL欄に書いてあれば、タイトルはそのまま使う（タイトルの中のURLを捨てないため）。
@@ -130,6 +143,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     return dt.getData('text/uri-list').split(/\r?\n/).find((l) => l.trim() !== '' && !l.startsWith('#')) ?? '';
   };
   input.addEventListener('paste', (e) => {
+    if (avoidMode()) return; // やらないことのタブでは、貼り付けた文字をそのまま入れる
     const split = splitTitleAndUrl(pastedText(e.clipboardData));
     if (!split.url || urlInput.value.trim() !== '') return;
     e.preventDefault();
@@ -170,8 +184,9 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
       handlers.notify('コピーした文字がありません');
       return;
     }
-    // 打ちかけのタイトルは消さず、URL 以外の文字だけをカーソルの位置に入れる
-    const split = splitTitleAndUrl(text);
+    // 打ちかけのタイトルは消さず、URL 以外の文字だけをカーソルの位置に入れる。
+    // やらないことのタブはタイトルだけなので、URL も分けずにそのまま入れる（要件 A-2）
+    const split = avoidMode() ? { title: text.trim(), url: undefined } : splitTitleAndUrl(text);
     const rest = split.url && split.title === split.url ? '' : split.title;
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
@@ -196,7 +211,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   input.addEventListener('input', (e) => {
     const before = beforePaste;
     beforePaste = null;
-    if ((e as InputEvent).inputType !== 'insertFromPaste' || urlInput.value.trim() !== '') return;
+    if ((e as InputEvent).inputType !== 'insertFromPaste' || urlInput.value.trim() !== '' || avoidMode()) return;
     // beforeinput が届かなかったとき（古いブラウザ）は、どこが貼り付けた部分か分からないので欄の全文から分ける
     const b = before ?? { value: '', start: 0, end: 0 };
     const tailLen = b.value.length - b.end;
@@ -274,6 +289,18 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
       dock.hidden = !next.prefs.dockOpen;
       fab.hidden = next.prefs.dockOpen;
       areaGroup.hidden = next.prefs.area !== 'all';
+      // やらないことのタブでは、時間区分・＋詳細・まとめて登録・分野を隠し、タイトルだけにする（要件 A-2）
+      const avoid = next.prefs.area === 'avoid';
+      row2.hidden = avoid;
+      if (avoid) {
+        areaGroup.hidden = true;
+        more.hidden = true;
+      } else if (tabChanged && moreBtn.getAttribute('aria-expanded') === 'true') {
+        more.hidden = false; // 「＋詳細」を開いていたら、やらないことのタブから戻ったときに開き直す
+      }
+      input.placeholder = avoid ? 'やめたいことを書く' : 'やりたいことを書く';
+      fab.setAttribute('aria-label', avoid ? 'やめたいことを追加' : 'やりたいことを追加');
+      input.setAttribute('aria-label', avoid ? 'やめたいこと' : 'やりたいこと');
       paintToggles();
       if (tabChanged) tagEditor.refresh();
     },

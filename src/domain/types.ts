@@ -34,6 +34,17 @@ export interface Theme {
   text: string;
 }
 
+/** やらないこと（要件 A-1〜A-8）。分野・時間区分は持たない */
+export interface Avoid {
+  id: string;
+  title: string;
+  createdAt: string;
+  /** 卒業した日時。あれば一覧から外す（要件 A-4） */
+  graduatedAt?: string;
+  /** やらなかった日（1日の始まりで区切った 'YYYY-MM-DD'。昇順）。やってしまった日は記録しない（要件 A-6） */
+  days: string[];
+}
+
 export interface Log {
   id: string;
   itemId: string;
@@ -47,7 +58,8 @@ export interface Log {
 }
 
 export interface Prefs {
-  area: 'all' | Area;
+  /** 表示中のタブ。'avoid' は「やらないこと」（要件 A-1） */
+  area: 'all' | Area | 'avoid';
   sizeFilter: 'all' | Size;
   sort: 'size' | 'created';
   /** 「すべて」タブで登録するときの分野の初期値 */
@@ -78,5 +90,7 @@ export interface AppState {
   logs: Log[];
   /** 古いデータに無いときは [] */
   themes: Theme[];
+  /** やらないこと。古いデータに無いときは [] */
+  avoids: Avoid[];
   prefs: Prefs;
 }

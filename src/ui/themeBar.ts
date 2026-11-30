@@ -37,6 +37,12 @@ export function createThemeBar(root: HTMLElement, behind: HTMLElement, handlers:
   return {
     render(state: AppState) {
       current = state;
+      // やらないことのタブでは出さない（テーマは分野ごとのもののため）
+      root.hidden = state.prefs.area === 'avoid';
+      if (state.prefs.area === 'avoid') {
+        root.innerHTML = '';
+        return;
+      }
       const list = themesFor(state.themes, state.prefs.area);
       if (list.length === 0) {
         root.innerHTML = `<button type="button" class="theme-add" data-testid="theme-add">＋ テーマを書く</button>`;
@@ -60,7 +66,7 @@ export function createThemeBar(root: HTMLElement, behind: HTMLElement, handlers:
 /** テーマを書くシート。「すべて」タブでは両方の分野、分野のタブではその分野の欄だけ。空欄はテーマなし */
 function openThemeSheet(state: AppState, behind: HTMLElement, handlers: ThemeBarHandlers): void {
   behind.inert = true;
-  const areas: Area[] = state.prefs.area === 'all' ? ['work', 'private'] : [state.prefs.area];
+  const areas: Area[] = state.prefs.area === 'work' || state.prefs.area === 'private' ? [state.prefs.area] : ['work', 'private'];
   const shade = document.createElement('div');
   shade.className = 'shade';
   const sheet = document.createElement('div');

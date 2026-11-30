@@ -16,6 +16,7 @@ import { openSettings } from './ui/settingsView';
 import { openHistory, type HistoryView } from './ui/historyView';
 import { openInstallGuide } from './ui/installGuide';
 import { createThemeBar } from './ui/themeBar';
+import { createAvoidView } from './ui/avoidView';
 import { icons } from './ui/icons';
 
 /** Android などでブラウザがインストールを許したときに届くイベント（型が標準に無いため最小限を書く） */
@@ -86,8 +87,28 @@ if (app) {
     setThemes: (area, texts) => store.dispatch({ type: 'setThemes', area, texts }),
   });
 
+  // ---- 段階4-2：やらないこと（やらないことのタブのときだけ、一覧の所に出す） ----
+  const avoidView = createAvoidView(app.querySelector('.avoid-slot') as HTMLElement, app, {
+    toggle: (a) => store.dispatch({ type: 'toggleAvoidDay', avoidId: a.id }),
+    graduate: (a) => {
+      store.dispatch({ type: 'graduateAvoid', avoidId: a.id });
+      toast.show(`「${a.title}」を卒業しました。よく続けましたね`, () => store.undo());
+    },
+    restore: (a) => {
+      store.dispatch({ type: 'restoreAvoid', avoidId: a.id });
+      toast.show(`「${a.title}」を一覧に戻しました`, () => store.undo());
+    },
+    edit: (a, title) => store.dispatch({ type: 'editAvoid', avoidId: a.id, title }),
+    remove: (a) => {
+      store.dispatch({ type: 'deleteAvoid', avoidId: a.id });
+      toast.show(`「${a.title}」を削除しました`, () => store.undo());
+    },
+    onOpenSheet: () => toast.hide(),
+  });
+
   const entry = createEntryForm(app.querySelector('.entry') as HTMLElement, {
     add: (input) => store.dispatch({ type: 'add', ...input }),
+    addAvoid: (title) => store.dispatch({ type: 'addAvoid', title }),
     setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
     suggestTags: tagSuggest,
     openBulk: (area, size) => {
@@ -95,7 +116,7 @@ if (app) {
       const state = store.getState();
       openBulkForm(app, {
         items: state.items,
-        tab: state.prefs.area,
+        tab: state.prefs.area === 'avoid' ? 'all' : state.prefs.area,
         area,
         size,
         onSubmit: (entries, a, s, skipped) => {
@@ -200,6 +221,7 @@ if (app) {
     const now = new Date();
     list.render(state, now);
     themeBar.render(state);
+    avoidView.render(state, now);
     entry.render(state);
     // 振り返りを開いているあいだも、記録の削除・元に戻すなどで描き直す
     historyView?.render(state, now);
@@ -216,6 +238,8 @@ if (app) {
   const shared = parseShareParams(location.search);
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   if (shared) {
+    // 共有で届いたものは、やりたいこととして入れる（やらないことのタブなら「すべて」に切り替える）
+    if (store.getState().prefs.area === 'avoid') store.dispatch({ type: 'setPrefs', patch: { area: 'all' } });
     entry.prefill(shared.title, shared.url);
   } else if (
     !store.getState().prefs.installGuideDone &&

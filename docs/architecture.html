@@ -88,6 +88,7 @@ flowchart LR
     Detail["詳細（編集・削除）&lt;br/&gt;src/ui/detailView.ts"]
     History["履歴&lt;br/&gt;src/ui/historyView.ts"]
     ThemeBar["テーマの1行・テーマを書くシート&lt;br/&gt;src/ui/themeBar.ts"]
+    AvoidV["やらないことの一覧・シート&lt;br/&gt;src/ui/avoidView.ts"]
     Settings["設定&lt;br/&gt;src/ui/settingsView.ts"]
     Tutorial["チュートリアル&lt;br/&gt;src/ui/tutorial.ts"]
     Install["ホーム画面追加ガイド&lt;br/&gt;src/ui/installGuide.ts"]
@@ -100,6 +101,8 @@ flowchart LR
   Store -->|"AppState"| List
   Store -->|"AppState"| History
   Store -->|"AppState"| ThemeBar
+  Store -->|"AppState"| AvoidV
+  AvoidV -->|"今日の印・卒業・戻す・名前の変更・削除"| Store
   Store -->|"AppState"| Settings
   Store -->|"通知 {文言, 元に戻す}"| Toast
 
@@ -132,6 +135,7 @@ flowchart LR
     Bulk["src/ui/bulkForm.ts"]
     History["src/ui/historyView.ts"]
     ThemeBarC["src/ui/themeBar.ts"]
+    AvoidC["src/ui/avoidView.ts"]
     Main["src/main.ts"]
   end
 
@@ -150,6 +154,7 @@ flowchart LR
     ShareText["今日やったことのシェア文&lt;br/&gt;shareText.ts"]
     Day["日付（1日の始まり・週の始まり）&lt;br/&gt;day.ts"]
     DayKind["今日は平日か休日か（土日・今日は休み）&lt;br/&gt;dayKind.ts"]
+    AvoidsD["やらないこと（追加・今日の印・卒業・今週の日数）&lt;br/&gt;avoids.ts"]
   end
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
@@ -175,6 +180,9 @@ flowchart LR
   Stats --> Day
   ShareText --> Day
   DayKind --> Day
+  Store -->|"avoids + 入力 + 今日の日付"| AvoidsD -->|"新しい avoids"| Store
+  AvoidC -->|"avoid + 現在時刻 + 区切りの設定"| AvoidsD -->|"今日の印があるか・今週の日数"| AvoidC
+  AvoidsD --> Day
   Logs --> Day
 </pre>
 </div>
@@ -185,6 +193,7 @@ flowchart LR
   items: Item[];
   logs: Log[];
   themes: Theme[];
+  avoids: Avoid[];                 // やらないこと（段階4-2。13章）
   visit: Visit;
   prefs: Prefs;
 };
@@ -202,6 +211,14 @@ type Item = {
   lastDoneAt?: string;
   lastCompleteKind?: 'once' | 'repeat';
   when: 'any' | 'weekday' | 'holiday'; // いつやるか（初期値 any。詳細画面で設定）
+};
+
+type Avoid = {                     // やらないこと（段階4-2。A-1〜A-8）。分野・時間区分は持たない
+  id: string;
+  title: string;
+  createdAt: string;
+  graduatedAt?: string;            // 卒業した日時。あれば一覧から外し「卒業したこと」に出す
+  days: string[];                  // やらなかった日（1日の始まりで区切った 'YYYY-MM-DD'）。やってしまった日は記録しない
 };
 
 type Log = {
@@ -225,7 +242,7 @@ type Visit = {
 };
 
 type Prefs = {
-  area: 'all' | 'work' | 'private';     // 前回のタブ
+  area: 'all' | 'work' | 'private' | 'avoid'; // 前回のタブ（avoid＝やらないこと。段階4-2）
   sizeFilter: 'all' | 'short' | 'long'; // 前回の時間フィルタ
   sort: 'size' | 'created';             // 前回の並び順
   lastArea: 'work' | 'private';         // 「すべて」タブで登録するときの初期値
@@ -807,13 +824,8 @@ Item.when   // 段階1から 'any' で保存している。編集画面で 'week
 </table>
 <p>要注意領域：なし（保存データに項目が増えるだけで、古いデータは補って読む。削除・外部への通信・ライブラリの追加・公開はなし）。<b>AppState に themes を足すため、状態を丸ごと比べている既存テスト（store.test.ts の初期状態など）の期待値に <code>themes: []</code> などを書き足す（2026-11-30 の A で承認）。</b>テーマ（themeBar・themes.ts）と平日・休日（dayKind・listQuery・detailView）は、互いに独立して進められる。</p>
 
-<h3>4-2 やらないこと（大まかな方針。4-1 のあとで詳しく設計する）</h3>
-<ul>
-<li>タブに「やらないこと」を足す（A-1）。分野・時間区分は持たず、時間フィルタを隠す（A-2）。「すべて」タブには出さない（A-7）。</li>
-<li>保存データは項目とは別の <code>avoids</code>（タイトル・登録日・卒業したか・やらなかった日の一覧）。</li>
-<li>「今日はやらなかった」のチェックは、その日のうちならいつでも付け外しできる。次の日の区切りで自動で外れる（A-3。日付で持つので書き換えは要らない）。</li>
-<li>「卒業」でリストから外す（A-4）。色は使わず墨色と専用のアイコン（A-5）。数えるのは「やらなかった日」だけ（A-6）。積み上げ時間には入れない（A-8）。</li>
-</ul>
+<h3>4-2 やらないこと</h3>
+<p>13章で設計する。</p>
 
 <h2 id="recent-tags">12. タグの候補に、最近使ったタグを出す（実装済み 2026-11-30。決めごとはすべて案1）</h2>
 <p>2026-11-30 のユーザーの依頼：「デフォルト（プリセット）に無いタグを登録したら、タグの候補に追加したい。全部出すと見づらいので、直近の数個とデフォルトを出す」。要件 E-5 の変更。<b>太枠</b>は今回変える箱。</p>
@@ -876,6 +888,92 @@ flowchart TD
 <tr><td>7</td><td>iPhone 実機：候補が11個のとき、入力欄が高くなりすぎないか</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
 </table>
 <p>要注意領域：なし（保存データに設定が1つ増えるだけで、古いデータは補って読む。削除・外部への通信・ライブラリの追加・公開はなし）。<b>文字が空のときの候補の並びが変わるので、既存テスト tests/tags.test.ts の2件（「使ったタグをよく使う順、そのあとにその分野のプリセット」と「すでに付けたタグは候補に出さない」）の期待値を新しい並びに書き換える必要がある（承認が要る）。また prefs に recentTags が増えるので、段階4-1と同じく、状態を丸ごと比べている既存テストの期待値に <code>recentTags</code> の初期値を書き足す（どちらも 2026-11-30 に承認）。</b>独立して進められる作業は無い（小さい変更のため）。</p>
+
+<h2 id="stage4-2">13. 段階4-2 やらないこと（実装済み 2026-11-30。決めごとはすべて案1）</h2>
+<p>要件 2.7 の A-1〜A-8（A-9 の「昨日は二度寝しなかった？」は段階5のあいさつと一緒に作る）。<b>太枠</b>は新しく作る箱か、今回変える箱。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>タブの右端に「⊘ やらないこと」が増える。押すと、やめたいこと（例：間食、二度寝）の一覧になる。このタブでは、テーマの1行・時間フィルタ・「今週やった」・「今日は休み」は出さない。「すべて」タブには混ぜない。</li>
+<li>行の左の四角を押すと「今日はやらなかった」の印が付く（もう一度押すと外れる）。次の日の「1日の始まり」で自動で外れる。行には小さく「今週 3日」と、やらなかった日だけを数えて出す。やってしまった日は何も記録しない。</li>
+<li>行を押すと下からシートが出て、「卒業」（もう登録しておかなくても大丈夫。一覧から外す）と「編集する」（名前の変更・削除）を選べる。</li>
+<li>入力欄は、このタブではタイトルだけ（5分／時間あり・分野・＋詳細・まとめて登録を隠す）。空欄には「やめたいことを書く」。</li>
+<li>色は使わず、墨色と専用のアイコン（⊘）で示す。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（avoids を追加。古いデータは空で補う）&lt;br/&gt;src/state/store.ts"]
+  List["一覧・タブ（タブを4つに。やらないことのタブではフィルタなどと一覧を隠し、avoid-slot を空ける）&lt;br/&gt;src/ui/listView.ts"]
+  AvoidV["やらないことの一覧・行のシート・編集シート（新）&lt;br/&gt;src/ui/avoidView.ts"]
+  Avoids["やらないことの追加・今日の印・卒業・戻す・編集・削除・今週の日数（新）&lt;br/&gt;src/domain/avoids.ts"]
+  Day["日付（1日の始まり・週の始まり）&lt;br/&gt;src/domain/day.ts"]
+  Form["入力欄（やらないことのタブではタイトルだけ）&lt;br/&gt;src/ui/entryForm.ts"]
+  Theme["テーマの1行（やらないことのタブでは出さない）&lt;br/&gt;src/ui/themeBar.ts"]
+  Hist["振り返り（変えない。やらないことは入れない）&lt;br/&gt;src/ui/historyView.ts"]
+
+  Main -->|"state"| List
+  Main -->|"state + now（やらないことのタブのときだけ描く）"| AvoidV
+  AvoidV -->|"toggleAvoidDay・graduateAvoid・restoreAvoid・editAvoid・deleteAvoid"| Main
+  Form -->|"addAvoid {title}"| Main
+  Main -->|"dispatch"| Store
+  Store -->|"avoids + 入力 + 今日の日付"| Avoids
+  Avoids -->|"新しい avoids"| Store
+  AvoidV -->|"avoid + now"| Avoids
+  Avoids -->|"今週やらなかった日数"| AvoidV
+  Avoids -->|"区切りの時刻で分けた今日・週の始まり"| Day
+  Main -->|"state（area が avoid なら隠す）"| Theme
+  Main -->|"state"| Hist
+
+  classDef newbox stroke-width:3px
+  class Store,List,AvoidV,Avoids,Form,Theme newbox
+</pre>
+</div>
+
+<h3>保存データの変わる所</h3>
+<pre><code>AppState に  avoids: Avoid[]                 // 古いデータに無いときは []
+Avoid      = {
+  id: string;
+  title: string;
+  createdAt: string;
+  graduatedAt?: string;                      // 卒業した日時。あれば一覧から外す
+  days: string[];                            // やらなかった日（1日の始まりで区切った 'YYYY-MM-DD'）。やってしまった日は記録しない
+}
+Prefs.area  'all' | 'work' | 'private' に 'avoid' を足す（前回のタブとして覚える）</code></pre>
+
+<h3>主な決めごと</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>タブの文字（A-1）</td><td><b>【決定：案1】</b>4つとも文字を少し小さく（13.5px → 12.5px）して、アイコン付きのまま並べる。360px 幅でも1行に収まるのを確かめた</td></tr>
+<tr><td>卒業したもの（A-4）</td><td><b>【決定：案1】</b>一覧のいちばん下に「卒業したこと（N）」として畳んで残し、開くと「戻す」で一覧に戻せる（卒業は「やめられた」という記録なので残す）。開いたかどうかは記録しない</td></tr>
+<tr><td>行に出す数（A-6）</td><td><b>【決定：案1】</b>「今週 N日」だけ（週の始まりは設定に従う）</td></tr>
+<tr><td>振り返りの画面</td><td><b>【決定：案1】</b>4-2 では出さない（積み上げ時間・今週やった数にも入れない。A-6・A-8。開いた翌朝に聞く A-9 は段階5）。シェアする・しないの項目ごとの設定（S-8。やらないことは初期値で「しない」）はシェア機能のときに作る</td></tr>
+<tr><td>今日の印（A-3）</td><td>行の左の四角を押すたびに付け外しする（シートは出さない。押し間違えてもすぐ戻せるため）。日付で持つので、次の日になれば何もしなくても外れて見える。付けた印は元に戻すトーストを出さない（もう一度押せば戻るため）</td></tr>
+<tr><td>行を押したとき</td><td>シート：「卒業」（もう登録しておかなくても大丈夫）／「編集する」（名前の変更と「この項目を削除」）／やめる。卒業と削除は元に戻す付きのトースト</td></tr>
+<tr><td>見た目（A-5）</td><td>行は墨色の左の線と白い背景（分野の色を使わない）。印を付けた四角は墨色で塗り、白いチェック。タブは「すべて」と同じ墨色で、アイコンは ⊘</td></tr>
+<tr><td>入力欄</td><td>このタブではタイトルと「追加」だけ。登録した後もこのタブのまま。共有から開いたとき（URL 付き）は、やりたいことの入力として扱う（やらないことのタブなら「すべて」に切り替える）</td></tr>
+<tr><td>スワイプ</td><td>やらないことの行ではしない（完了・またやるが無いため）</td></tr>
+<tr><td>保存データ</td><td>avoids を足す。古いデータは [] で補って読む。形の変なものはそれだけ捨てる。days の変な日付は捨てる。version は変えない</td></tr>
+<tr><td>レビューで直した点</td><td>① このタブで 📋 を押したときも、URL を分けずタイトル欄にそのまま入れる（見えない URL 欄に残らないように）。② 行の名前の部分をボタンにして、キーボードでもシート（卒業・編集）を開けるようにした。③ 右下の＋ボタンの読み上げ名を「やめたいことを追加」にする。e2e/avoids-review.spec.ts</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>守りたいこと</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>やらないことの追加（前後の空白を取る・空は登録しない）・今日の印の付け外し・卒業・戻す・名前の変更・削除。受け取った配列は変えない</td><td>A-2〜A-4</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>今日の印は「1日の始まり」で区切った日に付く（4時区切りなら3:59は前の日）。次の日は印が無い状態に見える</td><td>A-3・N-9</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>「今週 N日」：週の始まり・1日の始まりの設定に従う。先週の日は数えない</td><td>A-6・N-9</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>古いデータ（avoids が無い・変な値・変な日付）は [] や捨てて読み、ほかのデータはそのまま。prefs.area='avoid' も読める</td><td>データ互換</td><td>高</td><td>単体</td></tr>
+<tr><td>5</td><td>やらないことは、今週やった数・積み上げ時間・振り返りに入らない</td><td>A-6・A-8</td><td>中</td><td>単体</td></tr>
+<tr><td>6</td><td>やらないことのタブ：テーマの1行・時間フィルタ・今日は休みが出ない。入力欄はタイトルだけ。登録すると一覧に出て、「すべて」タブには出ない</td><td>A-1・A-2・A-7</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>四角を押すと印が付き「今週 1日」、もう一度押すと外れる。読み直しても残る。翌日（時刻を進める）は印が外れ、「今週 1日」は残る</td><td>A-3・A-6</td><td>高</td><td>E2E</td></tr>
+<tr><td>8</td><td>卒業すると一覧から外れ（決めごとによる表示）、元に戻せる。編集で名前を変える・削除して元に戻す</td><td>A-4</td><td>中</td><td>E2E</td></tr>
+<tr><td>9</td><td>書いた文字は HTML として解釈されない</td><td>安全</td><td>中</td><td>E2E</td></tr>
+<tr><td>10</td><td>iPhone 実機：タブ4つの文字の読みやすさ、四角の押しやすさ、墨色の見た目</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p>要注意領域：<b>あり</b>。やらないことの「削除」（利用者のデータの削除）。項目の削除と同じく、1件ずつ・元に戻す付きのトーストにする。外部への通信・ライブラリの追加・公開はなし。<b>AppState に avoids を足すため、状態を丸ごと比べている既存テスト（store.test.ts の初期状態・#5 など）の期待値に <code>avoids: []</code> を書き足す（2026-11-30 の A で承認）。</b>domain（avoids.ts）と画面（avoidView.ts）は同じ箱の入出力でつながるので、順に作る。</p>
 
 </main>
 </div>
