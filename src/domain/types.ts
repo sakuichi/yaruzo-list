@@ -14,6 +14,8 @@ export interface Item {
   title: string;
   tags: string[];
   url?: string;
+  /** メモ（複数行・任意。要件 E-15）。編集画面だけで書ける。空なら持たない */
+  memo?: string;
   area: Area;
   size: Size;
   /** 時間ありの所要時間（分。要件 E-14）。無ければ60分。5分の項目は持たない */

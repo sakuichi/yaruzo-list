@@ -207,6 +207,7 @@ type Item = {
   title: string;
   tags: string[];                  // 3つまで
   url?: string;
+  memo?: string;                   // メモ（複数行・任意。編集画面だけで書く。E-15。18章）
   area: 'work' | 'private';
   size: 'short' | 'long';          // short=5分 / long=時間あり
   minutes?: number;                // 時間ありの所要時間（分。15〜180から選ぶ）。無ければ60。5分の項目は持たない（E-14）
@@ -1076,6 +1077,193 @@ flowchart TD
 <tr><td>入力欄の下の空白</td><td>キーボードが出ているあいだは、ホームバー分の空白を詰める（入力欄に kb-open を付ける）</td></tr>
 <tr><td>テスト</td><td>tests/keyboard.test.ts（キーボードは出せないので、見えている範囲を作り物にして真似る）。最終確認は iPhone 実機（公開して確認）</td></tr>
 </table>
+
+<h2 id="stage6">16. 段階6 チュートリアル（2026-12-01 承認・実装中。決めごとはすべて案1）</h2>
+<p>要件 5章の O-3〜O-5（O-1・O-2 のホーム画面追加の案内は段階2で作り済み）。ワイヤーの「4-2・4-3 チュートリアル」。<b>太枠</b>は新しく作る箱か、今回変える箱。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>初めて開くと、画面いっぱいに「1 / 3　はじめまして。仕事・学校とプライベート、どちらをメインで使いますか？［仕事・学校］［プライベート］［両方］」が出る。選んだ分野が最初に開くタブになる。</li>
+<li>2 / 3 で「長い目で大事にしたいテーマがあれば」を1つ書ける（空でも次へ進める）。</li>
+<li>3 / 3 で「まずは『5分あったらやりたいこと』を1つ書いてみましょう（例：机の上を片付ける）」。［登録してはじめる］で一覧へ。「たくさんある？ → まとめて書く」でまとめて登録の画面に切り替えられる。</li>
+<li>どの段にも「スキップ」があり、その段を飛ばせる。下に「🔒 データはこの端末の中だけに保存されます」。</li>
+<li>登録して一覧に戻ると、その項目の □ に「やったらここをタップ」の吹き出しが1回だけ出る。</li>
+<li>設定画面に「チュートリアルをもう一度見る」を足す。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["エントリ（起動時に、案内・チュートリアル・あいさつの帯のどれを出すか決める）&lt;br/&gt;src/main.ts"]
+  Onb["最初に出すものの判定（共有から開いた・iPhone の Safari・チュートリアル済みか）（新）&lt;br/&gt;src/domain/onboarding.ts"]
+  Tut["チュートリアル 3ステップ（新）&lt;br/&gt;src/ui/tutorial.ts"]
+  Guide["ホーム画面追加の案内（閉じたあとにチュートリアルへ）&lt;br/&gt;src/ui/installGuide.ts"]
+  Bulk["まとめて登録（3/3 から切り替え）&lt;br/&gt;src/ui/bulkForm.ts"]
+  Hint["「やったらここをタップ」の吹き出し（新）&lt;br/&gt;src/ui/checkHint.ts"]
+  Settings["設定（「チュートリアルをもう一度見る」を足す）&lt;br/&gt;src/ui/settingsView.ts"]
+  Store["状態の保持・保存（tutorialDone・checkHintDone を追加）&lt;br/&gt;src/state/store.ts"]
+
+  Main -->|"共有から開いたか・端末の種類・prefs"| Onb
+  Onb -->|"'guide' | 'tutorial' | 'none'"| Main
+  Main -->|"開く"| Guide
+  Guide -->|"閉じた"| Main
+  Main -->|"開く"| Tut
+  Tut -->|"setPrefs {area, lastArea}・setThemes・add {title, 5分}・setPrefs {tutorialDone}"| Main
+  Tut -->|"まとめて書く"| Bulk
+  Main -->|"dispatch"| Store
+  Main -->|"登録した項目の □ の位置"| Hint
+  Hint -->|"setPrefs {checkHintDone}"| Main
+  Settings -->|"もう一度見る"| Main
+
+  classDef newbox stroke-width:3px
+  class Main,Onb,Tut,Guide,Hint,Settings,Store newbox
+</pre>
+</div>
+
+<h3>保存データの変わる所</h3>
+<pre><code>Prefs に  tutorialDone: boolean    // チュートリアルを終えたか（スキップを含む）。保存データが無い初回だけ false
+          checkHintDone: boolean   // 「やったらここをタップ」を出し終えたか
+// 保存データに tutorialDone・checkHintDone の欄が無い（この機能より前から使っている人の）データだけ、true で補って読む（今さらチュートリアルを出さないため）。
+// 保存データが無い初回は false で始まり、最初に保存するときに false がはっきり書き込まれる。
+// そのため、共有から初めて開いて登録した人も、次に開いたときにチュートリアルが出る（O-5）</code></pre>
+
+<h3>主な決めごと</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>出す順番（O-1・O-5）</td><td>共有から初めて開いたとき → 登録を優先し、チュートリアルは次に開いたとき。iPhone の Safari で初めて開いたとき → ホーム画面追加の案内が先、閉じたらチュートリアル。それ以外 → チュートリアル</td></tr>
+<tr><td>今使っている人</td><td>この機能より前から使っている人（保存データに tutorialDone の欄が無い人）には出さない（設定の「もう一度見る」からは見られる）</td></tr>
+<tr><td>初回のあいさつの帯との関係</td><td><b>【決定：案1】</b>チュートリアルを出す日は帯を出さない（チュートリアルの「はじめまして」と重なるため。開いた日の記録はする）</td></tr>
+<tr><td>「両方」を選んだときのテーマ（2/3）</td><td><b>【決定：案1】</b>テーマの欄は1つで、上に［仕事・学校／プライベート］の切り替え（初めは仕事・学校）</td></tr>
+<tr><td>3/3 で登録するもの</td><td>「5分あったら」の項目として、メインの分野に登録する（「両方」ならプライベート）。空欄で［登録してはじめる］は押せない（スキップは押せる）</td></tr>
+<tr><td>吹き出し（O-4）</td><td><b>【決定：案1】</b>□ を押すか、画面のどこかを押すと消え、二度と出ない</td></tr>
+<tr><td>スキップ</td><td>各段の「スキップ」はその段だけを飛ばす。3/3 のスキップでチュートリアルを終える（何も登録しない）。途中で閉じた（アプリを閉じた）ときは、次に開いたら最初から</td></tr>
+<tr><td>見た目</td><td>試作画面（ワイヤー 4-2・4-3）どおり、画面いっぱいの白い面に「1 / 3」、大きめの問いかけ、選ぶボタンは横いっぱい。色は分野の色だけ（N-11）</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>守りたいこと</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>最初に出すものの判定：共有から開いた → なし／iPhone の Safari で案内がまだ → 案内／チュートリアル済み → なし／それ以外 → チュートリアル</td><td>O-1・O-3・O-5</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>保存データ：初回は tutorialDone・checkHintDone が false。今使っている人の古いデータは true で読み、ほかのデータはそのまま</td><td>データ互換</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>1/3 で選んだ分野が最初に開くタブになり、読み直しても続く（「両方」は「すべて」）</td><td>O-3・N-10</td><td>高</td><td>E2E</td></tr>
+<tr><td>4</td><td>2/3 で書いたテーマがテーマの1行に出る。空なら何も足さない</td><td>O-3・T-1</td><td>中</td><td>E2E</td></tr>
+<tr><td>5</td><td>3/3 で書くと5分の項目として一覧に出て、□ に吹き出しが出る。押すと消え、読み直しても二度と出ない</td><td>O-3・O-4</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>どの段もスキップでき、3つともスキップすると何も足されずに一覧が出る。もう出ない</td><td>O-3</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>3/3 の「まとめて書く」でまとめて登録の画面に切り替わり、登録できる</td><td>O-3・B</td><td>中</td><td>E2E</td></tr>
+<tr><td>8</td><td>共有から初めて開いたときはチュートリアルを出さず、次に開いたときに出る。設定の「もう一度見る」で出る</td><td>O-5・O-3</td><td>中</td><td>E2E</td></tr>
+<tr><td>9</td><td>書いた文字は HTML として解釈されない</td><td>安全</td><td>中</td><td>E2E</td></tr>
+<tr><td>10</td><td>iPhone 実機：iPhone の Safari での案内 → チュートリアルの流れ、文字の大きさ、キーボードとの重なり</td><td>見た目</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p>要注意領域：なし（保存データに設定が2つ増えるだけで、古いデータは補って読む。削除・外部への通信・ライブラリの追加・公開はなし）。<b>次の2つのテストの変更は 2026-12-01 に承認（どちらも案1）。</b></p>
+<ol>
+<li><b>状態を丸ごと比べている既存テスト</b>（store.test.ts の初期状態・#5、fold.test.ts #7、store-2.test.ts #2、minutes.test.ts の3か所）の期待値に、tutorialDone・checkHintDone を書き足す（段階4・5と同じ種類の変更）。</li>
+<li><b>E2E の土台</b>：空のデータから始まる既存の E2E（33ファイルのうち17ファイル）は、初回にチュートリアルが画面をふさぐので、そのままでは動かない。<b>【決定：案1】</b>
+  案1：playwright.config.ts で、全テストの開始時に「チュートリアル済み」の印だけを入れておく（各テストの中身は変えない。チュートリアルのテストだけこの印を外す）。
+  案2：17ファイルそれぞれの最初に「スキップを3回押す」手順を足す（変更が多い）。
+  案3：チュートリアルを出すのは、別の条件（例：入力欄を初めて押したとき）にする（要件 O-3 の変更になる）。</li>
+</ol>
+
+<h2 id="theme-review">17. テーマの振り返り（2026-12-01 のユーザーのメモ。方向性は A に決定。A の設計は承認待ち）</h2>
+<p>メモ：「テーマに対しての振り返りが無い。ただ振り返りの入力を増やすと面倒になるだけなので、テーマを記録しておくだけでいいかもしれない」。今のテーマはレベル1（表示と編集だけ。T-3）で、書き換えると前のテーマは残らない。関係する要件：T-5（項目とテーマの紐づけ・実施回数。後回し）、T-6（期間・達成状態。後回し）。</p>
+<table>
+<tr><th>案</th><th>どうなるか</th><th>増える入力</th><th>良い点・気になる点</th></tr>
+<tr><td>A. テーマの歩みを残す（おすすめ）</td><td>テーマを書き換えたり消したりすると、前のテーマを「いつからいつまで」付きで残す。振り返りの画面の下に「テーマの歩み」として並ぶ（例：「後輩が頼れる存在になる　2026年11月〜2027年3月」）</td><td>なし</td><td>メモの「記録しておくだけ」に近い。あとから見返して「この時期はこれを大事にしていた」と分かる。T-6 の「期間」を、入力なしで自動で持つ形</td></tr>
+<tr><td>B. 月に1回のひとこと</td><td>月が変わって初めて開いたとき、振り返りに「先月のテーマ、どうでしたか？」と任意の1行メモ欄を出す（書かなくてもよい）</td><td>月に1回・任意</td><td>気持ちを残せる。ただ、出るたびに「書かなきゃ」と感じると負担になる</td></tr>
+<tr><td>C. 項目にテーマを付ける（T-5）</td><td>項目の編集画面でテーマを選べる。振り返りに「このテーマに向けて、今月 N 件やった」と出る</td><td>項目ごとに任意で1つ</td><td>テーマに向けて動けているかが数で見える。設定する手間が増える</td></tr>
+</table>
+<p>進め方の案：まず A（入力が増えない）を作り、使ってみて物足りなければ C を足す。B は負担になりやすいので、入れるなら最後。</p>
+<p><b>2026-12-01：ユーザーが「いったん A」に決定。</b>以下は A の設計（承認待ち：既存テストの書き足しの承認が要るため、作るのは承認のあと）。</p>
+
+<h3>A の完成イメージ</h3>
+<ul>
+<li>テーマを書き換えたり消したりすると、前のテーマが「いつからいつまで」付きで残る。入力は増えない。</li>
+<li>振り返りの画面のいちばん下に「テーマの歩み」。新しい順に「後輩が頼れる存在になる　2026年11月30日〜2027年3月2日」のように並ぶ。今のテーマは「〜今」。</li>
+<li>この機能より前から書いてあったテーマは、いつからか分からないので「〜2027年3月2日」のように終わりだけ出す。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  ThemeBar["テーマを書くシート（変えない）&lt;br/&gt;src/ui/themeBar.ts"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（themeLog を追加。setThemes のときに今日の日付で記録）&lt;br/&gt;src/state/store.ts"]
+  Themes["テーマの書き換え＋歩みの記録（書き換えた・消したテーマに終わりの日、新しいテーマに始まりの日）&lt;br/&gt;src/domain/themes.ts"]
+  Hist["振り返り（いちばん下に「テーマの歩み」）&lt;br/&gt;src/ui/historyView.ts"]
+
+  ThemeBar -->|"setThemes {area, texts[]}"| Main
+  Main -->|"dispatch"| Store
+  Store -->|"themes + themeLog + 分野 + 書いた文字 + 今日"| Themes
+  Themes -->|"新しい themes + 新しい themeLog"| Store
+  Store -->|"state"| Hist
+
+  classDef newbox stroke-width:3px
+  class Store,Themes,Hist newbox
+</pre>
+</div>
+
+<pre><code>AppState に  themeLog: ThemeLogEntry[]   // テーマの歩み。古いデータに無いときは、今のテーマから作る（始まりの日は不明）
+ThemeLogEntry = { themeId: string; area: 'work' | 'private'; text: string; from?: string; to?: string }
+// from・to は 1日の始まりで区切った 'YYYY-MM-DD'。to が無いものは今のテーマ。Theme の形（{id, area, text}）は変えない</code></pre>
+
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>記録するとき</td><td>テーマを保存したとき（setThemes）。同じ文字のままのテーマは何もしない。文字を変えた・消したテーマは to に今日、新しく書いたテーマは from に今日で足す</td></tr>
+<tr><td>同じ日に何度も直したとき</td><td>その日のうちに書いて直したもの（from と to が同じ日）は残さない（書き間違いの直しを歩みに残さないため）</td></tr>
+<tr><td>振り返りでの出し方</td><td>いちばん下に「テーマの歩み」。分野の印（色の短い線）と文字と期間。新しい順。1件も無ければ出さない</td></tr>
+<tr><td>消すこと</td><td>歩みの1件を消す操作は作らない（全削除では消える）</td></tr>
+</table>
+
+<h3>A のテスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>書き換え・消す・足す・同じまま、のそれぞれで歩みが正しく記録される。ほかの分野は変わらない。同じ日に書いて直したものは残らない</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>古いデータ（themeLog が無い・変な値）は今のテーマから作り、ほかのデータはそのまま</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>テーマを書き換えると、振り返りの「テーマの歩み」に前のテーマが期間付きで出る。読み直しても残る</td><td>高</td><td>E2E</td></tr>
+<tr><td>4</td><td>テーマの文字は HTML として解釈されない</td><td>中</td><td>E2E</td></tr>
+</table>
+<p>要注意領域：なし。<b>承認が要ること：AppState に themeLog を足すため、状態を丸ごと比べている既存テスト（store.test.ts の初期状態・#5）の期待値に <code>themeLog: []</code> を書き足す。</b></p>
+
+<h2 id="memo">18. 設計：項目のメモ欄（E-15。2026-12-01 承認・おすすめの案1で実装）</h2>
+<p>ユーザーの依頼：「詳細の中に複数行のメモ欄が欲しい。ただ、あれもこれも盛り込むとよくないか」。盛り込みすぎを防ぐため、編集画面にだけ置き、一覧には印だけを出す。<b>太枠</b>は今回変える箱。</p>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Detail["編集画面（「メモ」の複数行の欄を足す）&lt;br/&gt;src/ui/detailView.ts"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（memo の読み込み。変な値はメモだけ捨てる）&lt;br/&gt;src/state/store.ts"]
+  Items["項目の編集（memo を書き換える。空なら消す）&lt;br/&gt;src/domain/items.ts"]
+  List["一覧（メモがある行に小さな印）&lt;br/&gt;src/ui/listView.ts"]
+
+  Detail -->|"edit {memo}"| Main
+  Main -->|"dispatch"| Store
+  Store -->|"items + patch"| Items
+  Items -->|"新しい items"| Store
+  Store -->|"state"| List
+
+  classDef newbox stroke-width:3px
+  class Detail,Store,Items,List newbox
+</pre>
+</div>
+<pre><code>Item に  memo?: string   // 複数行。前後の空白を取り、空なら持たない。古いデータに無いときは無し</code></pre>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>書く所</td><td>編集画面だけ（URL の下）。登録の「＋詳細」・まとめて登録には出さない</td></tr>
+<tr><td>一覧</td><td>メモがある行に、小さな印（メモのアイコン。読み上げは「メモあり」）。中身は出さない</td></tr>
+<tr><td>中身</td><td>ただの文字。改行はそのまま残す。前後の空白は取る。中の URL もリンクにしない（URL は URL 欄に）</td></tr>
+<tr><td>保存データ</td><td>項目に memo を足すだけ（version は変えない）。文字列でないときはメモだけを捨て、項目は残す</td></tr>
+<tr><td>シェア</td><td>含めない（段階7で作るときもメモは出さない）</td></tr>
+</table>
+<h3>テスト項目</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>編集でメモを書ける・書き換えられる・空にすると消える。改行は残り、前後の空白は取る。ほかの欄の編集でメモは変わらない</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>古いデータ（memo が無い・文字列でない）は、メモだけ無しで読み、項目とほかのデータはそのまま</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>編集画面でメモを書いて保存すると、一覧の行に印が出て、読み直しても残る。編集画面を開き直すとメモが入っている。消すと印も消える</td><td>高</td><td>E2E</td></tr>
+<tr><td>4</td><td>登録の「＋詳細」にはメモ欄が無い</td><td>中</td><td>E2E</td></tr>
+<tr><td>5</td><td>メモの文字は HTML として解釈されず、一覧には中身が出ない</td><td>中</td><td>E2E</td></tr>
+<tr><td>6</td><td>メモを書きかけて背景を押しても閉じない（書いたものを失わない）</td><td>中</td><td>E2E</td></tr>
+</table>
+<p>要注意領域：なし。既存テストの変更：なし（memo は無くてもよい欄なので、状態を丸ごと比べるテストに影響しない見込み）。</p>
 
 </main>
 </div>

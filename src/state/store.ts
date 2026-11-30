@@ -181,6 +181,13 @@ function dropBadMinutes<T extends { size: Size; minutes?: unknown }>(x: T): T {
   return rest as T;
 }
 
+/** 項目のメモは中身のある文字列のときだけ残す。変な値・空白だけはメモだけを取り除いて読む（そのせいで項目を失わないため。要件 E-15） */
+function dropBadMemo(item: Item): Item {
+  if (!('memo' in item) || (typeof item.memo === 'string' && item.memo.trim() !== '')) return item;
+  const { memo: _drop, ...rest } = item;
+  return rest as Item;
+}
+
 /** 畳んだグループ。short・long を1つずつ確かめ、boolean でなければ開いている（false）にする */
 function sanitizeCollapsed(v: unknown): Prefs['collapsed'] {
   const c = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
@@ -201,7 +208,7 @@ function parseState(raw: string): AppState | null {
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
-  const items = s.items.map(dropBadMinutes);
+  const items = s.items.map(dropBadMinutes).map(dropBadMemo);
   const logs = s.logs.map(dropBadMinutes);
   const prefs = sanitizePrefs(s.prefs, items);
   return {

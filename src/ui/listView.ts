@@ -218,6 +218,8 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     }
     // 「平日」「休日」の小さなラベル。「いつでも」は出さない（要件 W-4）
     if (item.when !== 'any') meta.push(`<span class="when" data-testid="item-when">${WHEN_LABEL[item.when]}</span>`);
+    // メモがあることだけを小さな印で示す（中身は出さない。要件 E-15）
+    if (item.memo) meta.push(`<span class="memo-mark" data-testid="item-memo" role="img" aria-label="メモあり">${icons.memo()}</span>`);
     if (item.lastCompleteKind === 'repeat' && item.lastDoneAt) meta.push(`<span>またやる</span><span>${lastDoneLabel(item.lastDoneAt, now, dayStartHour)}</span>`);
     const title = esc(item.title);
     // URL は http(s) で始まるものだけリンクにする（javascript: などを開かないため）

@@ -341,3 +341,6 @@ body.dock-open .avoid-slot { padding-bottom: max(calc(96px + var(--safe-bottom))
 /* キーボードが出ているあいだは、入力欄の下からキーボードまでを背景色で埋める。キーボードの上の「∧ ∨ ✓」の帯は半透明で、
    入力欄とのあいだに後ろの一覧が透けて、入力欄が浮いて見えていたため（2026-12-01 のユーザーの依頼） */
 .dock.kb-open::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--paper); }
+
+/* メモあり の印（要件 E-15。中身は出さない） */
+.row .meta .memo-mark { display: inline-flex; color: var(--mute); }

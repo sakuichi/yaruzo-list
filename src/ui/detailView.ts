@@ -1,4 +1,4 @@
-// 編集画面（要件 E-8・E-9・E-14・W-1）。完了シートの「編集する」から開く。削除もここに置く。
+// 編集画面（要件 E-8・E-9・E-14・E-15・W-1）。完了シートの「編集する」から開く。削除もここに置く。
 import { isLinkableUrl } from '../domain/bulkParse';
 import { MINUTE_CHOICES, durationLabel, itemMinutes } from '../domain/duration';
 import type { ItemPatch } from '../domain/items';
@@ -47,6 +47,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
       <button type="button" data-testid="detail-when-holiday" data-when="holiday">休日</button></div></div>
     <div class="field"><span>タグ</span><div class="tags-slot"></div></div>
     <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
+    <label class="field"><span>メモ</span><textarea data-testid="detail-memo" rows="4" placeholder="なぜやりたいか、どこまでやったか など（任意）"></textarea></label>
     <button type="button" class="primary" data-testid="detail-save">保存</button>
     <button type="button" class="danger-link" data-testid="detail-delete">この項目を削除</button>`;
 
@@ -57,6 +58,8 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   const minutesField = sheet.querySelector('.minutes-field') as HTMLElement;
   title.value = item.title;
   url.value = item.url ?? '';
+  const memo = sheet.querySelector('[data-testid="detail-memo"]') as HTMLTextAreaElement;
+  memo.value = item.memo ?? ''; // 文字は value で入れる（HTML として解釈させないため）
   const tagEditor = createTagEditor(sheet.querySelector('.tags-slot') as HTMLElement, 'detail', (q, chosen) =>
     handlers.suggestTags(area, q, chosen),
   );
@@ -108,6 +111,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   const isDirty = () =>
     title.value !== item.title ||
     url.value !== (item.url ?? '') ||
+    memo.value !== (item.memo ?? '') ||
     size !== item.size ||
     (size === 'long' && minutes !== initialMinutes) ||
     area !== item.area ||
@@ -131,7 +135,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   save.addEventListener('click', () => {
     if (save.disabled) return;
     close();
-    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when });
+    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when, memo: memo.value });
   });
   sheet.querySelector('[data-testid="detail-delete"]')!.addEventListener('click', () => {
     close();

@@ -22,6 +22,8 @@ export const icons = {
   back: (s = 18) => svg(s, '<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   /** 編集（鉛筆） */
   pencil: (s = 16) => svg(s, '<path d="M15.5 5.5l3 3L9 18H6v-3z" stroke-width="1.8"/><path d="M13.5 7.5l3 3" stroke-width="1.8"/>'),
+  /** メモあり（紙に線） */
+  memo: (s = 12) => svg(s, '<path d="M6 3.5h9l3.5 3.5v13.5H6z" stroke-width="1.8"/><path d="M9 11h6M9 14.5h6M9 18h3.5" stroke-width="1.8"/>'),
   // ---- 段階4-2 ----
   /** やらないこと（丸に斜線） */
   avoid: (s = 14) => svg(s, '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>'),
