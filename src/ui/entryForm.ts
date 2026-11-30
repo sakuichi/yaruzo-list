@@ -112,7 +112,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
       if (input.value.trim() === '') return;
       handlers.addAvoid(input.value);
       input.value = '';
-      input.focus();
+      input.focus({ preventScroll: true });
       return;
     }
     const typedUrl = urlInput.value.trim();
@@ -130,7 +130,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     tagEditor.setTags([]);
     // 貼り付けなどで自動で開いた「＋詳細」だけ、登録したら閉じる。自分で開いたときは開いたまま（要件 E-13）
     if (openedByUrl) closeMore();
-    input.focus();
+    input.focus({ preventScroll: true });
   };
 
   root.querySelector('[data-testid="entry-add"]')!.addEventListener('click', submit);
@@ -164,7 +164,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     } else {
       input.value = title;
     }
-    input.focus();
+    input.focus({ preventScroll: true });
   };
 
   // 📋：スマホ（指で操作する端末）だけに出す（要件6章：iPhone の貼り付け）
@@ -195,7 +195,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
       urlInput.value = split.url;
       openMore();
     }
-    input.focus();
+    input.focus({ preventScroll: true });
     input.setSelectionRange(start + rest.length, start + rest.length);
   });
 
@@ -261,7 +261,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   root.querySelector('[data-testid="dock-close"]')!.addEventListener('click', () => handlers.setPrefs({ dockOpen: false }));
   fab.addEventListener('click', () => {
     handlers.setPrefs({ dockOpen: true });
-    input.focus();
+    input.focus({ preventScroll: true });
   });
 
   return {

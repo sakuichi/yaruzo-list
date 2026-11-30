@@ -18,6 +18,7 @@ import { openInstallGuide } from './ui/installGuide';
 import { createThemeBar } from './ui/themeBar';
 import { createAvoidView } from './ui/avoidView';
 import { createBanner } from './ui/banner';
+import { installKeyboardFix } from './ui/keyboard';
 import { logicalDay } from './domain/day';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
@@ -201,6 +202,10 @@ if (app) {
     historyView = view;
     view.render(store.getState(), new Date());
   });
+
+  // iPhone でキーボードが出たときに、入力欄をキーボードの上へ動かし、一覧の位置がずれないようにする（2026-11-30 の不具合。案1）
+  const dockForKeyboard = app.querySelector<HTMLElement>('.dock');
+  if (dockForKeyboard) installKeyboardFix(dockForKeyboard);
 
   // トーストを入力欄のすぐ上に出すため、入力欄の高さ（分野の行や「＋詳細」で変わる）を CSS に渡す
   const dockEl = app.querySelector<HTMLElement>('.dock');
