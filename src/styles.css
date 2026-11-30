@@ -101,9 +101,7 @@ svg { display: block; }
 .sheet .choice small { color: var(--mute); font-size: 12px; }
 .sheet .choice.pick { background: var(--ink); border-color: var(--ink); color: #fff; }
 .sheet .choice.pick small { color: #c9cfdb; }
-.sheet .minor { display: flex; justify-content: space-between; margin-top: 4px; }
-.sheet .minor button { min-height: 40px; padding: 0 6px; font-size: 13px; color: var(--mute); }
-.sheet .minor .danger { color: #b4432f; }
+.sheet .edit-row { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; background: var(--ground); font-size: 14px; color: var(--ink); margin-top: 2px; }
 
 /* トースト */
 .toast { position: fixed; left: 12px; right: 12px; bottom: calc(88px + var(--safe-bottom)); z-index: 30; max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 12px; background: #262a31; color: #fff; font-size: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }

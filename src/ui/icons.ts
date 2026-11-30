@@ -15,6 +15,8 @@ export const icons = {
   // ---- 段階2 ----
   gear: (s = 22) => svg(s, '<path d="M9.9 5.8L10.1 3.2L13.9 3.2L14.1 5.8L16.3 7L18.7 6L20.6 9.2L18.5 10.7L18.5 13.3L20.6 14.8L18.7 18L16.3 17L14.1 18.2L13.9 20.8L10.1 20.8L9.9 18.2L7.7 17L5.3 18L3.4 14.8L5.5 13.3L5.5 10.7L3.4 9.2L5.3 6L7.7 7Z" stroke-width="1.7"/><circle cx="12" cy="12" r="2.8" stroke-width="1.7"/>'),
   clipboard: (s = 18) => svg(s, '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3.8c0-.7.5-1.3 1.2-1.3h2.6c.7 0 1.2.6 1.2 1.3v.7M9 10h6M9 14h4" stroke-width="1.8"/>'),
+  /** 編集（鉛筆） */
+  pencil: (s = 16) => svg(s, '<path d="M15.5 5.5l3 3L9 18H6v-3z" stroke-width="1.8"/><path d="M13.5 7.5l3 3" stroke-width="1.8"/>'),
   chevron: (s = 16) => svg(s, '<path d="M9 6l6 6-6 6"/>'),
   /** Safari の共有ボタン（四角から上向きの矢印） */
   share: (s = 18) => svg(s, '<path d="M12 3.5v11M8 7l4-3.5L16 7M7 10.5H5.5v9.5h13v-9.5H17" stroke-width="1.8"/>'),

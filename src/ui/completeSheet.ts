@@ -1,6 +1,7 @@
 // 完了シート（要件 D-1・D-2）。丸いチェックや行をタップしたときに下から出る。
 // 前回この項目で選んだ方を濃く塗って示す。「編集する」で編集画面へ（削除は編集画面にある）。
 import type { CompleteKind, Item } from '../domain/types';
+import { icons } from './icons';
 
 export interface SheetHandlers {
   onComplete(kind: CompleteKind): void;
@@ -38,20 +39,18 @@ export function openCompleteSheet(item: Item, behind: HTMLElement, handlers: She
     return b;
   };
 
-  const minor = document.createElement('div');
-  minor.className = 'minor';
+  // 「編集する」は横いっぱいのボタン（小さな文字だと押しづらかったため）。完了と区別できるよう薄い灰色にする
   const edit = document.createElement('button');
   edit.type = 'button';
+  edit.className = 'edit-row';
   edit.dataset.testid = 'complete-edit';
-  edit.textContent = '編集する';
+  edit.innerHTML = `${icons.pencil()}<span>編集する</span>`;
   edit.addEventListener('click', () => {
     close();
     handlers.onEdit();
   });
-  minor.append(edit);
-
   const onceBtn = choice('once', '完了', 'リストから外す');
-  sheet.append(title, onceBtn, choice('repeat', 'またやる', 'リストに残す'), minor);
+  sheet.append(title, onceBtn, choice('repeat', 'またやる', 'リストに残す'), edit);
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();
