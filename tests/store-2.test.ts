@@ -53,6 +53,7 @@ describe('#2 配色・案内表示済みの設定の読み込み', () => {
       dockOpen: false,
       palette: 'standard',
       installGuideDone: false,
+      collapsed: { short: false, long: false },
     });
     expect(s.items.map((i) => i.title)).toEqual(['本を読む']);
   });

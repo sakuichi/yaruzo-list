@@ -36,7 +36,7 @@
 <main>
 <header class="doc">
   <h1>やるぞリスト 要件定義</h1>
-  <div class="meta">表示名：アイコン名「やるぞリスト」／画面見出しの下に「やりたいことリスト」と添える<br>最終更新 2026-11-29</div>
+  <div class="meta">表示名：アイコン名「やるぞリスト」／画面見出しの下に「やりたいことリスト」と添える<br>最終更新 2026-11-30</div>
   <div class="goal"><b>体験のゴール</b>　隙間時間に迷わず1つ片付け、やりたいことが進んでいる実感を持つ</div>
   <div class="legend"><span><span class="b ok">確定</span></span><span><span class="b tbd">仮</span> 実装時に確認</span><span><span class="b later">後回し</span> 将来のレベルアップ</span></div>
 </header>
@@ -82,6 +82,7 @@
 <tr><td class="id">L-8</td><td>一覧が空のときは「まずは1つ、5分でできることを書いてみよう」と案内</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">L-11</td><td>分野タブ自体を分野の色で塗る。選んでいないタブは薄い色、選んだタブは濃い色で塗り、タブの下に同じ色の線を引く。項目の行は左に分野の色の帯＋ごく薄い背景色。配色の初期設定は「青緑と橙」</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">L-12</td><td>設定画面で配色を5つから選べる：標準（青緑と橙・初期設定）／くっきり（群青と朱）／森（深緑と山吹）／華やか（紫と山吹）／ナチュラル（茶と空色）。どれも色弱への配慮の基準（N-11）を満たす</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">L-13</td><td>時間順の並びでは、「5分あったらやること」「時間があったらやること」の見出しを押すとそのグループを畳む／開く。2つは別々に畳め、畳んでも見出しと件数は残す。前回の状態を記録する。畳んだグループに登録したら、そのグループを開く。登録順の並びでは畳まない</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr class="later"><td class="id">L-9</td><td>お気に入りタグ（よく使う絞り込みをワンタップで）</td><td class="st"><span class="b later">後回し</span></td></tr>
 <tr class="later"><td class="id">L-10</td><td>「おまかせで1つ選ぶ」ボタン</td><td class="st"><span class="b later">後回し</span></td></tr>
 </table>
@@ -105,6 +106,7 @@
 <tr><td class="id">E-3</td><td>時間区分は前回選んだものが初期値</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-4</td><td>登録後も入力欄にフォーカスを残し、続けて登録できる</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-12</td><td>入力欄は畳める。開いた状態の右端の「⌄」で畳み、畳んだ状態からは右下の丸い「＋」ボタンで開く。リストの最後の行が隠れないよう、リストの下に余白を空ける。開いた／畳んだ状態は前回のものを記録する</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">E-13</td><td>登録したら「＋詳細」（タグ・URL）を閉じ、1行の入力欄に戻す（自分で開いた場合も、貼り付けで自動で開いた場合も）。何も入っておらず登録しなかったときは閉じない</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-5</td><td>タグ入力時は候補を表示：この端末で使ったタグ（使用頻度順）＋その分野のプリセット（<a href="#preset">2.6</a>）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-6</td><td>タグのプリセット（初期候補）をカテゴリーで持つ</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">E-7</td><td>タイトル欄にURL付きの文字を貼り付けたら、URLは自動でURL欄へ移し「＋詳細」を開く。手で打った場合も、登録するときにタイトルとURLを分ける（URL欄に入力があるときは、タイトルはそのまま使う）</td><td class="st"><span class="b ok">確定</span></td></tr>

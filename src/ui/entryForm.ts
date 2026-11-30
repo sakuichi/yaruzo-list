@@ -33,7 +33,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
         <div class="r2">
           <div class="seg" role="group" aria-label="時間">
             <button type="button" data-testid="entry-size-short" data-size="short">5分</button>
-            <button type="button" data-testid="entry-size-long" data-size="long">時間</button>
+            <button type="button" data-testid="entry-size-long" data-size="long">時間あり</button>
           </div>
           <span class="tools">
             <button type="button" class="tb" data-testid="entry-more" aria-expanded="false">＋詳細</button>
@@ -79,6 +79,11 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     moreBtn.textContent = '－詳細';
     tagEditor.refresh();
   };
+  const closeMore = () => {
+    more.hidden = true;
+    moreBtn.setAttribute('aria-expanded', 'false');
+    moreBtn.textContent = '＋詳細';
+  };
 
   const submit = () => {
     if (!state) return;
@@ -93,6 +98,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     input.value = '';
     urlInput.value = '';
     tagEditor.setTags([]);
+    closeMore(); // 登録したら「＋詳細」を閉じ、1行の入力欄に戻す（要件 E-13）
     input.focus();
   };
 

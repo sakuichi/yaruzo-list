@@ -76,6 +76,15 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       e.preventDefault(); // スワイプの直後に、リンクが開いたりシートが開いたりしないように
       return;
     }
+    // グループの見出し：そのグループだけ畳む／開く（要件 L-13）
+    const fold = target.closest<HTMLElement>('[data-fold]');
+    if (fold && current) {
+      const size = fold.dataset.fold as Size;
+      handlers.setPrefs({ collapsed: { ...current.prefs.collapsed, [size]: !current.prefs.collapsed[size] } });
+      // 描き直しで見出しのボタンが作り直されるので、キーボードで操作している人のためにフォーカスを戻す
+      listEl.querySelector<HTMLElement>(`[data-fold="${size}"]`)?.focus();
+      return;
+    }
     // 🔗 はリンクを開くだけ、タグは絞り込むだけ。どちらも行のタップより優先する（要件 D-6）
     if (target.closest('[data-testid="item-link"]')) return;
     const tag = target.closest<HTMLElement>('[data-testid="item-tag"]');
@@ -196,11 +205,18 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     }
     for (const s of sections) {
       if (s.items.length === 0) continue; // 空の区分は見出しも出さない
-      const testid = s.size ? `section-${s.size}` : 'section-all';
-      const head = s.size ? SECTION_TITLE[s.size] : '登録の新しい順';
-      html += `<section data-testid="${testid}"><h2 class="section-head"><span>${head}</span><span>${s.items.length}</span></h2>${s.items
-        .map((i) => rowHtml(i, showArea, now))
-        .join('')}</section>`;
+      if (!s.size) {
+        html += `<section data-testid="section-all"><h2 class="section-head"><span>登録の新しい順</span><span>${s.items.length}</span></h2>${s.items
+          .map((i) => rowHtml(i, showArea, now))
+          .join('')}</section>`;
+        continue;
+      }
+      // 時間順のグループは、見出しを押すと畳む／開く（要件 L-13）。畳んだら見出しと件数だけ出す
+      const open = !p.collapsed[s.size];
+      const rowsId = `rows-${s.size}`;
+      html += `<section data-testid="section-${s.size}"><h2 class="section-head foldable"><button type="button" class="fold" data-testid="section-toggle-${s.size}" data-fold="${s.size}" aria-expanded="${open}" aria-controls="${rowsId}"><span class="fold-title">${SECTION_TITLE[s.size]}</span><span class="fold-end"><span>${s.items.length}</span>${open ? icons.down(14) : icons.chevron(14)}</span></button></h2><div id="${rowsId}" class="rows"${open ? '' : ' hidden'}>${
+        open ? s.items.map((i) => rowHtml(i, showArea, now)).join('') : ''
+      }</div></section>`;
     }
     html += `<p class="local-note">${icons.lock()}データはこの端末の中だけに保存され、外部には送信されません</p>`;
     listEl.innerHTML = html;

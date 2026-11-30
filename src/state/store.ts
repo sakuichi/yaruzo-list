@@ -39,6 +39,7 @@ const defaultPrefs = (): Prefs => ({
   dockOpen: true,
   palette: DEFAULT_PALETTE,
   installGuideDone: false,
+  collapsed: { short: false, long: false },
 });
 
 export function initialState(): AppState {
@@ -83,8 +84,18 @@ function sanitizePrefs(v: unknown): Prefs {
     dockOpen: typeof p.dockOpen === 'boolean' ? p.dockOpen : d.dockOpen,
     palette: isPaletteId(p.palette) ? p.palette : d.palette,
     installGuideDone: typeof p.installGuideDone === 'boolean' ? p.installGuideDone : d.installGuideDone,
+    collapsed: sanitizeCollapsed(p.collapsed),
   };
 }
+
+/** 畳んだグループ。short・long を1つずつ確かめ、boolean でなければ開いている（false）にする */
+function sanitizeCollapsed(v: unknown): Prefs['collapsed'] {
+  const c = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  return { short: c.short === true, long: c.long === true };
+}
+
+/** 登録先のグループが畳まれていたら開く（登録した項目が見えず「入らなかった」と思わないように） */
+const openGroup = (prefs: Prefs, size: Size): Prefs['collapsed'] => ({ ...prefs.collapsed, [size]: false });
 
 function parseState(raw: string): AppState | null {
   let v: unknown;
@@ -183,7 +194,11 @@ export function createStore(
           const items = addItem(state.items, action, now(), newId());
           if (items.length === state.items.length) return;
           undoSnapshot = null;
-          commit({ ...state, items, prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size } });
+          commit({
+            ...state,
+            items,
+            prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size, collapsed: openGroup(state.prefs, action.size) },
+          });
           return;
         }
         case 'addMany': {
@@ -196,7 +211,11 @@ export function createStore(
             state.items,
           );
           undoSnapshot = clone(state); // まとめて取り消せる（要件 B-8）
-          commit({ ...state, items, prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size } });
+          commit({
+            ...state,
+            items,
+            prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size, collapsed: openGroup(state.prefs, action.size) },
+          });
           return;
         }
         case 'edit': {

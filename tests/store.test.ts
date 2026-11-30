@@ -30,6 +30,7 @@ describe('initialState', () => {
         dockOpen: true,
         palette: 'standard',
         installGuideDone: false,
+        collapsed: { short: false, long: false },
       },
     });
   });
@@ -178,6 +179,7 @@ describe('store：保存と読み込み', () => {
       dockOpen: false,
       palette: 'standard',
       installGuideDone: false,
+      collapsed: { short: false, long: false },
     },
   };
 

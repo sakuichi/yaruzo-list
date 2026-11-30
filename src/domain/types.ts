@@ -45,6 +45,8 @@ export interface Prefs {
   palette: PaletteId;
   /** ホーム画面追加の案内を見終えたか（要件 O-1） */
   installGuideDone: boolean;
+  /** 時間順の一覧で、各グループを畳んでいるか（要件 L-13）。古いデータに無いときは両方開く */
+  collapsed: Record<Size, boolean>;
 }
 
 export interface AppState {
