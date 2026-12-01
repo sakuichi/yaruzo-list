@@ -59,6 +59,8 @@ flowchart TD
   Store["状態の保持と保存&lt;br/&gt;src/state/store.ts"]
   Domain["ロジック（純粋関数）&lt;br/&gt;src/domain/*（1-3）"]
   LS[("localStorage&lt;br/&gt;キー: yaruzo-list:data")]
+  PhotoS["写真の保存（段階8）&lt;br/&gt;src/state/photoStore.ts"]
+  IDB[("IndexedDB&lt;br/&gt;DB: yaruzo-list / photos")]
 
   Manifest -.->|"共有時に ?title=&amp;url= で起動"| Main
   Main -->|"登録"| SW
@@ -72,6 +74,9 @@ flowchart TD
   Store -->|"state + action"| Domain
   Domain -->|"新しい state"| Store
   UI -->|"表示用の計算"| Domain
+  Main -->|"写真 {id, 本体, サムネイル}・起動時の片づけ"| PhotoS
+  PhotoS <-->|"{id, full, thumb（ArrayBuffer）, bytes}"| IDB
+  PhotoS -->|"サムネイル・本体・枚数と容量"| UI
 </pre>
 </div>
 
@@ -99,6 +104,7 @@ flowchart LR
     Sheet["完了シート&lt;br/&gt;src/ui/completeSheet.ts"]
     DetailV["編集画面&lt;br/&gt;src/ui/detailView.ts"]
     BulkV["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
+    PhotoV["写真を選ぶ・縮小・大きい表示（段階8）&lt;br/&gt;src/ui/photoPick.ts・photoShrink.ts・photoViewer.ts"]
   end
 
   Store -->|"AppState"| List
@@ -128,6 +134,9 @@ flowchart LR
   Hint -->|"出し終えた印（checkHintDone）"| Store
   Install -->|"ガイド表示済み"| Store
   Toast -->|"undo"| Store
+  Toast -->|"📷（完了の記録のID）"| PhotoV
+  History -->|"写真を付ける・サムネイルを押した"| PhotoV
+  PhotoV -->|"setLogPhoto {logId, photoId か なし}"| Store
 </pre>
 </div>
 
@@ -164,10 +173,13 @@ flowchart LR
     DayKind["今日は平日か休日か（土日・今日は休み）&lt;br/&gt;dayKind.ts"]
     AvoidsD["やらないこと（追加・今日の印・卒業・今週の日数）&lt;br/&gt;avoids.ts"]
     Onb["最初に出すもの（案内・チュートリアル・なし）&lt;br/&gt;onboarding.ts"]
+    PhotosD["写真（使っていない写真・縮小の大きさ・枚数と容量の文字）&lt;br/&gt;photos.ts"]
   end
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
   Store -->|"logs + item + kind"| Logs -->|"新しい logs"| Store
+  Store -->|"logs + logId + photoId"| Logs
+  Main -->|"保存してある写真のID + 使っている写真のID"| PhotosD -->|"消してよい写真のID"| Main
   Store -->|"themes + themeLog + 分野 + 書いた文字 + 今日"| Themes -->|"新しい themes + 新しい themeLog（歩み）"| Store
   History -->|"themes + themeLog"| Themes -->|"テーマの歩みの行"| History
   ThemeBarC -->|"themes + 表示中の分野"| Themes -->|"表示するテーマ"| ThemeBarC
@@ -247,6 +259,7 @@ type Log = {
   minutes?: number;                // 完了した時点の所要時間。無ければ size から（5分＝5、時間あり＝60）（E-14）
   doneAt: string;
   kind: 'once' | 'repeat';
+  photoId?: string;                // 写真のID（本体は IndexedDB yaruzo-list の photos。段階8 P-5）
 };
 
 type Theme = { id: string; area: 'work' | 'private'; text: string }; // 順番は配列の並び。分野ごとに3つまで（段階4-1で実装）
@@ -1372,6 +1385,103 @@ Prefs に  shareWorkOn: boolean   // シェアで仕事の項目を✓にした�
 <p><b>要注意領域：あり（1. ユーザーデータを外へ出す処理）。</b>アプリ自身はどこにも送らないが、本人が押したときに、今日やった項目の名前を共有メニュー（LINE・X など）やクリップボードへ渡す。渡すのは確認画面で✓を付けた項目の名前と日付・ハッシュタグ・アプリの URL だけで、見本の文章と同じもの。仕事の項目・やらないこと・「シェアに出さない」の項目は最初は外れている。内容を理解してから承認してください。</p>
 <p>既存テストの変更：状態を丸ごと比べるテスト（store.test.ts の #6・#5 など）に、prefs の shareWorkOn: false を書き足す必要がある（今までと同じ種類の書き足し）。noShare・share は無くてもよい欄なので影響しない見込み。</p>
 <p>互いに独立して進められる作業：シェア文と最初の✓（純粋関数）／項目ごとの設定（編集画面・保存）／確認画面と送り方。</p>
+
+
+<h2 id="stage8">20. 段階8 写真（8-1 は実装済み 2026-12-01。決めごとはすべて案1。8-2 は画像カード S-6 と合わせて設計前）</h2>
+<p>要件：P-1〜P-9・S-7・P-8（docs/requirements.html の 2.6）。要件でかなり決まっているので、決まっていない所だけを「決めること」に案として並べた（おすすめは案1）。大きいので <b>8-1（写真を付ける・見る・消す）</b>と <b>8-2（写真付きのシェア・写真アプリへの保存）</b>に分けて作り、8-1 を公開して使ってから 8-2 に進むのをおすすめする。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>完成イメージ（8-1）</h3>
+<ul>
+<li>完了したときに出るお知らせに「📷」ボタン。押すとカメラかアルバムを選べ、選んだ写真がその記録に付く。振り返りの記録を押したときのシートにも「写真を付ける」。</li>
+<li>振り返りの記録の行に小さな写真が出て、押すと大きく出る。大きい表示から写真だけを消せる。記録を消すと写真も消える（元に戻すと写真も戻る）。</li>
+<li>写真は縮小して、撮影場所などの情報を取り除いてから、この端末の中だけに保存する。設定に「写真 32枚・6MB」と出る。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Toast["完了のお知らせ（📷 ボタン）&lt;br/&gt;src/ui/toast.ts"]
+  Hist["振り返り（行のサムネイル・記録のシートの「写真を付ける」）&lt;br/&gt;src/ui/historyView.ts"]
+  Pick["写真を選ぶ（端末標準の選択画面）&lt;br/&gt;src/ui/photoPick.ts"]
+  Shrink["縮小・付加情報を取り除く（canvas で描き直す）&lt;br/&gt;src/ui/photoShrink.ts"]
+  Photos["写真の保存（IndexedDB yaruzo-list）&lt;br/&gt;src/state/photoStore.ts"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（Log に photoId）&lt;br/&gt;src/state/store.ts"]
+  Viewer["写真の大きい表示（写真を消す）&lt;br/&gt;src/ui/photoViewer.ts"]
+  Settings["設定（写真の枚数と容量）&lt;br/&gt;src/ui/settingsView.ts"]
+  Clean["使われていない写真を探す&lt;br/&gt;src/domain/photos.ts"]
+
+  Toast -->|"📷 + 記録のID"| Main
+  Hist -->|"写真を付ける + 記録のID"| Main
+  Main --> Pick -->|"File"| Shrink -->|"{本体 JPEG（長辺1280px）, サムネイル（長辺240px）}"| Main
+  Main -->|"put(写真のID, 本体, サムネイル)"| Photos
+  Main -->|"setLogPhoto {logId, photoId}"| Store
+  Store -->|"logs（photoId 付き）"| Hist
+  Hist -->|"loadThumb(photoId)"| Main -->|"getThumb"| Photos
+  Hist -->|"行のサムネイルを押した + 記録"| Main -->|"getFull → 本体"| Viewer
+  Viewer -->|"写真を外す"| Main -->|"setLogPhoto {logId, photoId: なし}"| Store
+  Store -->|"photoIdsInUse（今の記録 + 元に戻す先の記録）"| Main
+  Main -->|"起動時：使っている写真のID + 保存してある写真のID一覧"| Clean -->|"消してよい写真のID"| Main -->|"delete"| Photos
+  Settings -->|"loadPhotoUsage"| Main -->|"usage → 枚数・容量"| Photos
+
+  classDef newbox stroke-width:3px
+  class Toast,Hist,Pick,Shrink,Photos,Main,Store,Viewer,Settings,Clean newbox
+</pre>
+</div>
+
+<pre><code>Log に  photoId?: string   // 写真のID（本体は IndexedDB。P-5）。古いデータに無いときは無し
+IndexedDB  yaruzo-list（P-5）  ストア photos： { id, full: ArrayBuffer（JPEG）, thumb: ArrayBuffer（JPEG）, type: 'image/jpeg', bytes: number, createdAt }
+// Blob ではなく ArrayBuffer で持つ（Safari のプライベートブラウズ・テストの WebKit では Blob を保存できないため。2026-12-01 承認の案1）。読むときに Blob に戻す
+// localStorage に入るのは photoId だけ。IndexedDB に触るのは src/state/photoStore.ts だけ（store.ts と同じ決まり）</code></pre>
+
+<h3>決めること（おすすめは案1）</h3>
+<table>
+<tr><th>#</th><th>決めること</th><th>案1（おすすめ）</th><th>案2</th></tr>
+<tr><td>A</td><td>記録を消したときの写真の消し方（「元に戻す」で写真も戻すため）</td><td>すぐには消さず、次に開いたときに「どの記録にも付いていない写真」をまとめて消す</td><td>記録を消したときにすぐ消す（元に戻しても写真は戻らない）</td></tr>
+<tr><td>B</td><td>振り返りで写真を付ける入口（P-1 ②）</td><td>記録の行を押したときのシートに「写真を付ける」（行はすっきりのまま）</td><td>記録の各行に小さな「📷 追加」ボタン</td></tr>
+<tr><td>C</td><td>完了のお知らせの「📷」（P-1 ①）</td><td>お知らせの「元に戻す」の左に📷。📷を押したらお知らせは消さずに選択画面へ</td><td>完了のお知らせを少し長く出す（6秒→10秒）うえで、案1と同じ</td></tr>
+<tr><td>D</td><td>写真の縮小・付加情報の除去（P-3・P-4）</td><td>ライブラリを使わず、ブラウザの canvas で描き直して JPEG にする（描き直すと撮影場所などの情報は残らない。向きはブラウザが直す）</td><td>EXIF を読み書きするライブラリを足す（要注意領域4。足す理由が弱い）</td></tr>
+<tr><td>E</td><td>写真を付けられる記録</td><td>今日と過去のすべての記録（1件に1枚。付け直すと前の写真と入れ替わる）</td><td>今日の記録だけ</td></tr>
+<tr><td>F</td><td>消えにくくする要求（リスク表の navigator.storage.persist()）</td><td>初めて写真を付けたときに1回だけ要求する（ブラウザによっては確認が出る）</td><td>要求しない</td></tr>
+</table>
+
+<h3>そのほかの決めごと（要件どおり）</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>選び方</td><td>&lt;input type="file" accept="image/*"&gt;（端末標準の画面で「写真を撮る」「写真ライブラリ」を選べる。ホーム画面版でも動く。P-2）</td></tr>
+<tr><td>大きさ</td><td>本体は長辺1280px・JPEG 品質0.8 程度（約200KB）、サムネイルは長辺240px（P-3）</td></tr>
+<tr><td>全削除</td><td>設定の「データをすべて削除」で、IndexedDB の yaruzo-list も消す（自アプリの DB だけ。ほかのアプリの DB には触らない）</td></tr>
+<tr><td>案内（P-9）</td><td>初めて写真を付けるときに一度だけ「アプリで撮った写真はこのアプリの中だけに残ります。残したい写真はアルバムから選ぶのがおすすめです」</td></tr>
+<tr><td>8-2 で作るもの</td><td>シェアの確認画面に写真ごとの✓（仕事の項目の写真は S-2 と同じ扱い）、navigator.canShare({ files }) が使えるときだけ写真も渡す。写真の大きい表示に「写真アプリに保存」（共有メニュー経由。P-9）</td></tr>
+</table>
+
+<h3>実装の細部（2026-12-01。承認の範囲内で決めたこと）</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>写真を付けたときの「元に戻す」</td><td>付けても元に戻す先は消さない（📷を押して選んでいるあいだも、完了のトーストの「元に戻す」が効いたまま。付け終わると「写真を付けました」のトーストに替わる）。元に戻す先の状態に同じ記録があれば、そこにも写真のIDを付ける（ほかの操作を元に戻したときに、付けた写真が外れないように）</td></tr>
+<tr><td>写真を外したとき</td><td>元に戻せる（トースト「写真を外しました」＋元に戻す）。本体は次に開いたときに消える（案A）</td></tr>
+<tr><td>片づけで残す写真</td><td>今の記録と、元に戻す先の記録と、保存データ（ほかのタブがあとから保存したもの）の記録に付いている写真（Store.photoIdsInUse）。片づけは起動時だけ。<b>保存データが読めなかったとき・その退避キーが残っているあいだは片づけない</b>（Store.photoCleanupAllowed。退避した記録の写真を消さないため。レビューの指摘。tests/photo-review.test.ts・e2e/photo-review.spec.ts）</td></tr>
+<tr><td>残っている弱いところ</td><td>タブAで写真を外した直後（元に戻すが効く数秒のあいだ）にタブBを新しく開くと、タブBの片づけがその写真を消すことがある（そのあとタブAで元に戻しても写真は戻らない）。起こる場面が狭いので対策しない</td></tr>
+<tr><td>初めての案内（P-9）と persist（案F）</td><td>保存してある写真が0枚のときに付けたら「初めて」とみなし、トーストで案内を出し、navigator.storage.persist() を1回呼ぶ（設定の欄を増やさないため。写真をすべて消すとまた出る）</td></tr>
+<tr><td>振り返りの行</td><td>写真のある記録だけ、行の右にサムネイルのボタン（押すと大きい表示）。行そのものを押したときの記録のシートには「写真を付ける／付け直す」</td></tr>
+<tr><td>写真の保存の単体テスト</td><td>テスト環境（happy-dom）に IndexedDB が無く、ライブラリも足さないため、IndexedDB の読み書きは E2E でページの中から直接確かめる（テスト項目4は E2E に移す）</td></tr>
+</table>
+
+<h3>テスト項目案（8-1）</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>記録に写真を付ける・付け直す・外すと、Log の photoId が変わる。ほかの記録・データは変わらない</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>古いデータ（photoId が無い・変な値）は写真なしで読み、ほかのデータはそのまま</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>使われていない写真を探す：どの記録にも付いていない写真だけを返す（元に戻すの控えにある記録の写真は消さない）</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>写真の保存・読み出し・削除・枚数と容量（本物の IndexedDB をページの中から読んで確かめる。happy-dom に IndexedDB が無く、ライブラリも足さないため）</td><td>高</td><td>E2E</td></tr>
+<tr><td>5</td><td>完了のお知らせの📷 → 写真を選ぶ → 振り返りの行にサムネイル → 押すと大きく出る。読み直しても残る</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>保存した写真は長辺1280px以下の JPEG で、撮影場所（GPS）の情報を含まない（GPS 入りのテスト画像で確かめる）</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>記録を消すと次に開いたとき写真も消える。元に戻せば写真も残る。写真だけを消せる</td><td>高</td><td>E2E</td></tr>
+<tr><td>8</td><td>設定に枚数と容量が出る。全削除で写真も消える（ほかのアプリの DB・キーには触らない）</td><td>中</td><td>E2E</td></tr>
+<tr><td>9</td><td>iPhone 実機で、カメラで撮る・アルバムから選ぶ・ホーム画面版でも付けられる</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p><b>要注意領域：あり。</b>(2) 取り返しのつかない処理：写真の削除（記録を消したあと、次に開いたときにまとめて消す。全削除で IndexedDB の yaruzo-list を消す）。消すのは自アプリの DB の中の、どの記録にも付いていない写真だけ。(4) ライブラリ：足さない（案1）。IndexedDB の読み書きは E2E で確かめる。内容を理解してから承認してください。</p>
+<p>既存テストの変更：Log に photoId を足すだけ（無くてもよい欄）なので、状態をまるごと比べるテストへの影響は無い見込み。設定画面の項目が増えるので、設定の並びを数えている E2E があれば書き足しが要る（そのときは止めて報告する）。</p>
 
 </main>
 </div>

@@ -395,3 +395,23 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .sheet .check-field { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; font-size: 14px; }
 .sheet .check-field input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ink); }
 .sheet .check-field small { display: block; font-size: 11.5px; color: var(--mute); margin-top: 2px; }
+/* ---- 段階8 写真（20章） ---- */
+/* 完了のトーストの📷（「元に戻す」の左） */
+.toast .toast-cam { display: grid; place-items: center; width: 40px; min-height: 36px; padding: 0; color: #fff; border-radius: 9px; }
+/* 振り返り：写真のある記録は、行の右にサムネイル */
+.history .log-wrap { display: flex; align-items: center; border-bottom: 1px solid var(--rule); }
+.history .log-wrap .log { flex: 1; min-width: 0; border-bottom: 0; padding-right: 10px; }
+.history .log-wrap .thumb { flex: none; width: 48px; height: 48px; margin: 4px 16px 4px 0; padding: 0; border-radius: 8px; overflow: hidden; background: var(--ground); }
+.history .log-wrap .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 写真の大きい表示 */
+.photo-viewer { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; background: #111; color: #fff; padding: env(safe-area-inset-top, 0px) 0 var(--safe-bottom); }
+.photo-viewer .bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; }
+.photo-viewer .bar .t { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-viewer .close-btn { color: #fff; font-size: 24px; }
+.photo-viewer .frame { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 8px; }
+.photo-viewer .frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.photo-viewer .actions { display: flex; justify-content: center; padding: 12px 16px 16px; }
+.photo-viewer .actions button { min-height: 44px; padding: 0 18px; border-radius: 10px; background: rgba(255, 255, 255, .12); color: #ffb3a3; font-size: 14px; }
+/* 設定：写真の枚数と容量 */
+.settings .set-row.photos .v { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+.settings .set-row.photos + .link-row { border-top: 1px solid var(--rule); }

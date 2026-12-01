@@ -21,6 +21,12 @@ export interface HistoryHandlers {
   onOpenSheet(): void;
   /** 「今日やったことをシェア」（要件 S-1。19章） */
   share(): void;
+  /** 記録のシートの「写真を付ける／付け直す」（要件 P-1 ②。押した処理の中で選択画面を開く） */
+  attachPhoto(log: Log): void;
+  /** 行のサムネイルを押した（大きい表示） */
+  openPhoto(log: Log): void;
+  /** サムネイルの画像（無ければ undefined） */
+  loadThumb(photoId: string): Promise<Blob | undefined>;
   onClose(): void;
 }
 
@@ -120,20 +126,48 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   const body = view.querySelector('.body') as HTMLElement;
 
   const onKey = (e: KeyboardEvent) => {
-    // 記録のシート・シェアの確認画面が上に出ているときは、そちらが先に閉じる
-    if (e.key === 'Escape' && !document.querySelector('[data-testid="log-sheet"], [data-testid="share-sheet"]')) close();
+    // 記録のシート・シェアの確認画面・写真の大きい表示が上に出ているときは、そちらが先に閉じる
+    if (e.key === 'Escape' && !document.querySelector('[data-testid="log-sheet"], [data-testid="share-sheet"], [data-testid="photo-viewer"]')) close();
   };
+  /** サムネイルの画像（写真のID → object URL）。描き直しのたびに読み直さないよう、開いているあいだ控える */
+  const thumbs = new Map<string, Promise<string | null>>();
   function close() {
     behind.inert = false;
     view.remove();
     document.removeEventListener('keydown', onKey);
+    for (const p of thumbs.values()) void p.then((url) => url && URL.revokeObjectURL(url));
+    thumbs.clear();
     handlers.onClose();
   }
+
+  /** 行のサムネイルに画像を入れる（読み込みは IndexedDB から非同期） */
+  const fillThumbs = () => {
+    view.querySelectorAll<HTMLImageElement>('img[data-photo]').forEach((img) => {
+      const id = img.dataset.photo as string;
+      let p = thumbs.get(id);
+      if (!p) {
+        p = handlers.loadThumb(id).then(
+          (b) => (b ? URL.createObjectURL(b) : null),
+          () => null,
+        );
+        thumbs.set(id, p);
+      }
+      void p.then((url) => {
+        if (url && img.isConnected) img.src = url;
+      });
+    });
+  };
 
   view.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-testid="history-close"]')) return close();
     if (t.closest('[data-testid="history-share"]')) return handlers.share();
+    const photo = t.closest<HTMLElement>('[data-testid="history-photo"]');
+    const photoLog = photo && state?.logs.find((l) => l.id === photo.dataset.id);
+    if (photoLog) {
+      handlers.onOpenSheet();
+      return handlers.openPhoto(photoLog);
+    }
     // カレンダーの月を移る（今月より先には進まない）
     const nav = t.closest<HTMLButtonElement>('[data-testid="history-cal-prev"], [data-testid="history-cal-next"]');
     if (nav && !nav.disabled && state) {
@@ -183,15 +217,18 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
         for (const g of groupByDay(next.logs, now, p.dayStartHour)) {
           html += `<h3 class="day" data-testid="history-day">${g.label}</h3>`;
           html += g.logs
-            .map(
-              (l) =>
-                `<button type="button" class="log" data-testid="history-log" data-id="${esc(l.id)}"><span class="tm">${timeLabel(l.doneAt)}</span><span class="t">${esc(l.titleSnapshot)}</span><span class="k">${l.kind === 'once' ? '完了' : 'またやる'}</span></button>`,
-            )
+            .map((l) => {
+              const row = `<button type="button" class="log" data-testid="history-log" data-id="${esc(l.id)}"><span class="tm">${timeLabel(l.doneAt)}</span><span class="t">${esc(l.titleSnapshot)}</span><span class="k">${l.kind === 'once' ? '完了' : 'またやる'}</span></button>`;
+              if (l.photoId === undefined) return row;
+              // 写真のある記録だけ、行の右にサムネイル（押すと大きい表示。要件 P-6）
+              return `<div class="log-wrap">${row}<button type="button" class="thumb" data-testid="history-photo" data-id="${esc(l.id)}" aria-label="「${esc(l.titleSnapshot)}」の写真を見る"><img data-photo="${esc(l.photoId)}" alt=""></button></div>`;
+            })
             .join('');
         }
       }
       html += themeJourneyHtml(next);
       body.innerHTML = html;
+      fillThumbs();
     },
   };
   return api;
@@ -244,6 +281,8 @@ function openLogSheet(log: Log, c: LogChoices, behind: HTMLElement, handlers: Hi
         () => handlers.deleteLog(log),
       )
     : button('log-delete', 'この記録を消す', '項目はもう削除してあります', 'choice danger', () => handlers.deleteLog(log));
+  // 写真を付ける・付け直す（要件 P-1 ②。20章の案B・案E：過去の記録にも付けられる）。押した処理の中で選択画面を開く
+  button('log-photo', log.photoId ? '写真を付け直す' : '写真を付ける', log.photoId ? '今の写真と入れ替える' : 'この記録に写真を1枚添える', 'choice', () => handlers.attachPhoto(log));
   if (c.completedOnce && item) {
     button('log-delete-item', '記録も項目も消す', '間違えて登録した項目を片づける', 'choice danger', () => handlers.deleteLogAndItem(log, item));
   }

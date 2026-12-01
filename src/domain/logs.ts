@@ -22,6 +22,16 @@ export function isLatestLog(logs: Log[], log: Log): boolean {
   });
 }
 
+/** 記録に写真を付ける（付け直すと入れ替わる）。photoId が undefined なら写真を外す（プロパティごと消す）。無い id なら何もしない */
+export function setLogPhoto(logs: Log[], logId: string, photoId: string | undefined): Log[] {
+  return logs.map((l) => {
+    if (l.id !== logId) return l;
+    if (photoId !== undefined) return { ...l, photoId };
+    const { photoId: _drop, ...rest } = l;
+    return rest;
+  });
+}
+
 /** 記録を1件消す（無い id なら何もしない） */
 export function deleteLog(logs: Log[], logId: string): Log[] {
   return logs.filter((l) => l.id !== logId);

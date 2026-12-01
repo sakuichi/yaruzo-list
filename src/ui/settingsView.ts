@@ -2,6 +2,7 @@
 import type { WeekStart } from '../domain/day';
 import { PALETTES, type PaletteId } from '../domain/palettes';
 import type { AppState } from '../domain/types';
+import { formatPhotoUsage } from '../domain/photos';
 import { icons } from './icons';
 
 export interface SettingsHandlers {
@@ -15,6 +16,8 @@ export interface SettingsHandlers {
   /** Android などでブラウザがインストールを許しているとき（beforeinstallprompt を受け取ったとき）だけ渡す */
   install?: () => void;
   deleteAll(): void;
+  /** 写真の枚数と容量（要件 P-7） */
+  loadPhotoUsage(): Promise<{ count: number; bytes: number }>;
 }
 
 export function openSettings(state: AppState, behind: HTMLElement, handlers: SettingsHandlers): { close(): void } {
@@ -54,8 +57,13 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
     <h3>ホーム画面</h3>
     <div class="group">${homeRow}<button type="button" class="link-row" data-testid="settings-tutorial">チュートリアルをもう一度見る<span class="chev">${icons.chevron()}</span></button></div>
     <h3>データ</h3>
-    <div class="group"><button type="button" class="link-row danger" data-testid="settings-delete">このアプリのデータをすべて削除</button></div>
-    <p class="small">項目・やった記録・設定（読み込めなかったデータの控えも含む）を消します。ほかのアプリのデータは消えません。</p>`;
+    <div class="group"><div class="set-row photos"><span class="txt"><b>この端末に保存した写真</b><small>縮小して、撮影場所などの情報を取り除いて保存しています</small></span><span class="v" data-testid="settings-photos">写真 …</span></div><button type="button" class="link-row danger" data-testid="settings-delete">このアプリのデータをすべて削除</button></div>
+    <p class="small">項目・やった記録・写真・設定（読み込めなかったデータの控えも含む）を消します。ほかのアプリのデータは消えません。</p>`;
+  const usage = view.querySelector('[data-testid="settings-photos"]') as HTMLElement;
+  handlers.loadPhotoUsage().then(
+    (u) => (usage.textContent = formatPhotoUsage(u.count, u.bytes)),
+    () => (usage.textContent = '写真 —'),
+  );
 
   const paint = (id: PaletteId) =>
     view.querySelectorAll<HTMLElement>('.pal').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pal === id)));
@@ -123,7 +131,7 @@ function openDeleteConfirm(state: AppState, behind: HTMLElement, onDelete: () =>
   sheet.setAttribute('aria-label', 'データの削除');
   sheet.innerHTML = `
     <h2>このアプリのデータをすべて削除しますか？</h2>
-    <p class="lead">項目 <b>${state.items.length}件</b>、やった記録 <b>${state.logs.length}件</b>、設定（読み込めなかったデータの控えも含む）を削除します。<b>元に戻せません。</b></p>
+    <p class="lead">項目 <b>${state.items.length}件</b>、やった記録 <b>${state.logs.length}件</b>、写真、設定（読み込めなかったデータの控えも含む）を削除します。<b>元に戻せません。</b></p>
     <p class="safe">ほかのアプリのデータは消えません。</p>
     <div class="pair"><button type="button" class="quiet" data-testid="delete-cancel">やめる</button><button type="button" class="del" data-testid="delete-ok">削除する</button></div>`;
   const close = () => {

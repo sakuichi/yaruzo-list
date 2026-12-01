@@ -79,6 +79,8 @@ export interface Log {
   minutes?: number;
   doneAt: string;
   kind: CompleteKind;
+  /** 写真のID（本体は IndexedDB yaruzo-list の photos。要件 P-5。20章）。写真が無ければ持たない */
+  photoId?: string;
 }
 
 export interface Prefs {

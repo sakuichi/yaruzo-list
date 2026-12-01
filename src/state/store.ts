@@ -3,7 +3,7 @@
 import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restoreItem, type ItemPatch } from '../domain/items';
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
-import { addLog, deleteLog, isLatestLog } from '../domain/logs';
+import { addLog, deleteLog, isLatestLog, setLogPhoto } from '../domain/logs';
 import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, setAvoidShare, toggleAvoidDay } from '../domain/avoids';
 import { logicalDay } from '../domain/day';
 import { daysFromLogs, recordVisit } from '../domain/visits';
@@ -40,6 +40,8 @@ export type Action =
   /** やらないことをシェアに出すか（要件 S-8・A-8） */
   | { type: 'setAvoidShare'; avoidId: string; share: boolean }
   | { type: 'deleteAvoid'; avoidId: string }
+  /** 記録に写真を付ける・付け直す（photoId あり）、外す（photoId なし。元に戻せる）。要件 P-1・P-6。20章 */
+  | { type: 'setLogPhoto'; logId: string; photoId?: string }
   /** 今日を「開いた日」に記録する（要件 V-1）。元に戻すの対象にしない */
   | { type: 'recordVisit' }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
@@ -52,6 +54,13 @@ export interface Store {
   /** 保存内容を読み直す（ほかのタブで保存されたとき用）。元に戻す先は捨てる */
   reload(): void;
   subscribe(fn: (s: AppState) => void): () => void;
+  /** 使っている写真のID（今の記録と、元に戻す先の記録に付いているもの。重複なし）。起動時の片づけで、これ以外の写真を消す（20章の案A） */
+  photoIdsInUse(): string[];
+  /**
+   * 起動時の写真の片づけをしてよいか。保存データが読めなかった（初期状態で始めた）ときと、
+   * 読めなかったデータの退避キーが残っているあいだは false（退避キーの記録が写真を使っているかもしれないため。レビューの指摘）
+   */
+  photoCleanupAllowed(): boolean;
   /** このアプリのデータをすべて消す（`yaruzo-list:` で始まるキーだけを removeItem。元に戻せない） */
   resetAll(): void;
 }
@@ -216,6 +225,13 @@ function dropBadMinutes<T extends { size: Size; minutes?: unknown }>(x: T): T {
   return rest as T;
 }
 
+/** 記録の写真のIDは中身のある文字列のときだけ残す。変な値は写真のIDだけを取り除いて読む（そのせいで記録を失わないため。P-5） */
+function dropBadPhotoId(log: Log): Log {
+  if (!('photoId' in log) || (typeof log.photoId === 'string' && log.photoId !== '')) return log;
+  const { photoId: _drop, ...rest } = log;
+  return rest as Log;
+}
+
 /** 項目のメモは中身のある文字列のときだけ残す。変な値・空白だけはメモだけを取り除いて読む（そのせいで項目を失わないため。要件 E-15） */
 function dropBadMemo(item: Item): Item {
   if (!('memo' in item) || (typeof item.memo === 'string' && item.memo.trim() !== '')) return item;
@@ -251,7 +267,7 @@ function parseState(raw: string): AppState | null {
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
   const items = s.items.map(dropBadMinutes).map(dropBadMemo).map(dropBadNoShare);
-  const logs = s.logs.map(dropBadMinutes);
+  const logs = s.logs.map(dropBadMinutes).map(dropBadPhotoId);
   const prefs = sanitizePrefs(s.prefs, items);
   return {
     version: 1,
@@ -279,13 +295,13 @@ function backupBroken(storage: Storage, raw: string, now: Date): boolean {
   }
 }
 
-/** 読み込みの結果。退避に失敗したときは、元のデータを上書きしないよう保存を止める（canSave=false） */
-function load(storage: Storage, now: Date): { state: AppState; canSave: boolean } {
+/** 読み込みの結果。退避に失敗したときは、元のデータを上書きしないよう保存を止める（canSave=false）。broken は読めなかったとき true */
+function load(storage: Storage, now: Date): { state: AppState; canSave: boolean; broken: boolean } {
   const raw = storage.getItem(STORAGE_KEY);
-  if (raw === null) return { state: initialState(), canSave: true };
+  if (raw === null) return { state: initialState(), canSave: true, broken: false };
   const parsed = parseState(raw);
-  if (parsed) return { state: parsed, canSave: true };
-  return { state: initialState(), canSave: backupBroken(storage, raw, now) };
+  if (parsed) return { state: parsed, canSave: true, broken: false };
+  return { state: initialState(), canSave: backupBroken(storage, raw, now), broken: true };
 }
 
 /**
@@ -319,7 +335,7 @@ export function createStore(
   const now = opts.now ?? (() => new Date());
   const newId = opts.newId ?? makeId;
   const onSaveError = opts.onSaveError ?? (() => {});
-  let { state, canSave } = load(storage, now());
+  let { state, canSave, broken } = load(storage, now());
   /** 「元に戻す」で戻す先。直前の完了・削除・記録の削除・リストに戻すの1段階だけ持つ */
   let undoSnapshot: AppState | null = null;
   const listeners = new Set<(s: AppState) => void>();
@@ -501,6 +517,21 @@ export function createStore(
           commit({ ...state, avoids: deleteAvoid(state.avoids, action.avoidId) });
           return;
         }
+        case 'setLogPhoto': {
+          const log = state.logs.find((l) => l.id === action.logId);
+          if (!log) return;
+          if (action.photoId === undefined) {
+            if (log.photoId === undefined) return;
+            // 写真を外す：元に戻せる（本体は次に開いたときに片づける。20章の案A）
+            undoSnapshot = clone(state);
+          } else if (undoSnapshot) {
+            // 写真を付ける：元に戻す先はそのまま（完了のトーストの「元に戻す」を効かせたまま）。
+            // 元に戻す先にも同じ記録があれば同じ写真を付ける（ほかの操作を元に戻したときに、付けた写真が外れないように）
+            undoSnapshot = { ...undoSnapshot, logs: setLogPhoto(undoSnapshot.logs, log.id, action.photoId) };
+          }
+          commit({ ...state, logs: setLogPhoto(state.logs, log.id, action.photoId) });
+          return;
+        }
         case 'recordVisit': {
           const today = logicalDay(now(), state.prefs.dayStartHour);
           if (state.visit.days.includes(today)) return;
@@ -526,8 +557,23 @@ export function createStore(
 
     canUndo: () => undoSnapshot !== null,
 
+    photoIdsInUse() {
+      // 保存データ（ほかのタブがあとから保存したものかもしれない）の記録も入れる。storage イベントが届く前に片づけが走っても消さないため
+      const raw = storage.getItem(STORAGE_KEY);
+      const savedLogs = (raw !== null && parseState(raw)?.logs) || [];
+      const ids = new Set<string>();
+      for (const l of [...state.logs, ...(undoSnapshot?.logs ?? []), ...savedLogs]) if (l.photoId !== undefined) ids.add(l.photoId);
+      return [...ids];
+    },
+
+    photoCleanupAllowed() {
+      if (broken) return false;
+      for (let i = 0; i < storage.length; i++) if (storage.key(i)?.startsWith(BROKEN_KEY_PREFIX)) return false;
+      return true;
+    },
+
     reload() {
-      ({ state, canSave } = load(storage, now()));
+      ({ state, canSave, broken } = load(storage, now()));
       undoSnapshot = null;
       notify();
     },
@@ -548,6 +594,7 @@ export function createStore(
       state = initialState();
       // 利用者が消すと決めたので、壊れたデータの退避に失敗して止めていた保存も再開する
       canSave = true;
+      broken = false;
       undoSnapshot = null;
       notify();
     },

@@ -28,7 +28,12 @@ import { openTutorial } from './ui/tutorial';
 import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
-import type { Area, Size } from './domain/types';
+import type { Area, Log, Size } from './domain/types';
+import { createPhotoStore } from './state/photoStore';
+import { unusedPhotoIds } from './domain/photos';
+import { pickPhoto } from './ui/photoPick';
+import { shrinkPhoto } from './ui/photoShrink';
+import { openPhotoViewer } from './ui/photoViewer';
 import { icons } from './ui/icons';
 
 /** Android などでブラウザがインストールを許したときに届くイベント（型が標準に無いため最小限を書く） */
@@ -46,8 +51,13 @@ if (app) {
     <div class="entry"></div>`;
 
   const toast = createToast(document.body);
+  /** 保存に失敗した回数（写真を付けたあと、失敗を「写真を付けました」で上書きしないため） */
+  let saveErrors = 0;
   const store = createStore(window.localStorage, {
-    onSaveError: () => toast.show('保存できませんでした。端末の空き容量を確認してください'),
+    onSaveError: () => {
+      saveErrors++;
+      toast.show('保存できませんでした。端末の空き容量を確認してください');
+    },
   });
 
   // ほかのタブで保存されたら読み直す（あとから保存した方が、ほかのタブの変更を消さないように）
@@ -57,10 +67,67 @@ if (app) {
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---- 段階8：写真（20章）。本体は IndexedDB（src/state/photoStore.ts）、記録には写真のIDだけ ----
+  const photos = createPhotoStore();
+  const newPhotoId = () =>
+    typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+  /** 記録に写真を付ける。押した処理の中で呼ぶこと（選択画面はボタンを押した直後でないと開かない端末があるため） */
+  const attachPhoto = (logId: string) =>
+    pickPhoto(async (file) => {
+      try {
+        const { full, thumb } = await shrinkPhoto(file);
+        // 初めての写真（保存してある写真が0枚）なら、案内を出し、消えにくくするよう要求する（P-9・20章の案F）
+        const first = (await photos.ids()).length === 0;
+        const id = newPhotoId();
+        await photos.put({ id, full, thumb, createdAt: new Date().toISOString() });
+        if (!store.getState().logs.some((l) => l.id === logId)) return; // 選んでいるあいだに記録が消えた（写真は次に開いたときに片づく）
+        const errorsBefore = saveErrors;
+        store.dispatch({ type: 'setLogPhoto', logId, photoId: id });
+        if (saveErrors !== errorsBefore) return; // 「保存できませんでした」を出したまま（写真のIDが残らないため）
+        if (first) void navigator.storage?.persist?.().catch(() => false);
+        toast.show(
+          first ? '写真を付けました。アプリで撮った写真はこのアプリの中だけに残ります。残したい写真はアルバムから選ぶのがおすすめです' : '写真を付けました',
+        );
+      } catch {
+        toast.show('写真を保存できませんでした。別の写真で試すか、端末の空き容量を確認してください');
+      }
+    });
+
+  /** 写真を読み込んでいるあいだに、もう一度押されても2枚開かないように */
+  let openingPhoto = false;
+  const openPhoto = async (log: Log) => {
+    if (openingPhoto || document.querySelector('[data-testid="photo-viewer"]')) return;
+    openingPhoto = true;
+    const blob = log.photoId ? await photos.getFull(log.photoId).catch(() => undefined) : undefined;
+    openingPhoto = false;
+    const behind = document.querySelector<HTMLElement>('[data-testid="history"]');
+    if (!behind || !blob) {
+      toast.show('写真を読み込めませんでした');
+      return;
+    }
+    openPhotoViewer(behind, blob, log.titleSnapshot, {
+      onRemove: () => {
+        store.dispatch({ type: 'setLogPhoto', logId: log.id });
+        toast.show('写真を外しました', () => store.undo());
+      },
+    });
+  };
+
   const complete = (item: Item, kind: CompleteKind, animate: boolean) => {
     const run = () => {
+      const before = store.getState().logs.length;
       store.dispatch({ type: 'complete', itemId: item.id, kind });
-      toast.show(kind === 'once' ? `「${item.title}」完了。やりましたね！` : `「${item.title}」またやるに残しました。いい調子です`, () => store.undo());
+      const logs = store.getState().logs;
+      // 完了で記録が増えたときだけ、その記録に📷を付けられる（項目が消えていて完了しなかったときに、別の記録へ付けないため）
+      const logId = logs.length > before ? logs[logs.length - 1].id : undefined;
+      toast.show(
+        kind === 'once' ? `「${item.title}」完了。やりましたね！` : `「${item.title}」またやるに残しました。いい調子です`,
+        () => store.undo(),
+        logId ? { onClick: () => attachPhoto(logId) } : undefined,
+      );
     };
     // 完了シートから完了したときは、チェックが付く様子を少し見せてから反映する（要件 D-3）
     const row = app.querySelector<HTMLElement>(`[data-testid="item-row"][data-id="${CSS.escape(item.id)}"]`);
@@ -220,8 +287,13 @@ if (app) {
         : undefined,
       deleteAll: () => {
         store.resetAll();
-        toast.show('このアプリのデータを削除しました');
+        // 写真の DB（yaruzo-list）も消す。ほかのアプリの DB には触らない
+        photos.deleteAll().then(
+          () => toast.show('このアプリのデータを削除しました'),
+          () => toast.show('データを削除しました。写真はほかのタブ・アプリを閉じると消えます'),
+        );
       },
+      loadPhotoUsage: () => photos.usage(),
     });
   });
 
@@ -247,6 +319,9 @@ if (app) {
         toast.show(`「${item.title}」をリストに戻しました`, () => store.undo());
       },
       onOpenSheet: () => toast.hide(),
+      attachPhoto: (log) => attachPhoto(log.id),
+      openPhoto: (log) => void openPhoto(log),
+      loadThumb: (photoId) => photos.getThumb(photoId),
       // 今日やったことのシェア（段階7。19章）
       share: () => {
         const s = store.getState();
@@ -316,6 +391,16 @@ if (app) {
   };
   store.subscribe(render);
   render();
+  // 起動時の片づけ：どの記録にも付いていない写真を消す（記録を消した・写真を外した・付け直したあと。20章の案A）
+  // 保存データが読めなかったとき・その退避キーが残っているあいだは片づけない（退避した記録の写真を消さないため）
+  if (store.photoCleanupAllowed())
+    photos
+      .ids()
+      .then((ids) => photos.remove(unusedPhotoIds(ids, store.photoIdsInUse())))
+      .catch(() => {
+      // 写真の DB を開けない環境（一部のプライベートブラウズなど）では何もしない
+    });
+
   // ---- 段階5：ログボ。その日初めて開いたら「開いた日」を記録し、あいさつの帯を出す（要件 V-1・V-5） ----
   const banner = createBanner(app.querySelector('.banner-slot') as HTMLElement);
   /** silent：あいさつの帯は出さずに、開いた日だけ記録する（チュートリアルを出す日。「はじめまして」が重なるため） */
