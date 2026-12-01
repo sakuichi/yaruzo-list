@@ -1634,6 +1634,52 @@ flowchart TD
 <p><b>要注意領域：あり（外部送信）。</b>本人が押したときだけ、「両方」ではカード・✓の写真・シェア文をまとめて共有メニューに渡す（中身は今の「文章」「画像」と同じものの組み合わせ）。ライブラリは足さない。</p>
 <p>既存テストの変更（承認が必要）：(1) 状態をまるごと比べているテスト（store.test.ts・store-2・fold・memo・minutes・share-store・share-text・share-photos など）の prefs に <code>shareMode: 'text'</code> を書き足す（shareWorkOn を足したときと同じ種類）。(2) e2e/share-card.spec.ts #4 の「閉じて開き直すと文章に戻っている」を「シェアしていなければ前の形のまま（文章）」に直す（決めごと D を変えるため）。</p>
 
+<h2 id="ogp">23. OGP（リンクカード）の設定（実装済み 2026-12-02。文言・画像は案のとおり承認）</h2>
+<p>シェア文の URL を X・LINE などに貼ったときに、タイトル・説明・画像のカードが出るようにする。<b>太枠</b>は今回足す箱。アプリの動きは変わらない（ページの見出しの情報と画像を1枚足すだけ）。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>X や LINE にアプリの URL を貼ると、「やるぞリスト」「すきま時間に、やりたいことをひとつ。…」と、下の画像のカードが出る。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  Index["ページの見出し（OGP・説明文）&lt;br/&gt;index.html"]
+  Img["カードの画像 1200×630&lt;br/&gt;public/og.png"]
+  Pages["公開ページ&lt;br/&gt;https://sakuichi.github.io/yaruzo-list/"]
+  SNS["X・LINE などのサーバー（URL が貼られたときに読みに来る）"]
+
+  Index -->|"ビルド"| Pages
+  Img -->|"そのまま配置"| Pages
+  SNS -->|"og:title・og:description・og:image を読む"| Pages
+
+  classDef newbox stroke-width:3px
+  class Index,Img newbox
+</pre>
+</div>
+
+<h3>入れる内容（案）</h3>
+<pre><code>&lt;meta name="description" content="すきま時間に、やりたいことをひとつ。ブラウザだけで使える、やりたいことリスト。データはあなたの端末の中だけ。"&gt;
+og:type        website
+og:site_name   やるぞリスト
+og:title       やるぞリスト
+og:description （description と同じ）
+og:url         https://sakuichi.github.io/yaruzo-list/
+og:image       https://sakuichi.github.io/yaruzo-list/og.png（1200×630。og:image:width・height・alt も付ける）
+og:locale      ja_JP
+twitter:card   summary_large_image</code></pre>
+<p>画像：左にアイコン・アプリ名・ひとこと、右にアプリの行の見本（分野は色の帯と文字の両方で示す。N-11）、下に仕事・プライベートの2色の帯。ライブラリは使わず、HTML を描いたものを PNG にして置く。</p>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>ビルドしたページに description・og:*・twitter:card があり、og:image・og:url は公開ページの絶対 URL</td><td>高</td><td>E2E</td></tr>
+<tr><td>2</td><td>og.png が配信され、1200×630 の PNG</td><td>高</td><td>E2E</td></tr>
+<tr><td>3</td><td>公開後に X・LINE に URL を貼ってカードが出る（X はキャッシュで反映に時間がかかることがある）</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p><b>要注意領域：あり（公開）。</b>公開ページの見え方（リンクカードのタイトル・説明・画像）が変わる。アプリ自身の通信・保存データは変わらない。ライブラリは足さない。</p>
+
 </main>
 </div>
 <!-- 図の描画用（このドキュメントの閲覧時のみ CDN から取得。アプリ本体には含めない） -->
