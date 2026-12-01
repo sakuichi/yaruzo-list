@@ -42,6 +42,7 @@ describe('initialState', () => {
         tutorialDone: false,
         checkHintDone: false,
         shareWorkOn: false,
+        shareMode: 'text',
       },
     });
   });
@@ -202,6 +203,7 @@ describe('store：保存と読み込み', () => {
       tutorialDone: true,
       checkHintDone: true,
       shareWorkOn: false,
+      shareMode: 'text',
     },
   };
 

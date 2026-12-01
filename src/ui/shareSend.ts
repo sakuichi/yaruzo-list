@@ -80,7 +80,13 @@ function download(file: File): void {
  * 渡せない環境ではカードだけをダウンロードする。渡せる環境で共有メニューが開けなかった（押した直後の扱いが切れた など）ときは
  * ダウンロードもたぶん止められるので、share-failed を返してもう一度押してもらう（2026-12-01 ユーザーの決定）
  */
-export async function sendCard(card: File, photos: File[], text: string): Promise<'shared' | 'downloaded' | 'canceled' | 'share-failed' | 'failed'> {
+export async function sendCard(
+  card: File,
+  photos: File[],
+  text: string,
+  /** 「両方」（22章）：ダウンロードに切り替えたとき、文章もコピーする */
+  copyTextOnDownload = false,
+): Promise<'shared' | 'downloaded' | 'downloaded-copied' | 'downloaded-not-copied' | 'canceled' | 'share-failed' | 'failed'> {
   const files = [card, ...photos];
   if (canShareFiles({ text, files })) {
     try {
@@ -92,6 +98,8 @@ export async function sendCard(card: File, photos: File[], text: string): Promis
   }
   try {
     download(card);
+    // 「両方」で文章をコピーできなかったときは、そう伝えるために分ける（黙って抜かない。レビューの指摘）
+    if (copyTextOnDownload) return (await copyText(text)) ? 'downloaded-copied' : 'downloaded-not-copied';
     return 'downloaded';
   } catch {
     return 'failed';

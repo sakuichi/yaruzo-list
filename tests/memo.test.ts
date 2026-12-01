@@ -145,6 +145,7 @@ const PREFS = {
   tutorialDone: true,
   checkHintDone: true,
   shareWorkOn: false,
+  shareMode: 'text',
 };
 
 const OLD_ITEMS = [

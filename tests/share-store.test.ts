@@ -118,7 +118,7 @@ describe('#5 noShare・share・shareWorkOn の無い古いデータ', () => {
     const storage = oldData();
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, shareMode: 'text' });
       expect(s.items).toEqual([ITEM_A, ITEM_B]);
       for (const i of s.items) expect(i).not.toHaveProperty('noShare');
       expect(s.avoids).toEqual([AVOID_1, AVOID_2]);
@@ -155,7 +155,7 @@ describe('#5 正しい値はそのまま読む', () => {
 
   it.each([true, false])('#5 shareWorkOn が boolean（%s）ならそのまま', (v) => {
     const s = loadState(oldData({ prefs: { shareWorkOn: v } }), NOW);
-    expect(s.prefs).toEqual({ ...OLD_PREFS, shareWorkOn: v });
+    expect(s.prefs).toEqual({ ...OLD_PREFS, shareWorkOn: v, shareMode: 'text' });
     expectOtherDataKept(s);
   });
 });
@@ -203,7 +203,7 @@ describe('#5 変な値は、その欄だけ初期値にして読む（項目・�
     const storage = oldData({ prefs: { shareWorkOn: v } });
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, shareMode: 'text' });
       expect(s.items).toEqual([ITEM_A, ITEM_B]);
       expect(s.avoids).toEqual([AVOID_1, AVOID_2]);
       expectOtherDataKept(s);
@@ -341,12 +341,12 @@ describe('setPrefs で shareWorkOn を変える', () => {
     store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: true } });
 
     expect(saved(storage).prefs.shareWorkOn).toBe(true);
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: true });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: true, shareMode: 'text' });
 
     store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: false } });
 
     expect(saved(storage).prefs.shareWorkOn).toBe(false);
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, shareMode: 'text' });
   });
 });
 

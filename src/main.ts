@@ -347,24 +347,29 @@ if (app) {
             minutesByKey: todayMinutesByRow(s, now),
             streak: visitStats(s.visit.days, logicalDay(now, s.prefs.dayStartHour)).streak,
           },
-          onDone: (result, finalRows) => {
-            // 仕事の項目に✓を付けたかを覚えておく（共有・コピーできたときだけ。S-2）
-            const current = store.getState().prefs.shareWorkOn;
-            const next = nextShareWorkOn(finalRows, current);
-            if (next !== current) store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: next } });
-            toast.show(
-              result === 'shared'
-                ? 'シェアしました'
-                : result === 'downloaded'
-                  ? '画像をダウンロードしました'
-                  : result === 'downloaded-no-photos'
-                  ? '画像をダウンロードしました。写真は一緒に送れないため入っていません'
-                  : result === 'copied'
-                  ? 'コピーしました。貼り付けて送れます'
-                  : result === 'copied-text-only'
-                    ? '写真は送れないため、文章だけをコピーしました'
-                    : '共有メニューを開けなかったため、文章だけをコピーしました',
-            );
+          initialMode: s.prefs.shareMode,
+          onDone: (result, finalRows, mode) => {
+            // 仕事の項目に✓を付けたか（S-2）と、シェアの形（22章）を覚えておく。共有・コピー・ダウンロードできたときだけ
+            const prefs = store.getState().prefs;
+            const patch: Partial<typeof prefs> = {};
+            const workOn = nextShareWorkOn(finalRows, prefs.shareWorkOn);
+            if (workOn !== prefs.shareWorkOn) patch.shareWorkOn = workOn;
+            if (mode !== prefs.shareMode) patch.shareMode = mode;
+            if (Object.keys(patch).length > 0) store.dispatch({ type: 'setPrefs', patch });
+            const NO_PHOTOS = '。写真は一緒に送れないため入っていません';
+            const messages: Record<typeof result, string> = {
+              shared: 'シェアしました',
+              copied: 'コピーしました。貼り付けて送れます',
+              'copied-text-only': '写真は送れないため、文章だけをコピーしました',
+              'copied-share-failed': '共有メニューを開けなかったため、文章だけをコピーしました',
+              downloaded: '画像をダウンロードしました',
+              'downloaded-no-photos': `画像をダウンロードしました${NO_PHOTOS}`,
+              'downloaded-copied': '画像をダウンロードし、文章をコピーしました',
+              'downloaded-copied-no-photos': `画像をダウンロードし、文章をコピーしました${NO_PHOTOS}`,
+              'downloaded-not-copied': '画像をダウンロードしました。文章はコピーできませんでした',
+              'downloaded-not-copied-no-photos': `画像をダウンロードしました。文章はコピーできませんでした${NO_PHOTOS}`,
+            };
+            toast.show(messages[result]);
           },
         });
       },

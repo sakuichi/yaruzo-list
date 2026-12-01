@@ -8,6 +8,8 @@ import type { PaletteId } from './palettes';
 export type Area = 'work' | 'private';
 export type Size = 'short' | 'long';
 export type CompleteKind = 'once' | 'repeat';
+/** シェアの形（22章）。文章・画像カード・両方 */
+export type ShareMode = 'text' | 'image' | 'both';
 
 export interface Item {
   id: string;
@@ -114,6 +116,8 @@ export interface Prefs {
   checkHintDone: boolean;
   /** シェアで仕事の項目を✓にしたか（前回の状態。初期値・古いデータは false。要件 S-2） */
   shareWorkOn: boolean;
+  /** シェアの形（前回シェアできたときの形。初期値・古いデータ・変な値は 'text'。22章） */
+  shareMode: ShareMode;
 }
 
 export interface AppState {

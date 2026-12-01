@@ -79,6 +79,7 @@ describe('#7 collapsed の無い古いデータ・変な値の読み込み', () 
       tutorialDone: true,
       checkHintDone: true,
       shareWorkOn: false,
+      shareMode: 'text',
     });
     expect(s.items).toEqual([ITEM]);
   });

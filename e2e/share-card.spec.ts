@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
-// 設計 21：段階8-2b 画像カードでシェア（要件 S-6。決めごと F〜I は案1、文章／画像の選択は覚えない＝決めごと D）。
+// 設計 21：段階8-2b 画像カードでシェア（要件 S-6。決めごと F〜I は案1）。
+// 文章／画像の選択を覚えない決めごと D は、設計 22 で「シェアできたときだけ覚える（切り替えただけでは覚えない）」に変わった（#4 を合わせて直した）。
 // 承認済みテスト項目 #4〜#9（E2E）。カードに載せる文字の中身は単体（tests/share-card.test.ts）で確かめる。
 // 写真は seed したあと、振り返りの記録のシートの log-photo から本当に付ける（e2e/share-photos.spec.ts と同じやり方）。
 // navigator.share・navigator.canShare・navigator.clipboard は page.addInitScript で差し替え、
@@ -204,8 +205,8 @@ async function send(sheet: Locator): Promise<void> {
 
 // ---- #4 文章／画像の切り替え ----
 
-test.describe('#4 文章／画像の切り替え（開いたときは文章。選択は覚えない）', () => {
-  test('#4 開いたときは文章。「画像」で share-card が 1080×1350 で読み込まれ見本の文章は消える。「文章」に戻すと見本が見え、閉じて開き直すと文章に戻っている', async ({ page }) => {
+test.describe('#4 文章／画像の切り替え（初めて開いたときは文章。切り替えただけでは覚えない）', () => {
+  test('#4 開いたときは文章。「画像」で share-card が 1080×1350 で読み込まれ見本の文章は消える。「文章」に戻すと見本が見える。シェアしていなければ、開き直しても前の形（文章）のまま', async ({ page }) => {
     await stub(page, { share: 'ok', files: true });
     await seed(page, { items: [item('a', '本を読む')], logs: [log('l1', 'a', '本を読む', iso('2026-12-01T09:00:00+09:00'))] });
 
@@ -232,7 +233,7 @@ test.describe('#4 文章／画像の切り替え（開いたときは文章。�
     await expect(sheet.getByTestId('share-preview')).toBeVisible();
     await expect(sheet.getByTestId('share-card')).toBeHidden();
 
-    // 画像にしてから閉じて、開き直す
+    // 画像に切り替えただけで（シェアせずに）閉じて、開き直す。切り替えただけでは覚えないので、前の形（文章）のまま（設計 22 の決めごと A）
     await toImage(sheet);
     await sheet.getByTestId('share-close').click();
     await expect(page.getByTestId('share-sheet')).toHaveCount(0);

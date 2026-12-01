@@ -83,6 +83,7 @@ const defaultPrefs = (): Prefs => ({
   tutorialDone: false,
   checkHintDone: false,
   shareWorkOn: false,
+  shareMode: 'text',
 });
 
 export function initialState(): AppState {
@@ -137,6 +138,7 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : true,
     checkHintDone: typeof p.checkHintDone === 'boolean' ? p.checkHintDone : true,
     shareWorkOn: p.shareWorkOn === true,
+    shareMode: isOneOf(p.shareMode, ['text', 'image', 'both'] as const) ? p.shareMode : d.shareMode,
   };
 }
 

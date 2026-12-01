@@ -61,6 +61,7 @@ describe('#2 配色・案内表示済みの設定の読み込み', () => {
       tutorialDone: true,
       checkHintDone: true,
       shareWorkOn: false,
+      shareMode: 'text',
     });
     expect(s.items.map((i) => i.title)).toEqual(['本を読む']);
   });
