@@ -9,6 +9,8 @@ export interface AvoidHandlers {
   graduate(avoid: Avoid): void;
   restore(avoid: Avoid): void;
   edit(avoid: Avoid, title: string): void;
+  /** シェアに出すか（要件 S-8・A-8） */
+  setShare(avoid: Avoid, share: boolean): void;
   remove(avoid: Avoid): void;
   /** シートを開く前に（前のトーストを消すなど） */
   onOpenSheet(): void;
@@ -169,17 +171,20 @@ function openAvoidEdit(avoid: Avoid, behind: HTMLElement, handlers: AvoidHandler
   sheet.innerHTML = `
     <div class="sheet-head"><h2>編集</h2><button type="button" class="close-btn" data-testid="avoid-edit-close" aria-label="閉じる">×</button></div>
     <label class="field"><span>やめたいこと</span><input type="text" data-testid="avoid-edit-title" autocomplete="off"></label>
+    <label class="check-field"><input type="checkbox" data-testid="avoid-edit-share"><span>シェアに出す<small>「今日やったことをシェア」の確認画面で、最初から✓を付けます</small></span></label>
     <button type="button" class="primary" data-testid="avoid-edit-save">保存</button>
     <button type="button" class="danger-link" data-testid="avoid-edit-delete">この項目を削除</button>`;
   const input = sheet.querySelector('[data-testid="avoid-edit-title"]') as HTMLInputElement;
   const save = sheet.querySelector('[data-testid="avoid-edit-save"]') as HTMLButtonElement;
   input.value = avoid.title; // 文字は value で入れる（HTML として解釈させないため）
+  const share = sheet.querySelector('[data-testid="avoid-edit-share"]') as HTMLInputElement;
+  share.checked = avoid.share === true; // 要件 A-8。初期値は出さない
   const paint = () => {
     save.disabled = input.value.trim() === '';
   };
   input.addEventListener('input', paint);
   // 書き換えた状態では、背景のタップや Escape では閉じない（×では閉じる）
-  const isDirty = () => input.value !== avoid.title;
+  const isDirty = () => input.value !== avoid.title || share.checked !== (avoid.share === true);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && !isDirty()) close();
   };
@@ -193,6 +198,7 @@ function openAvoidEdit(avoid: Avoid, behind: HTMLElement, handlers: AvoidHandler
     if (save.disabled) return;
     close();
     if (input.value.trim() !== avoid.title) handlers.edit(avoid, input.value);
+    if (share.checked !== (avoid.share === true)) handlers.setShare(avoid, share.checked);
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) save.click();

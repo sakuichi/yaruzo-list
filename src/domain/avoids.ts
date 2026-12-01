@@ -38,6 +38,16 @@ export function editAvoid(avoids: Avoid[], id: string, title: string): Avoid[] {
   return avoids.map((a) => (a.id === id ? { ...a, title: t } : a));
 }
 
+/** シェアに出すか（要件 S-8・A-8）。true なら share を付け、false なら外す。無い id なら何もしない */
+export function setAvoidShare(avoids: Avoid[], id: string, share: boolean): Avoid[] {
+  return avoids.map((a) => {
+    if (a.id !== id) return a;
+    if (share) return { ...a, share: true };
+    const { share: _drop, ...rest } = a;
+    return rest;
+  });
+}
+
 export function deleteAvoid(avoids: Avoid[], id: string): Avoid[] {
   return avoids.filter((a) => a.id !== id);
 }

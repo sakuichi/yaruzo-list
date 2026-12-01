@@ -78,6 +78,7 @@ describe('#7 collapsed の無い古いデータ・変な値の読み込み', () 
       recentTags: ['読書'],
       tutorialDone: true,
       checkHintDone: true,
+      shareWorkOn: false,
     });
     expect(s.items).toEqual([ITEM]);
   });

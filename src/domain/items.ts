@@ -15,6 +15,8 @@ export interface ItemPatch {
   memo?: string;
   /** いつやるか（要件 W-1） */
   when?: Item['when'];
+  /** シェアに出すか（要件 S-8）。false なら noShare を付け、true なら外す。undefined なら変えない */
+  share?: boolean;
 }
 
 export function addItem(
@@ -52,6 +54,8 @@ export function editItem(items: Item[], itemId: string, patch: ItemPatch): Item[
     if (patch.area !== undefined) next.area = patch.area;
     if (patch.when === 'any' || patch.when === 'weekday' || patch.when === 'holiday') next.when = patch.when;
     if (patch.tags !== undefined) next.tags = normalizeTags(patch.tags);
+    if (patch.share === false) next.noShare = true;
+    else if (patch.share === true) delete next.noShare;
     if (typeof patch.memo === 'string') {
       const memo = patch.memo.trim(); // 中の改行や行の頭の空白はそのまま
       if (memo) next.memo = memo;

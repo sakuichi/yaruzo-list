@@ -87,6 +87,7 @@ flowchart LR
     Bulk["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
     Detail["詳細（編集・削除）&lt;br/&gt;src/ui/detailView.ts"]
     History["履歴&lt;br/&gt;src/ui/historyView.ts"]
+    ShareV["シェアの確認画面・送り方（段階7）&lt;br/&gt;src/ui/shareSheet.ts・src/ui/shareSend.ts"]
     ThemeBar["テーマの1行・テーマを書くシート&lt;br/&gt;src/ui/themeBar.ts"]
     AvoidV["やらないことの一覧・シート&lt;br/&gt;src/ui/avoidView.ts"]
     Settings["設定&lt;br/&gt;src/ui/settingsView.ts"]
@@ -119,6 +120,8 @@ flowchart LR
   Bulk -->|"addItems（複数）"| Store
   Detail -->|"editItem / deleteItem"| Store
   History -->|"deleteLog / restoreItem"| Store
+  History -->|"今日やったことをシェア"| ShareV -->|"setPrefs {shareWorkOn}（共有・コピーできたときだけ）"| Store
+  ShareV -->|"シェア文（本人が選んだ送り先へ。アプリは送信しない）"| OS["端末の共有メニュー・クリップボード"]
   ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Store
   Settings -->|"設定変更・データ削除"| Store
   Tutorial -->|"メインの分野・テーマ・最初の項目・終わった印"| Store
@@ -138,6 +141,7 @@ flowchart LR
     Form["src/ui/entryForm.ts"]
     Bulk["src/ui/bulkForm.ts"]
     History["src/ui/historyView.ts"]
+    ShareV["src/ui/shareSheet.ts"]
     ThemeBarC["src/ui/themeBar.ts"]
     AvoidC["src/ui/avoidView.ts"]
     Main["src/main.ts"]
@@ -182,7 +186,8 @@ flowchart LR
   Stats --> Dur
   List --> Dur
   Form --> Dur
-  History -->|"今日のlogs + 選んだ項目"| ShareText -->|"シェア文"| History
+  History -->|"items・logs・avoids + 今日"| ShareText -->|"シェアできる行があるか"| History
+  ShareV -->|"items・logs・avoids・shareWorkOn + 今日 / ✓の付いた行"| ShareText -->|"行と最初の✓ / シェア文 / 次の shareWorkOn"| ShareV
 
   Visits --> Day
   Stats --> Day
@@ -214,6 +219,7 @@ type Item = {
   tags: string[];                  // 3つまで
   url?: string;
   memo?: string;                   // メモ（複数行・任意。編集画面だけで書く。E-15。18章）
+  noShare?: true;                  // 「シェアに出さない」にした項目だけ持つ（S-8。19章）
   area: 'work' | 'private';
   size: 'short' | 'long';          // short=5分 / long=時間あり
   minutes?: number;                // 時間ありの所要時間（分。15〜180から選ぶ）。無ければ60。5分の項目は持たない（E-14）
@@ -229,6 +235,7 @@ type Avoid = {                     // やらないこと（段階4-2。A-1〜A-8
   title: string;
   createdAt: string;
   graduatedAt?: string;            // 卒業した日時。あれば一覧から外し「卒業したこと」に出す
+  share?: true;                    // 「シェアに出す」にしたやらないことだけ持つ（初期値は出さない。S-8・A-8。19章）
   days: string[];                  // やらなかった日（1日の始まりで区切った 'YYYY-MM-DD'）。やってしまった日は記録しない
 };
 
@@ -1282,7 +1289,7 @@ flowchart TD
 </table>
 <p>要注意領域：なし。既存テストの変更：なし（memo は無くてもよい欄なので、状態を丸ごと比べるテストに影響しない見込み）。</p>
 
-<h2 id="stage7">19. 段階7 今日やったことのシェア（設計案。2026-12-01。承認待ち）</h2>
+<h2 id="stage7">19. 段階7 今日やったことのシェア（実装済み 2026-12-01。決めごとはすべて案1）</h2>
 <p>要件：S-1〜S-5・S-8（S-6 画像カードは後回し、S-7・P-8 写真付きは段階8）。要件で決まっていない所を、下の「決めること」に案として並べた（おすすめは案1）。<b>太枠</b>は今回変える・足す箱。</p>
 
 <h3>完成イメージ</h3>
@@ -1306,14 +1313,15 @@ flowchart TD
   AvoidC["やらないことの編集（同じスイッチ。初期値は出さない）&lt;br/&gt;src/ui/avoidView.ts"]
   Day["今日の区切り&lt;br/&gt;src/domain/day.ts"]
 
-  Hist -->|"押した"| Main -->|"state + 今"| Sheet
-  Sheet -->|"logs・avoids・items + 今日 + shareWorkOn"| Pick -->|"候補の行 {種類, 文字, 分野, 最初の✓}[]"| Sheet
+  Hist -->|"items・logs・avoids + 今（ボタンを押せるか）"| Pick
+  Hist -->|"押した"| Main -->|"logs・avoids・items + 今 + shareWorkOn"| Pick -->|"候補の行 {種類, 文字, 分野, 回数, 最初の✓}[]"| Main
+  Main -->|"候補の行 + 今日"| Sheet
   Pick --> Day
   Sheet -->|"✓の付いた行 + 今日の日付"| Text -->|"シェア文"| Sheet
   Sheet -->|"シェア文"| Send -->|"shared / copied / canceled / failed"| Sheet
-  Sheet -->|"仕事の項目を✓にしてシェアしたか"| Main -->|"setPrefs {shareWorkOn}"| Store
+  Sheet -->|"shared / copied + 送ったときの行"| Main -->|"setPrefs {shareWorkOn}（値が変わるときだけ）"| Store
   Detail -->|"editItem {share}"| Store
-  AvoidC -->|"editAvoid {share}"| Store
+  AvoidC -->|"setAvoidShare {avoidId, share}"| Store
 
   classDef newbox stroke-width:3px
   class Hist,Sheet,Pick,Text,Send,Store,Detail,AvoidC newbox
@@ -1325,7 +1333,7 @@ Avoid に  share?: true     // 「シェアに出す」にしたやらないこ�
 Prefs に  shareWorkOn: boolean   // シェアで仕事の項目を✓にしたか（前回の状態。初期値・古いデータは false。S-2）
 // どれも古いデータに無いときは初期値で読む。version は変えない</code></pre>
 
-<h3>決めること（おすすめは案1）</h3>
+<h3>決めること（2026-12-01：ユーザーが「おすすめで」。すべて案1に決定）</h3>
 <table>
 <tr><th>#</th><th>決めること</th><th>案1（おすすめ）</th><th>案2</th></tr>
 <tr><td>A</td><td>今日、同じ項目を2回やったとき</td><td>1行にまとめて「↻ ストレッチ ×2」</td><td>2行に分けて出す</td></tr>
@@ -1340,7 +1348,7 @@ Prefs に  shareWorkOn: boolean   // シェアで仕事の項目を✓にした�
 <tr><th>項目</th><th>内容</th></tr>
 <tr><td>シェア文</td><td>「今日やったこと（12/1）」の1行、✓の付いた行（完了は「✓」、またやるは「↻」）、空行、「#やるぞリスト」、アプリの URL（https://sakuichi.github.io/yaruzo-list/）。日付は1日の区切りで分けた今日（S-1・S-3）</td></tr>
 <tr><td>文に入れないもの</td><td>メモ・タグ・URL・所要時間・積み上げ時間・連続日数（E-15。S-6 は後回し）</td></tr>
-<tr><td>仕事の項目の最初の✓</td><td>shareWorkOn が false なら外す、true なら付ける。シェアしたとき、仕事の項目が1つでも並んでいたら「仕事の項目に✓が1つでも付いていたか」で shareWorkOn を上書きする（S-2）。取り消したときは変えない</td></tr>
+<tr><td>仕事の項目の最初の✓</td><td>shareWorkOn が false なら外す、true なら付ける。シェアしたとき、仕事の項目が1つでも並んでいたら「仕事の項目に✓が1つでも付いていたか」で shareWorkOn を上書きする（S-2）。取り消したとき・共有メニューを開いているあいだに確認画面を閉じたときは変えない。判定には「送ったときの✓」を使う（共有メニューを開いているあいだに✓を変えても、送った内容で決める。レビューの指摘。e2e/share-extra.spec.ts ⑦⑧）</td></tr>
 <tr><td>削除した項目の記録</td><td>記録に残っている文字（titleSnapshot）で出す。分野は分からないのでプライベート扱い、シェアに出さない設定も無し</td></tr>
 <tr><td>送り方</td><td>navigator.share があれば { text: シェア文 } で開く。無い・使えないときは navigator.clipboard.writeText。どちらも使えないときは文章を選んだ状態で見せ「長押しでコピーしてください」（S-4）</td></tr>
 <tr><td>アプリからの送信</td><td>しない。共有メニューで送り先を選んで送るのは本人（S-5）。アプリが通信するものは増えない</td></tr>

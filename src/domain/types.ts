@@ -16,6 +16,8 @@ export interface Item {
   url?: string;
   /** メモ（複数行・任意。要件 E-15）。編集画面だけで書ける。空なら持たない */
   memo?: string;
+  /** 「シェアに出さない」にした項目だけ持つ（要件 S-8。初期値は出す） */
+  noShare?: true;
   area: Area;
   size: Size;
   /** 時間ありの所要時間（分。要件 E-14）。無ければ60分。5分の項目は持たない */
@@ -55,6 +57,8 @@ export interface Avoid {
   createdAt: string;
   /** 卒業した日時。あれば一覧から外す（要件 A-4） */
   graduatedAt?: string;
+  /** 「シェアに出す」にしたやらないことだけ持つ（要件 S-8・A-8。初期値は出さない） */
+  share?: true;
   /** やらなかった日（1日の始まりで区切った 'YYYY-MM-DD'。昇順）。やってしまった日は記録しない（要件 A-6） */
   days: string[];
 }
@@ -106,6 +110,8 @@ export interface Prefs {
   tutorialDone: boolean;
   /** 「やったらここをタップ」の吹き出しを出し終えたか（要件 O-4）。古いデータに無いときは true */
   checkHintDone: boolean;
+  /** シェアで仕事の項目を✓にしたか（前回の状態。初期値・古いデータは false。要件 S-2） */
+  shareWorkOn: boolean;
 }
 
 export interface AppState {

@@ -48,6 +48,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     <div class="field"><span>タグ</span><div class="tags-slot"></div></div>
     <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
     <label class="field"><span>メモ</span><textarea data-testid="detail-memo" rows="4" placeholder="なぜやりたいか、どこまでやったか など（任意）"></textarea></label>
+    <label class="check-field"><input type="checkbox" data-testid="detail-share"><span>シェアに出す<small>「今日やったことをシェア」の確認画面で、最初から✓を付けます</small></span></label>
     <button type="button" class="primary" data-testid="detail-save">保存</button>
     <button type="button" class="danger-link" data-testid="detail-delete">この項目を削除</button>`;
 
@@ -60,6 +61,8 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   url.value = item.url ?? '';
   const memo = sheet.querySelector('[data-testid="detail-memo"]') as HTMLTextAreaElement;
   memo.value = item.memo ?? ''; // 文字は value で入れる（HTML として解釈させないため）
+  const share = sheet.querySelector('[data-testid="detail-share"]') as HTMLInputElement;
+  share.checked = !item.noShare; // 要件 S-8。初期値は出す
   const tagEditor = createTagEditor(sheet.querySelector('.tags-slot') as HTMLElement, 'detail', (q, chosen) =>
     handlers.suggestTags(area, q, chosen),
   );
@@ -112,6 +115,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     title.value !== item.title ||
     url.value !== (item.url ?? '') ||
     memo.value !== (item.memo ?? '') ||
+    share.checked !== !item.noShare ||
     size !== item.size ||
     (size === 'long' && minutes !== initialMinutes) ||
     area !== item.area ||
@@ -135,7 +139,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   save.addEventListener('click', () => {
     if (save.disabled) return;
     close();
-    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when, memo: memo.value });
+    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when, memo: memo.value, share: share.checked });
   });
   sheet.querySelector('[data-testid="detail-delete"]')!.addEventListener('click', () => {
     close();

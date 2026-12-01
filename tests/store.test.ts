@@ -41,6 +41,7 @@ describe('initialState', () => {
         recentTags: [],
         tutorialDone: false,
         checkHintDone: false,
+        shareWorkOn: false,
       },
     });
   });
@@ -200,6 +201,7 @@ describe('store：保存と読み込み', () => {
       recentTags: [],
       tutorialDone: true,
       checkHintDone: true,
+      shareWorkOn: false,
     },
   };
 

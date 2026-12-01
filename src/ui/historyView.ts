@@ -6,6 +6,7 @@ import { monthGrid, visitStats } from '../domain/visits';
 import { isLatestLog } from '../domain/logs';
 import { formatTotal, tripSentence } from '../domain/trip';
 import { themeJourney } from '../domain/themes';
+import { shareRows } from '../domain/shareText';
 import type { AppState, Item, Log } from '../domain/types';
 import { icons } from './icons';
 
@@ -18,6 +19,8 @@ export interface HistoryHandlers {
   restore(item: Item): void;
   /** 記録のシートを開く直前（前のトーストを消すため） */
   onOpenSheet(): void;
+  /** 「今日やったことをシェア」（要件 S-1。19章） */
+  share(): void;
   onClose(): void;
 }
 
@@ -117,8 +120,8 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   const body = view.querySelector('.body') as HTMLElement;
 
   const onKey = (e: KeyboardEvent) => {
-    // 記録のシートが上に出ているときは、そちらが先に閉じる
-    if (e.key === 'Escape' && !document.querySelector('[data-testid="log-sheet"]')) close();
+    // 記録のシート・シェアの確認画面が上に出ているときは、そちらが先に閉じる
+    if (e.key === 'Escape' && !document.querySelector('[data-testid="log-sheet"], [data-testid="share-sheet"]')) close();
   };
   function close() {
     behind.inert = false;
@@ -130,6 +133,7 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   view.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-testid="history-close"]')) return close();
+    if (t.closest('[data-testid="history-share"]')) return handlers.share();
     // カレンダーの月を移る（今月より先には進まない）
     const nav = t.closest<HTMLButtonElement>('[data-testid="history-cal-prev"], [data-testid="history-cal-next"]');
     if (nav && !nav.disabled && state) {
@@ -163,6 +167,11 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
       const v = visitStats(next.visit.days, today);
       let html = `<p class="stat" data-testid="history-visit">連続 <b>${v.streak}</b> 日目。通算 <b>${v.total}</b> 日、これまでの最高は <b>${v.best}</b> 日です。</p>`;
       html += `<p class="stat" data-testid="history-week">今週は <b>${week}</b> 件やりました。</p>`;
+      // 今日やったことのシェア（S-1）。今日の記録も今日の印のやらないことも無ければ押せない（19章の案1）
+      const canShare = shareRows(next, now).length > 0;
+      html += `<div class="share-line"><button type="button" class="share-btn" data-testid="history-share"${canShare ? '' : ' disabled'}>${icons.share(16)}今日やったことをシェア</button>${
+        canShare ? '' : '<small data-testid="history-share-note">今日やったことがまだありません</small>'
+      }</div>`;
       const [ty, tm] = today.split('-').map(Number);
       const shown = new Date(ty, tm - 1 - monthBack, 1);
       html += calendarHtml(shown.getFullYear(), shown.getMonth() + 1, today, next.visit.days, p.weekStart, monthBack === 0);

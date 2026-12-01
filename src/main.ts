@@ -26,6 +26,8 @@ import { firstScreen } from './domain/onboarding';
 import { MAX_THEMES } from './domain/themes';
 import { openTutorial } from './ui/tutorial';
 import { showCheckHint } from './ui/checkHint';
+import { nextShareWorkOn, shareRows } from './domain/shareText';
+import { openShareSheet } from './ui/shareSheet';
 import type { Area, Size } from './domain/types';
 import { icons } from './ui/icons';
 
@@ -110,6 +112,7 @@ if (app) {
       toast.show(`「${a.title}」を一覧に戻しました`, () => store.undo());
     },
     edit: (a, title) => store.dispatch({ type: 'editAvoid', avoidId: a.id, title }),
+    setShare: (a, share) => store.dispatch({ type: 'setAvoidShare', avoidId: a.id, share }),
     remove: (a) => {
       store.dispatch({ type: 'deleteAvoid', avoidId: a.id });
       toast.show(`「${a.title}」を削除しました`, () => store.undo());
@@ -244,6 +247,24 @@ if (app) {
         toast.show(`「${item.title}」をリストに戻しました`, () => store.undo());
       },
       onOpenSheet: () => toast.hide(),
+      // 今日やったことのシェア（段階7。19章）
+      share: () => {
+        const s = store.getState();
+        const now = new Date();
+        const rows = shareRows(s, now);
+        const behind = document.querySelector<HTMLElement>('[data-testid="history"]');
+        if (rows.length === 0 || !behind) return;
+        toast.hide();
+        openShareSheet(behind, rows, logicalDay(now, s.prefs.dayStartHour), {
+          onDone: (result, finalRows) => {
+            // 仕事の項目に✓を付けたかを覚えておく（共有・コピーできたときだけ。S-2）
+            const current = store.getState().prefs.shareWorkOn;
+            const next = nextShareWorkOn(finalRows, current);
+            if (next !== current) store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: next } });
+            toast.show(result === 'shared' ? 'シェアしました' : 'コピーしました。貼り付けて送れます');
+          },
+        });
+      },
       onClose: () => {
         historyView = null;
       },

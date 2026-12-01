@@ -144,6 +144,7 @@ const PREFS = {
   recentTags: ['読書'],
   tutorialDone: true,
   checkHintDone: true,
+  shareWorkOn: false,
 };
 
 const OLD_ITEMS = [

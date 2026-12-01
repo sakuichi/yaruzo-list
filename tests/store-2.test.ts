@@ -60,6 +60,7 @@ describe('#2 配色・案内表示済みの設定の読み込み', () => {
       recentTags: ['読書'],
       tutorialDone: true,
       checkHintDone: true,
+      shareWorkOn: false,
     });
     expect(s.items.map((i) => i.title)).toEqual(['本を読む']);
   });

@@ -4,7 +4,7 @@ import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restore
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
 import { addLog, deleteLog, isLatestLog } from '../domain/logs';
-import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, toggleAvoidDay } from '../domain/avoids';
+import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, setAvoidShare, toggleAvoidDay } from '../domain/avoids';
 import { logicalDay } from '../domain/day';
 import { daysFromLogs, recordVisit } from '../domain/visits';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
@@ -37,6 +37,8 @@ export type Action =
   | { type: 'graduateAvoid'; avoidId: string }
   | { type: 'restoreAvoid'; avoidId: string }
   | { type: 'editAvoid'; avoidId: string; title: string }
+  /** やらないことをシェアに出すか（要件 S-8・A-8） */
+  | { type: 'setAvoidShare'; avoidId: string; share: boolean }
   | { type: 'deleteAvoid'; avoidId: string }
   /** 今日を「開いた日」に記録する（要件 V-1）。元に戻すの対象にしない */
   | { type: 'recordVisit' }
@@ -71,6 +73,7 @@ const defaultPrefs = (): Prefs => ({
   // 保存データが無い初回だけ false（チュートリアルと吹き出しを出す）。古いデータに無いときは true で読む（sanitizePrefs）
   tutorialDone: false,
   checkHintDone: false,
+  shareWorkOn: false,
 });
 
 export function initialState(): AppState {
@@ -124,6 +127,7 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     // この機能より前から使っている人（欄が無い）には、今さらチュートリアルや吹き出しを出さない（2026-12-01 の設計）
     tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : true,
     checkHintDone: typeof p.checkHintDone === 'boolean' ? p.checkHintDone : true,
+    shareWorkOn: p.shareWorkOn === true,
   };
 }
 
@@ -158,6 +162,7 @@ function sanitizeAvoids(v: unknown): Avoid[] {
     const days = Array.isArray(a.days) ? [...new Set(a.days.filter((d): d is string => isStr(d) && DAY_RE.test(d)))].sort() : [];
     const avoid: Avoid = { id: a.id, title: a.title, createdAt: a.createdAt, days };
     if (isStr(a.graduatedAt)) avoid.graduatedAt = a.graduatedAt;
+    if (a.share === true) avoid.share = true;
     out.push(avoid);
   }
   return out;
@@ -218,6 +223,13 @@ function dropBadMemo(item: Item): Item {
   return rest as Item;
 }
 
+/** 「シェアに出さない」の印は true のときだけ残す。変な値は印だけを取り除いて読む（要件 S-8） */
+function dropBadNoShare(item: Item): Item {
+  if (!('noShare' in item) || item.noShare === true) return item;
+  const { noShare: _drop, ...rest } = item;
+  return rest as Item;
+}
+
 /** 畳んだグループ。short・long を1つずつ確かめ、boolean でなければ開いている（false）にする */
 function sanitizeCollapsed(v: unknown): Prefs['collapsed'] {
   const c = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
@@ -238,7 +250,7 @@ function parseState(raw: string): AppState | null {
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
-  const items = s.items.map(dropBadMinutes).map(dropBadMemo);
+  const items = s.items.map(dropBadMinutes).map(dropBadMemo).map(dropBadNoShare);
   const logs = s.logs.map(dropBadMinutes);
   const prefs = sanitizePrefs(s.prefs, items);
   return {
@@ -469,6 +481,12 @@ export function createStore(
           if (!state.avoids.some((a) => a.id === action.avoidId)) return;
           undoSnapshot = clone(state);
           commit({ ...state, avoids: restoreAvoid(state.avoids, action.avoidId) });
+          return;
+        }
+        case 'setAvoidShare': {
+          if (!state.avoids.some((a) => a.id === action.avoidId)) return;
+          undoSnapshot = null;
+          commit({ ...state, avoids: setAvoidShare(state.avoids, action.avoidId, action.share) });
           return;
         }
         case 'editAvoid': {
