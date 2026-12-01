@@ -13,6 +13,8 @@ export interface ShareRow {
   area: Area | 'avoid';
   count: number;
   checked: boolean;
+  /** 「シェアに出さない」の項目の行だけ true（shareWorkOn の判定に入れないため） */
+  noShare?: true;
 }
 
 export const SHARE_URL = 'https://sakuichi.github.io/yaruzo-list/';
@@ -21,7 +23,8 @@ export const SHARE_TAG = '#やるぞリスト';
 /**
  * 確認画面に並べる行と、最初の✓。
  * - 今日の記録を項目ごとに1行にまとめる（今日いちばん早くやった順）。削除した項目は記録の名前で出し、プライベート扱い
- * - 最初の✓：「シェアに出さない」の項目は外す。仕事の項目は前回の状態（shareWorkOn）。それ以外は付ける（S-2・S-8）
+ * - 最初の✓：「シェアに出さない」の項目と、削除した項目（仕事だったかもしれない）は外す。
+ *   仕事の項目は前回の状態（shareWorkOn）。それ以外は付ける（S-2・S-8）
  * - そのあとに、今日の印があるやらないこと。✓は「シェアに出す」にしたものだけ（A-8）
  */
 export function shareRows(state: Pick<AppState, 'items' | 'logs' | 'avoids' | 'prefs'>, now: Date): ShareRow[] {
@@ -37,8 +40,10 @@ export function shareRows(state: Pick<AppState, 'items' | 'logs' | 'avoids' | 'p
     const last = logs[logs.length - 1];
     const item = state.items.find((i) => i.id === itemId);
     const area: Area = item?.area ?? 'private';
-    const checked = item?.noShare ? false : area === 'work' ? shareWorkOn : true;
-    return { key: `item:${itemId}`, kind: last.kind, title: item?.title ?? last.titleSnapshot, area, count: logs.length, checked };
+    const checked = !item || item.noShare ? false : area === 'work' ? shareWorkOn : true;
+    const row: ShareRow = { key: `item:${itemId}`, kind: last.kind, title: item?.title ?? last.titleSnapshot, area, count: logs.length, checked };
+    if (item?.noShare) row.noShare = true;
+    return row;
   });
   for (const a of state.avoids) {
     if (!a.days.includes(today)) continue;
@@ -61,8 +66,11 @@ export function shareText(rows: ShareRow[], today: string): string {
   return [`今日やったこと（${m}/${d}）`, ...lines, '', SHARE_TAG, SHARE_URL].join('\n');
 }
 
-/** シェアしたあとの shareWorkOn。仕事の行が無ければ今のまま、あれば「仕事の行に✓が1つでもあるか」（S-2） */
+/**
+ * シェアしたあとの shareWorkOn。仕事の行が無ければ今のまま、あれば「仕事の行に✓が1つでもあるか」（S-2）。
+ * 「シェアに出さない」の仕事の行は数えない（その項目だけの日に、ほかの仕事まで外れる設定にしないため）
+ */
 export function nextShareWorkOn(rows: ShareRow[], current: boolean): boolean {
-  const work = rows.filter((r) => r.area === 'work');
+  const work = rows.filter((r) => r.area === 'work' && !r.noShare);
   return work.length === 0 ? current : work.some((r) => r.checked);
 }

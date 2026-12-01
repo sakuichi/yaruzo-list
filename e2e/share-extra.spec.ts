@@ -201,3 +201,29 @@ test('⑧ 共有メニューを開いているあいだに✓を変えても、s
   await expect(page.getByTestId('toast')).toHaveText('シェアしました');
   expect((await savedPrefs(page)).shareWorkOn).toBe(true); // 送ったのは仕事に✓を付けた文
 });
+
+// ---- 保留の決めごと（2026-12-01 承認） ----
+
+test('⑨ 「シェアに出さない」仕事の項目だけの日にシェアしても、shareWorkOn は変わらない', async ({ page }) => {
+  await stub(page, 'ok');
+  await seed(page, {
+    items: [item('wn', '評価面談の準備', { area: 'work', noShare: true })],
+    logs: [log('l1', 'wn', '評価面談の準備')],
+    prefs: { shareWorkOn: true },
+  });
+  const sheet = await openShare(page);
+  await expect(sheet.getByTestId('share-check')).not.toBeChecked();
+  await sheet.getByTestId('share-check').check();
+  await sheet.getByTestId('share-send').click();
+  await expect(page.getByTestId('toast')).toHaveText('シェアしました');
+  expect((await savedPrefs(page)).shareWorkOn).toBe(true);
+});
+
+test('⑩ 今日やってから削除した項目は、確認画面で最初は✓が外れている', async ({ page }) => {
+  await stub(page, 'ok');
+  await seed(page, { items: [], logs: [log('l1', 'gone', '会議の資料')], prefs: { shareWorkOn: false } });
+  const sheet = await openShare(page);
+  await expect(sheet.getByTestId('share-row')).toHaveCount(1);
+  await expect(sheet.getByTestId('share-check')).not.toBeChecked();
+  await expect(sheet.getByTestId('share-send')).toBeDisabled();
+});

@@ -194,14 +194,14 @@ describe('#1 shareRows：行のまとめ方（key・count・kind・title・並�
     expect(shareRows(state, NOW)).toEqual([{ key: 'item:a', kind: 'repeat', title: '文庫を読む', area: 'private', count: 1, checked: true }]);
   });
 
-  it('#1 削除した項目は、いちばん遅い記録の titleSnapshot で出し、分野は private、✓は付く', () => {
+  it('#1 削除した項目は、いちばん遅い記録の titleSnapshot で出し、分野は private、✓は外れる（2026-12-01 承認：仕事だったかもしれないため）', () => {
     const gone = { id: 'x', title: '' };
     const state = makeState({
       items: [],
       logs: [makeLog(gone, at(1, 7), 'repeat', '古い名前'), makeLog(gone, at(1, 9), 'once', '新しい名前')],
     });
 
-    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '新しい名前', area: 'private', count: 2, checked: true }]);
+    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '新しい名前', area: 'private', count: 2, checked: false }]);
   });
 
   it('#1 今日の記録もやらないことも無ければ空の配列', () => {
@@ -299,8 +299,8 @@ describe('#3 shareRows：最初の✓（checked）', () => {
     expect(shareRows(state, NOW)).toEqual([
       { key: 'item:p', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true },
       { key: 'item:w', kind: 'once', title: '資料を作る', area: 'work', count: 1, checked: false },
-      { key: 'item:pn', kind: 'repeat', title: '病院に行く', area: 'private', count: 1, checked: false },
-      { key: 'item:wn', kind: 'once', title: '評価面談の準備', area: 'work', count: 1, checked: false },
+      { key: 'item:pn', kind: 'repeat', title: '病院に行く', area: 'private', count: 1, checked: false, noShare: true },
+      { key: 'item:wn', kind: 'once', title: '評価面談の準備', area: 'work', count: 1, checked: false, noShare: true },
     ]);
   });
 
@@ -315,11 +315,21 @@ describe('#3 shareRows：最初の✓（checked）', () => {
     ]);
   });
 
-  it('#3 削除した項目の記録は、shareWorkOn が false でも✓が付く（分野が分からないのでプライベート扱い）', () => {
+  it.each([true, false])('#3 削除した項目の記録は、shareWorkOn が %s でも✓が外れる（分野が分からないため。2026-12-01 承認）', (shareWorkOn) => {
     const gone = { id: 'x', title: '会議の資料' };
-    const state = makeState({ items: [], logs: [makeLog(gone, at(1, 9), 'once')], prefs: { shareWorkOn: false } });
+    const state = makeState({ items: [], logs: [makeLog(gone, at(1, 9), 'once')], prefs: { shareWorkOn } });
 
-    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '会議の資料', area: 'private', count: 1, checked: true }]);
+    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '会議の資料', area: 'private', count: 1, checked: false }]);
+  });
+
+  it('#3 noShare は「シェアに出さない」の項目の行にだけ付く（仕事・プライベートとも）', () => {
+    const state = makeState({ items: [priv, work, privNo, workNo], logs });
+    expect(shareRows(state, NOW).map((r) => [r.key, r.noShare])).toEqual([
+      ['item:p', undefined],
+      ['item:w', undefined],
+      ['item:pn', true],
+      ['item:wn', true],
+    ]);
   });
 
   it('#3 やらないことは、今日の印があるものだけ項目のあとに avoids の並びで入る。初期値（share 無し）は外れ、share: true なら付く。卒業したものも入る', () => {
@@ -398,6 +408,19 @@ describe('#4 nextShareWorkOn：シェアしたときの shareWorkOn の次の値
     expect(nextShareWorkOn([p(true), w('item:w1', false), v(true)], true)).toBe(false);
     expect(nextShareWorkOn([w('item:w1', false), w('item:w2', false)], true)).toBe(false);
     expect(nextShareWorkOn([w('item:w1', false)], false)).toBe(false);
+  });
+
+  it.each([true, false])('#4 「シェアに出さない」仕事の行（noShare）は判定に入れない。それしか無ければ今の値（%s）のまま（2026-12-01 承認）', (current) => {
+    const wn = (checked: boolean) => row({ key: 'item:wn', title: '評価面談の準備', area: 'work', checked, noShare: true });
+    expect(nextShareWorkOn([wn(false)], current)).toBe(current);
+    expect(nextShareWorkOn([wn(true)], current)).toBe(current);
+    expect(nextShareWorkOn([p(true), wn(false), v(true)], current)).toBe(current);
+  });
+
+  it('#4 noShare の仕事の行があっても、ふつうの仕事の行の✓で決まる', () => {
+    const wn = (checked: boolean) => row({ key: 'item:wn', title: '評価面談の準備', area: 'work', checked, noShare: true });
+    expect(nextShareWorkOn([wn(false), w('item:w1', true)], false)).toBe(true);
+    expect(nextShareWorkOn([wn(true), w('item:w1', false)], true)).toBe(false);
   });
 
   it('#4 受け取った行を変えない', () => {
