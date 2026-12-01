@@ -51,6 +51,7 @@ const row = (over: Partial<ShareRow> & { key: string; title: string }): ShareRow
   area: 'private',
   count: 1,
   checked: true,
+  photoIds: [],
   ...over,
 });
 
@@ -167,9 +168,9 @@ describe('#1 shareRows：行のまとめ方（key・count・kind・title・並�
     });
 
     expect(shareRows(state, NOW)).toEqual([
-      { key: 'item:b', kind: 'repeat', title: 'ストレッチ', area: 'private', count: 3, checked: true },
-      { key: 'item:c', kind: 'repeat', title: '散歩する', area: 'private', count: 2, checked: true },
-      { key: 'item:a', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true },
+      { key: 'item:b', kind: 'repeat', title: 'ストレッチ', area: 'private', count: 3, checked: true, photoIds: [] },
+      { key: 'item:c', kind: 'repeat', title: '散歩する', area: 'private', count: 2, checked: true, photoIds: [] },
+      { key: 'item:a', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true, photoIds: [] },
     ]);
   });
 
@@ -182,8 +183,8 @@ describe('#1 shareRows：行のまとめ方（key・count・kind・title・並�
     });
 
     expect(shareRows(state, NOW)).toEqual([
-      { key: 'item:a', kind: 'once', title: '本を読む', area: 'private', count: 2, checked: true },
-      { key: 'item:b', kind: 'repeat', title: '散歩する', area: 'private', count: 2, checked: true },
+      { key: 'item:a', kind: 'once', title: '本を読む', area: 'private', count: 2, checked: true, photoIds: [] },
+      { key: 'item:b', kind: 'repeat', title: '散歩する', area: 'private', count: 2, checked: true, photoIds: [] },
     ]);
   });
 
@@ -191,7 +192,7 @@ describe('#1 shareRows：行のまとめ方（key・count・kind・title・並�
     const a = makeItem({ id: 'a', title: '文庫を読む' });
     const state = makeState({ items: [a], logs: [makeLog(a, at(1, 9), 'repeat', '本を読む')] });
 
-    expect(shareRows(state, NOW)).toEqual([{ key: 'item:a', kind: 'repeat', title: '文庫を読む', area: 'private', count: 1, checked: true }]);
+    expect(shareRows(state, NOW)).toEqual([{ key: 'item:a', kind: 'repeat', title: '文庫を読む', area: 'private', count: 1, checked: true, photoIds: [] }]);
   });
 
   it('#1 削除した項目は、いちばん遅い記録の titleSnapshot で出し、分野は private、✓は外れる（2026-12-01 承認：仕事だったかもしれないため）', () => {
@@ -201,7 +202,7 @@ describe('#1 shareRows：行のまとめ方（key・count・kind・title・並�
       logs: [makeLog(gone, at(1, 7), 'repeat', '古い名前'), makeLog(gone, at(1, 9), 'once', '新しい名前')],
     });
 
-    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '新しい名前', area: 'private', count: 2, checked: false }]);
+    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '新しい名前', area: 'private', count: 2, checked: false, photoIds: [] }]);
   });
 
   it('#1 今日の記録もやらないことも無ければ空の配列', () => {
@@ -226,8 +227,8 @@ describe('#2 「今日」は1日の区切り（prefs.dayStartHour）で分ける
     });
 
     expect(shareRows(state, NOW)).toEqual([
-      { key: 'item:b', kind: 'repeat', title: '朝の散歩', area: 'private', count: 1, checked: true },
-      { key: 'item:c', kind: 'repeat', title: '昼の片付け', area: 'private', count: 1, checked: true },
+      { key: 'item:b', kind: 'repeat', title: '朝の散歩', area: 'private', count: 1, checked: true, photoIds: [] },
+      { key: 'item:c', kind: 'repeat', title: '昼の片付け', area: 'private', count: 1, checked: true, photoIds: [] },
     ]);
   });
 
@@ -297,10 +298,10 @@ describe('#3 shareRows：最初の✓（checked）', () => {
     const state = makeState({ items: [priv, work, privNo, workNo], logs, prefs: { shareWorkOn: false } });
 
     expect(shareRows(state, NOW)).toEqual([
-      { key: 'item:p', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true },
-      { key: 'item:w', kind: 'once', title: '資料を作る', area: 'work', count: 1, checked: false },
-      { key: 'item:pn', kind: 'repeat', title: '病院に行く', area: 'private', count: 1, checked: false, noShare: true },
-      { key: 'item:wn', kind: 'once', title: '評価面談の準備', area: 'work', count: 1, checked: false, noShare: true },
+      { key: 'item:p', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true, photoIds: [] },
+      { key: 'item:w', kind: 'once', title: '資料を作る', area: 'work', count: 1, checked: false, photoIds: [] },
+      { key: 'item:pn', kind: 'repeat', title: '病院に行く', area: 'private', count: 1, checked: false, noShare: true, photoIds: [] },
+      { key: 'item:wn', kind: 'once', title: '評価面談の準備', area: 'work', count: 1, checked: false, noShare: true, photoIds: [] },
     ]);
   });
 
@@ -319,7 +320,7 @@ describe('#3 shareRows：最初の✓（checked）', () => {
     const gone = { id: 'x', title: '会議の資料' };
     const state = makeState({ items: [], logs: [makeLog(gone, at(1, 9), 'once')], prefs: { shareWorkOn } });
 
-    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '会議の資料', area: 'private', count: 1, checked: false }]);
+    expect(shareRows(state, NOW)).toEqual([{ key: 'item:x', kind: 'once', title: '会議の資料', area: 'private', count: 1, checked: false, photoIds: [] }]);
   });
 
   it('#3 noShare は「シェアに出さない」の項目の行にだけ付く（仕事・プライベートとも）', () => {
@@ -343,11 +344,11 @@ describe('#3 shareRows：最初の✓（checked）', () => {
     const state = makeState({ items: [priv], logs: [makeLog(priv, at(1, 11), 'repeat')], avoids });
 
     expect(shareRows(state, NOW)).toEqual([
-      { key: 'item:p', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true },
-      { key: 'avoid:v1', kind: 'avoid', title: '二度寝', area: 'avoid', count: 1, checked: false },
-      { key: 'avoid:v3', kind: 'avoid', title: '夜更かし', area: 'avoid', count: 1, checked: true },
-      { key: 'avoid:v4', kind: 'avoid', title: 'SNS を見すぎる', area: 'avoid', count: 1, checked: false },
-      { key: 'avoid:v5', kind: 'avoid', title: '寝る前のスマホ', area: 'avoid', count: 1, checked: true },
+      { key: 'item:p', kind: 'repeat', title: '本を読む', area: 'private', count: 1, checked: true, photoIds: [] },
+      { key: 'avoid:v1', kind: 'avoid', title: '二度寝', area: 'avoid', count: 1, checked: false, photoIds: [] },
+      { key: 'avoid:v3', kind: 'avoid', title: '夜更かし', area: 'avoid', count: 1, checked: true, photoIds: [] },
+      { key: 'avoid:v4', kind: 'avoid', title: 'SNS を見すぎる', area: 'avoid', count: 1, checked: false, photoIds: [] },
+      { key: 'avoid:v5', kind: 'avoid', title: '寝る前のスマホ', area: 'avoid', count: 1, checked: true, photoIds: [] },
     ]);
   });
 
@@ -357,7 +358,7 @@ describe('#3 shareRows：最初の✓（checked）', () => {
       prefs: { shareWorkOn: true },
     });
 
-    expect(shareRows(state, NOW)).toEqual([{ key: 'avoid:v1', kind: 'avoid', title: '二度寝', area: 'avoid', count: 1, checked: false }]);
+    expect(shareRows(state, NOW)).toEqual([{ key: 'avoid:v1', kind: 'avoid', title: '二度寝', area: 'avoid', count: 1, checked: false, photoIds: [] }]);
   });
 
   it('#3 shareRows → shareText：最初の✓のままなら、外れた行（仕事・シェアしない・やらないこと）は文に入らない', () => {

@@ -13,6 +13,8 @@ export interface ShareRow {
   area: Area | 'avoid';
   count: number;
   checked: boolean;
+  /** その行の今日の記録に付いた写真のID（記録の古い順。P-8。21章）。無ければ [] */
+  photoIds: string[];
   /** 「シェアに出さない」の項目の行だけ true（shareWorkOn の判定に入れないため） */
   noShare?: true;
 }
@@ -41,15 +43,21 @@ export function shareRows(state: Pick<AppState, 'items' | 'logs' | 'avoids' | 'p
     const item = state.items.find((i) => i.id === itemId);
     const area: Area = item?.area ?? 'private';
     const checked = !item || item.noShare ? false : area === 'work' ? shareWorkOn : true;
-    const row: ShareRow = { key: `item:${itemId}`, kind: last.kind, title: item?.title ?? last.titleSnapshot, area, count: logs.length, checked };
+    const photoIds = logs.flatMap((l) => (l.photoId !== undefined ? [l.photoId] : []));
+    const row: ShareRow = { key: `item:${itemId}`, kind: last.kind, title: item?.title ?? last.titleSnapshot, area, count: logs.length, checked, photoIds };
     if (item?.noShare) row.noShare = true;
     return row;
   });
   for (const a of state.avoids) {
     if (!a.days.includes(today)) continue;
-    rows.push({ key: `avoid:${a.id}`, kind: 'avoid', title: a.title, area: 'avoid', count: 1, checked: a.share === true });
+    rows.push({ key: `avoid:${a.id}`, kind: 'avoid', title: a.title, area: 'avoid', count: 1, checked: a.share === true, photoIds: [] });
   }
   return rows;
+}
+
+/** ✓を付けた写真の枚数の注記（21章の決めごと B）。X は 2026年11月に1回の投稿の写真が20枚までになった。20枚以下なら null */
+export function photoNote(count: number): string | null {
+  return count > 20 ? 'X など一部のアプリでは、20枚までになることがあります' : null;
 }
 
 /** 確認画面とシェア文で使う1行の文字（「✓ 〜」「↻ 〜 ×2」「− 〜（しなかった）」） */

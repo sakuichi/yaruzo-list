@@ -28,6 +28,7 @@ import { openTutorial } from './ui/tutorial';
 import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
+import { saveImage } from './ui/shareSend';
 import type { Area, Log, Size } from './domain/types';
 import { createPhotoStore } from './state/photoStore';
 import { unusedPhotoIds } from './domain/photos';
@@ -109,6 +110,13 @@ if (app) {
       return;
     }
     openPhotoViewer(behind, blob, log.titleSnapshot, {
+      // 写真アプリに保存（P-9。21章の決めごと E）。押した直後に共有メニューを開くため、本体は読み込み済みのものを使う
+      onSave: async () => {
+        const day = logicalDay(new Date(log.doneAt), store.getState().prefs.dayStartHour);
+        const r = await saveImage(new File([blob], `yaruzo-list-${day}.jpg`, { type: 'image/jpeg' }));
+        if (r === 'downloaded') toast.show('写真をダウンロードしました');
+        else if (r === 'failed') toast.show('写真を保存できませんでした');
+      },
       onRemove: () => {
         store.dispatch({ type: 'setLogPhoto', logId: log.id });
         toast.show('写真を外しました', () => store.undo());
@@ -331,12 +339,22 @@ if (app) {
         if (rows.length === 0 || !behind) return;
         toast.hide();
         openShareSheet(behind, rows, logicalDay(now, s.prefs.dayStartHour), {
+          loadThumb: (id) => photos.getThumb(id),
+          loadFull: (id) => photos.getFull(id),
           onDone: (result, finalRows) => {
             // 仕事の項目に✓を付けたかを覚えておく（共有・コピーできたときだけ。S-2）
             const current = store.getState().prefs.shareWorkOn;
             const next = nextShareWorkOn(finalRows, current);
             if (next !== current) store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: next } });
-            toast.show(result === 'shared' ? 'シェアしました' : 'コピーしました。貼り付けて送れます');
+            toast.show(
+              result === 'shared'
+                ? 'シェアしました'
+                : result === 'copied'
+                  ? 'コピーしました。貼り付けて送れます'
+                  : result === 'copied-text-only'
+                    ? '写真は送れないため、文章だけをコピーしました'
+                    : '共有メニューを開けなかったため、文章だけをコピーしました',
+            );
           },
         });
       },

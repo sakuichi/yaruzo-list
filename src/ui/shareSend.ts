@@ -1,27 +1,89 @@
-// シェア文を送る（要件 S-4・S-5）。アプリ自身はどこにも送らず、端末の共有メニューかクリップボードに渡すだけ。
+// シェア文・写真を送る（要件 S-4・S-5・P-8・P-9）。アプリ自身はどこにも送らず、端末の共有メニュー・クリップボード・ダウンロードに渡すだけ。
 // - 共有メニュー（navigator.share）があれば開く。閉じただけ（AbortError）なら取り消し
-// - 共有メニューが無い・使えないときは、クリップボードにコピー
+// - 共有メニューが無い・使えないときは、クリップボードにコピー（写真は送れないので文章だけ）
 // - どちらもだめなら failed（確認画面で「長押しでコピー」を出す）
+// iPhone では押した直後でないと共有メニューが開かないため、navigator.share は await より前に呼ぶ。
 
-export type SendResult = 'shared' | 'copied' | 'canceled' | 'failed';
+/**
+ * copied-text-only：写真を渡せない環境なので文章だけコピーした。
+ * copied-share-failed：写真付きの共有メニューが開けなかった（押した直後の扱いが切れた など）ので文章だけコピーした
+ */
+export type SendResult = 'shared' | 'copied' | 'copied-text-only' | 'copied-share-failed' | 'canceled' | 'failed';
 
-export async function sendShare(text: string): Promise<SendResult> {
+const isAbort = (e: unknown) => (e as { name?: unknown } | null)?.name === 'AbortError';
+
+/** その写真を共有メニューに渡せるか（canShare が無いブラウザは渡せないとみなす） */
+function canShareFiles(data: ShareData): boolean {
+  try {
+    return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare(data);
+  } catch {
+    return false;
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // コピーできない（安全な接続でない・許可されない）
+  }
+  return false;
+}
+
+export async function sendShare(text: string, files?: File[]): Promise<SendResult> {
+  const withFiles = files !== undefined && files.length > 0;
+  if (withFiles) {
+    // 写真付き（P-8）。渡せない環境では文章だけをコピーする（21章の決めごと C）
+    if (canShareFiles({ text, files })) {
+      try {
+        await navigator.share({ text, files });
+        return 'shared';
+      } catch (e) {
+        if (isAbort(e)) return 'canceled';
+        // 写真は渡せる端末なので「写真は送れない」とは言わない（レビューの指摘）
+        return (await copyText(text)) ? 'copied-share-failed' : 'failed';
+      }
+    }
+    return (await copyText(text)) ? 'copied-text-only' : 'failed';
+  }
   if (typeof navigator.share === 'function') {
     try {
       await navigator.share({ text });
       return 'shared';
     } catch (e) {
-      if ((e as { name?: unknown } | null)?.name === 'AbortError') return 'canceled';
+      if (isAbort(e)) return 'canceled';
       // そのほかのエラー（この形式は送れない など）はコピーに切り替える
     }
   }
-  try {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(text);
-      return 'copied';
+  return (await copyText(text)) ? 'copied' : 'failed';
+}
+
+/** 画像を写真アプリなどに保存する（P-9。21章の決めごと E）。共有メニューに渡せなければダウンロード */
+export async function saveImage(file: File): Promise<'shared' | 'downloaded' | 'canceled' | 'failed'> {
+  if (canShareFiles({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return 'shared';
+    } catch (e) {
+      if (isAbort(e)) return 'canceled';
     }
-  } catch {
-    // コピーできない（安全な接続でない・許可されない）ときは failed
   }
-  return 'failed';
+  try {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.hidden = true;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    // すぐに解放するとダウンロードが始まらないブラウザがあるため、少し待ってから解放する
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
 }
