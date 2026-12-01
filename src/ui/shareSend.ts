@@ -61,6 +61,43 @@ export async function sendShare(text: string, files?: File[]): Promise<SendResul
   return (await copyText(text)) ? 'copied' : 'failed';
 }
 
+/** ファイルをダウンロードする（共有メニューに渡せない環境用） */
+function download(file: File): void {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  // すぐに解放するとダウンロードが始まらないブラウザがあるため、少し待ってから解放する
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * 画像カードを送る（S-6。21章の決めごと G・H・I）。カードのあとに✓の写真を別の画像として付ける。
+ * 渡せない環境ではカードだけをダウンロードする。渡せる環境で共有メニューが開けなかった（押した直後の扱いが切れた など）ときは
+ * ダウンロードもたぶん止められるので、share-failed を返してもう一度押してもらう（2026-12-01 ユーザーの決定）
+ */
+export async function sendCard(card: File, photos: File[], text: string): Promise<'shared' | 'downloaded' | 'canceled' | 'share-failed' | 'failed'> {
+  const files = [card, ...photos];
+  if (canShareFiles({ text, files })) {
+    try {
+      await navigator.share({ text, files });
+      return 'shared';
+    } catch (e) {
+      return isAbort(e) ? 'canceled' : 'share-failed';
+    }
+  }
+  try {
+    download(card);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
+}
+
 /** 画像を写真アプリなどに保存する（P-9。21章の決めごと E）。共有メニューに渡せなければダウンロード */
 export async function saveImage(file: File): Promise<'shared' | 'downloaded' | 'canceled' | 'failed'> {
   if (canShareFiles({ files: [file] })) {
@@ -72,16 +109,7 @@ export async function saveImage(file: File): Promise<'shared' | 'downloaded' | '
     }
   }
   try {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    a.hidden = true;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    // すぐに解放するとダウンロードが始まらないブラウザがあるため、少し待ってから解放する
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    download(file);
     return 'downloaded';
   } catch {
     return 'failed';

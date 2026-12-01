@@ -105,6 +105,7 @@ flowchart LR
     DetailV["編集画面&lt;br/&gt;src/ui/detailView.ts"]
     BulkV["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
     PhotoV["写真を選ぶ・縮小・大きい表示（段階8）&lt;br/&gt;src/ui/photoPick.ts・photoShrink.ts・photoViewer.ts"]
+    CardV["画像カードを描く（段階8-2b）&lt;br/&gt;src/ui/shareCard.ts"]
   end
 
   Store -->|"AppState"| List
@@ -127,7 +128,8 @@ flowchart LR
   Detail -->|"editItem / deleteItem"| Store
   History -->|"deleteLog / restoreItem"| Store
   History -->|"今日やったことをシェア"| ShareV -->|"setPrefs {shareWorkOn}（共有・コピーできたときだけ）"| Store
-  ShareV -->|"シェア文（本人が選んだ送り先へ。アプリは送信しない）"| OS["端末の共有メニュー・クリップボード"]
+  ShareV -->|"シェア文・✓の写真・画像カード（本人が選んだ送り先へ。アプリは送信しない）"| OS["端末の共有メニュー・クリップボード・ダウンロード"]
+  ShareV -->|"カードの中身"| CardV -->|"PNG 1080×1350"| ShareV
   ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Store
   Settings -->|"設定変更・データ削除"| Store
   Tutorial -->|"メインの分野・テーマ・最初の項目・終わった印"| Store
@@ -174,6 +176,7 @@ flowchart LR
     AvoidsD["やらないこと（追加・今日の印・卒業・今週の日数）&lt;br/&gt;avoids.ts"]
     Onb["最初に出すもの（案内・チュートリアル・なし）&lt;br/&gt;onboarding.ts"]
     PhotosD["写真（使っていない写真・縮小の大きさ・枚数と容量の文字）&lt;br/&gt;photos.ts"]
+    CardD["画像カードに載せる中身（8行まで・ほか N件・数字の文）&lt;br/&gt;shareCard.ts"]
   end
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
@@ -199,7 +202,8 @@ flowchart LR
   List --> Dur
   Form --> Dur
   History -->|"items・logs・avoids + 今日"| ShareText -->|"シェアできる行があるか"| History
-  ShareV -->|"items・logs・avoids・shareWorkOn + 今日 / ✓の付いた行"| ShareText -->|"行と最初の✓ / シェア文 / 次の shareWorkOn"| ShareV
+  ShareV -->|"items・logs・avoids・shareWorkOn + 今日 / ✓の付いた行"| ShareText -->|"行と最初の✓・写真のID / シェア文 / 次の shareWorkOn"| ShareV
+  ShareV -->|"✓の行 + 今日 + 今日の積み上げ分 + 連続日数"| CardD -->|"{見出し, 日付, 行[], ほか N件, 数字の文}"| ShareV
 
   Visits --> Day
   Stats --> Day
@@ -1483,7 +1487,7 @@ IndexedDB  yaruzo-list（P-5）  ストア photos： { id, full: ArrayBuffer（J
 <p><b>要注意領域：あり。</b>(2) 取り返しのつかない処理：写真の削除（記録を消したあと、次に開いたときにまとめて消す。全削除で IndexedDB の yaruzo-list を消す）。消すのは自アプリの DB の中の、どの記録にも付いていない写真だけ。(4) ライブラリ：足さない（案1）。IndexedDB の読み書きは E2E で確かめる。内容を理解してから承認してください。</p>
 <p>既存テストの変更：Log に photoId を足すだけ（無くてもよい欄）なので、状態をまるごと比べるテストへの影響は無い見込み。設定画面の項目が増えるので、設定の並びを数えている E2E があれば書き足しが要る（そのときは止めて報告する）。</p>
 
-<h2 id="stage8-2">21. 段階8-2 写真付きのシェア・写真アプリへの保存・画像カード（設計。2026-12-01 承認：決めごとはすべて案1、8-2a → 8-2b の順に作る。シェアの日付は年/月/日）</h2>
+<h2 id="stage8-2">21. 段階8-2 写真付きのシェア・写真アプリへの保存・画像カード（8-2a・8-2b 実装済み 2026-12-01。決めごとはすべて案1。シェアの日付は年/月/日）</h2>
 <p>要件：P-8・P-9（写真アプリに保存）・S-6（画像カード。文章のシェアは残し、確認画面で選べる）・S-7。共有メニューに画像を渡す仕組みが同じなので、まとめて設計する。作るのは2回に分けるのをおすすめする（<b>8-2a</b>：写真付きのシェアと写真アプリへの保存 → <b>8-2b</b>：画像カード）。<b>太枠</b>は今回変える・足す箱。</p>
 
 <h3>完成イメージ</h3>
@@ -1510,7 +1514,9 @@ flowchart TD
   Hist -->|"押した"| Main -->|"items・logs・avoids・prefs + 今"| Text -->|"行 {…, photoIds[]}"| Main
   Main -->|"行 + サムネイルの読み込み"| Sheet
   Sheet -->|"loadThumb・loadFull(photoId)（開いたときに先に読み込む）"| Main -->|"getThumb・getFull"| Photos
-  Sheet -->|"8-2b：✓の付いた行 + 今日の積み上げ分・連続日数"| CardL -->|"{日付, 行[], ほか N件, 数字の文}"| CardD -->|"PNG（1080×1350）"| Sheet
+  Main -->|"8-2b：行ごとの今日の分（todayMinutesByRow）・連続日数"| Sheet
+  Sheet -->|"8-2b：✓の付いた行 + ✓の行の分の合計・連続日数"| CardL -->|"{日付, 行[], ほか N件, 数字の文}"| Sheet
+  Sheet -->|"カードの中身"| CardD -->|"PNG（1080×1350）"| Sheet
   Sheet -->|"8-2a：文章 + ✓の写真の本体（JPEG・撮影場所は除去済み） / 8-2b：画像 + 短い文"| Send
   Send -->|"本人が押したときだけ"| OS
   Viewer -->|"写真アプリに保存"| Main -->|"saveImage(写真の本体)"| Send
@@ -1546,6 +1552,11 @@ flowchart TD
 <tr><td>shareWorkOn</td><td>今までどおり、行の✓で決める（写真の✓は関係しない）</td></tr>
 <tr><td>押した直後に開く（8-2a のレビューの指摘）</td><td>iPhone は押した直後でないと共有メニューが開かないため、写真の本体は確認画面を開いたときに読み込んでおき、読み込み中は「シェアする」を押せない。押してから共有メニューを開くまでに待ちを入れない。読み込めなかった写真は✓を外して押せなくする（黙って抜かない）</td></tr>
 <tr><td>共有メニューが開けなかったとき</td><td>写真を渡せる端末で共有メニューが失敗した（取り消し以外）ときは、文章だけをコピーして「共有メニューを開けなかったため、文章だけをコピーしました」（写真を渡せない環境の「写真は送れないため…」とは分ける）</td></tr>
+<tr><td>画像カードの数字（8-2b）</td><td>今日の積み上げは、<b>✓の付いた行の</b>今日（1日の区切りで分けた日）の記録の分の合計（✓を外した行の時間を外に出さないため。レビューの指摘・2026-12-01 ユーザーの決定）。行ごとの分は開いたときに domain/shareCard.ts の todayMinutesByRow で作り、✓を変えるたびに checkedMinutes で足し直す。連続日数は振り返りの「連続 N 日目」と同じ</td></tr>
+<tr><td>画像カードの共有メニューが開けなかったとき（8-2b）</td><td>写真を渡せる端末で共有メニューが失敗した（取り消し以外）ときは、ダウンロードに切り替えず、確認画面を開いたまま「共有メニューを開けませんでした。もう一度「シェアする」を押してください」（押した直後の扱いが切れているとダウンロードも止められるため。2026-12-01 ユーザーの決定）。前回の選択（shareWorkOn）は変えない</td></tr>
+<tr><td>画像カードをダウンロードしたときの写真（8-2b）</td><td>ダウンロードするのはカードだけ。✓の写真があれば「画像をダウンロードしました。写真は一緒に送れないため入っていません」（黙って抜かない。2026-12-01 ユーザーの決定）。カードを描けなかったときは「画像を作れませんでした。文章でシェアしてください」</td></tr>
+<tr><td>画像カードの代わりの文（8-2b）</td><td>見本の画像の alt に、カードに載せた文字（見出し・日付・✓の行・ほか N件・数字の文）を並べる（読み上げ用。test-writer の提案）</td></tr>
+<tr><td>画像カードの書き出し（8-2b）</td><td>canvas.toBlob は Chromium で手が空くまで後回しになることがあり、そのあいだ「シェアする」を押せないままになるため、その場で書き出す toDataURL を使う（E2E を並列で走らせたときに見つかった）</td></tr>
 <tr><td>写真アプリに保存の二度押し</td><td>共有メニューを開いているあいだは、もう一度押しても開かない（2回目がダウンロードに落ちないように）</td></tr>
 </table>
 

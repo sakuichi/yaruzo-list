@@ -2,12 +2,20 @@
 // 今日の行に✓を付け外しでき、下にシェアされる文章の見本がそのまま出る。「シェアする」で共有メニューかコピー。
 // 写真のある記録の行には写真が並び、写真ごとに✓を付け外しできる（最初は行の✓と同じ。21章の決めごと A）。
 // 共有メニューを閉じただけ（取り消し）なら開いたまま。どちらもできなければ「長押しでコピー」を出す。
-import { photoNote, shareLine, shareText, type ShareRow } from '../domain/shareText';
-import { sendShare, type SendResult } from './shareSend';
+// 「文章／画像」の切り替えで、✓の行を1枚の画像カードにして送れる（S-6。21章の決めごと F〜I）。開くたびに文章から（決めごと D）。
+import { photoNote, shareLine, shareText, SHARE_TAG, SHARE_URL, type ShareRow } from '../domain/shareText';
+import { cardContent, checkedMinutes, type CardContent } from '../domain/shareCard';
+import { drawShareCard } from './shareCard';
+import { sendCard, sendShare, type SendResult } from './shareSend';
 
 export interface ShareSheetHandlers {
-  /** 共有できた・コピーできたとき（画面を閉じたあと）。rows は✓の状態を反映したもの */
-  onDone(result: Extract<SendResult, 'shared' | 'copied' | 'copied-text-only' | 'copied-share-failed'>, rows: ShareRow[]): void;
+  /** 共有できた・コピーできた・（画像カードを）ダウンロードしたとき（画面を閉じたあと）。rows は✓の状態を反映したもの */
+  onDone(
+    result: Extract<SendResult, 'shared' | 'copied' | 'copied-text-only' | 'copied-share-failed'> | 'downloaded' | 'downloaded-no-photos',
+    rows: ShareRow[],
+  ): void;
+  /** 画像カードに載せる数字。今日の記録の分（行ごと。✓の行だけを足す）と連続日数。開いたときの値 */
+  cardStats: { minutesByKey: Record<string, number>; streak: number };
   /** 写真のサムネイル・本体（IndexedDB から。無ければ undefined） */
   loadThumb(photoId: string): Promise<Blob | undefined>;
   loadFull(photoId: string): Promise<Blob | undefined>;
@@ -18,8 +26,13 @@ function esc(s: string): string {
 }
 
 const AREA_NOTE: Record<ShareRow['area'], string> = { work: '仕事・学校', private: '', avoid: 'やらないこと' };
+/** 画像カードと一緒に渡す文（やったことは画像に入っているため。決めごと H） */
+const CARD_TEXT = `${SHARE_TAG}\n${SHARE_URL}`;
 
-
+/** 画像カードの代わりの文（読み上げ用）。カードに載せた文字をそのまま並べる */
+function cardAlt(c: CardContent): string {
+  return [`${c.title}（${c.date}）`, ...c.lines.map((l) => l.text), c.more > 0 ? `ほか ${c.more}件` : '', c.stats].filter((s) => s !== '').join('、');
+}
 
 export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: string, handlers: ShareSheetHandlers): void {
   let rows = initial.map((r) => ({ ...r }));
@@ -46,6 +59,7 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
   sheet.innerHTML = `
     <div class="sheet-head"><h2>今日やったことをシェア</h2><button type="button" class="close-btn" data-testid="share-close" aria-label="閉じる">×</button></div>
     <p class="share-lead">シェアする項目に✓を付けてください。メモ・タグ・URL は入りません</p>
+    <div class="seg share-mode" role="group" aria-label="シェアの形" data-testid="share-mode"><button type="button" data-testid="share-mode-text" aria-pressed="true">文章</button><button type="button" data-testid="share-mode-image" aria-pressed="false">画像</button></div>
     <ul class="share-rows">${rows
       .map(
         (r) =>
@@ -54,12 +68,30 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
           }</label>${photosHtml(r)}</li>`,
       )
       .join('')}</ul>
-    <div class="field"><span>シェアされる文章</span><pre class="share-preview" data-testid="share-preview"></pre></div>
+    <div class="field share-text-field"><span>シェアされる文章</span><pre class="share-preview" data-testid="share-preview"></pre></div>
+    <div class="field share-card-field" hidden><span>シェアされる画像</span><img class="share-card" data-testid="share-card" alt=""><p class="share-card-note" data-testid="share-card-note" hidden>写真はカードのあとに別の画像として送ります</p><p class="share-card-error" data-testid="share-card-error" role="status" hidden></p></div>
     <p class="share-photo-note" data-testid="share-photo-note" hidden></p>
     <button type="button" class="primary" data-testid="share-send">シェアする</button>`;
   const preview = sheet.querySelector('[data-testid="share-preview"]') as HTMLElement;
   const send = sheet.querySelector('[data-testid="share-send"]') as HTMLButtonElement;
   const note = sheet.querySelector('[data-testid="share-photo-note"]') as HTMLElement;
+  const textField = sheet.querySelector('.share-text-field') as HTMLElement;
+  const cardField = sheet.querySelector('.share-card-field') as HTMLElement;
+  const cardImg = sheet.querySelector('[data-testid="share-card"]') as HTMLImageElement;
+  const cardNote = sheet.querySelector('[data-testid="share-card-note"]') as HTMLElement;
+  const cardError = sheet.querySelector('[data-testid="share-card-error"]') as HTMLElement;
+  const showCardError = (text: string) => {
+    cardError.textContent = text;
+    cardError.hidden = text === '';
+  };
+  const modeButtons = [...sheet.querySelectorAll<HTMLButtonElement>('[data-testid="share-mode"] button')];
+  let mode: 'text' | 'image' = 'text';
+  /** 描き終えた画像カード（「シェアする」を押した直後に共有メニューを開くため、先に作っておく） */
+  let cardFile: File | null = null;
+  let cardUrl: string | null = null;
+  /** 描き直しの番号（古い描画の結果を捨てるため） */
+  let drawing = 0;
+  let rendering = false;
   const items = [...sheet.querySelectorAll<HTMLLIElement>('.share-rows > li')];
   /** 行ごとの写真の✓（並んだ順） */
   const photoBoxes = items.map((li) => [...li.querySelectorAll<HTMLInputElement>('[data-testid="share-photo-check"]')]);
@@ -78,11 +110,55 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
   const paint = () => {
     preview.textContent = shareText(rows, today); // 文字は textContent で入れる（HTML として解釈させないため）
     // 写真の本体を読み込んでいるあいだは押せない（押した直後に共有メニューを開くため。iPhone は待つと開かない）
-    send.disabled = !rows.some((r) => r.checked) || loading > 0;
-    const noteText = photoNote(chosenPhotos(rows).length);
+    // 画像カードを描いているあいだも押せない
+    send.disabled = !rows.some((r) => r.checked) || loading > 0 || (mode === 'image' && (rendering || cardFile === null));
+    const chosen = chosenPhotos(rows).length;
+    const noteText = photoNote(chosen);
     note.hidden = noteText === null;
     note.textContent = noteText ?? '';
+    textField.hidden = mode === 'image';
+    cardField.hidden = mode !== 'image';
+    cardNote.hidden = !(mode === 'image' && chosen > 0);
+    modeButtons.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.testid === 'share-mode-image') === (mode === 'image'))));
   };
+
+  /** 画像カードを描き直す（✓を変えたとき・画像にしたとき） */
+  const renderCard = () => {
+    if (mode !== 'image') return;
+    const id = ++drawing;
+    rendering = true;
+    cardFile = null;
+    showCardError('');
+    const content = cardContent(rows, today, checkedMinutes(rows, handlers.cardStats.minutesByKey), handlers.cardStats.streak);
+    drawShareCard(content).then(
+      (blob) => {
+        if (id !== drawing || closed) return;
+        if (cardUrl) URL.revokeObjectURL(cardUrl);
+        cardUrl = URL.createObjectURL(blob);
+        cardImg.src = cardUrl;
+        cardImg.alt = cardAlt(content);
+        cardFile = new File([blob], `yaruzo-list-${today}.png`, { type: 'image/png' });
+        rendering = false;
+        paint();
+      },
+      () => {
+        if (id !== drawing || closed) return;
+        rendering = false;
+        showCardError('画像を作れませんでした。文章でシェアしてください');
+        paint();
+      },
+    );
+    paint();
+  };
+  modeButtons.forEach((b) =>
+    b.addEventListener('click', () => {
+      const next = b.dataset.testid === 'share-mode-image' ? 'image' : 'text';
+      if (next === mode) return;
+      mode = next;
+      if (mode === 'image') renderCard();
+      else paint();
+    }),
+  );
   sheet.querySelectorAll<HTMLInputElement>('[data-testid="share-check"]').forEach((box, i) => {
     box.addEventListener('change', () => {
       rows = rows.map((r, j) => (j === i ? { ...r, checked: box.checked } : r));
@@ -91,7 +167,8 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
         p.disabled = !box.checked;
         if (!touched.has(p)) p.checked = box.checked;
       }
-      paint();
+      if (mode === 'image') renderCard();
+      else paint();
     });
   });
   photoBoxes.flat().forEach((p) =>
@@ -170,6 +247,25 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
     try {
       // ここで await しない（押した直後に共有メニューを開くため）
       const files = photoFiles(ids);
+      if (mode === 'image' && cardFile) {
+        showCardError('');
+        const r = await sendCard(cardFile, files, CARD_TEXT);
+        if (closed) return;
+        if (r === 'shared') {
+          close();
+          handlers.onDone('shared', sent);
+        } else if (r === 'downloaded') {
+          // ダウンロードはカードだけ。✓の写真があれば、入っていないことを伝える（黙って抜かない）
+          close();
+          handlers.onDone(files.length > 0 ? 'downloaded-no-photos' : 'downloaded', sent);
+        } else if (r === 'share-failed') {
+          showCardError('共有メニューを開けませんでした。もう一度「シェアする」を押してください');
+        } else if (r === 'failed') {
+          showCardError('画像を保存できませんでした');
+        }
+        // canceled：共有メニューを閉じただけなので、開いたまま何もしない
+        return;
+      }
       const result = await sendShare(shareText(sent, today), files.length > 0 ? files : undefined);
       // 共有メニューを開いているあいだに確認画面を閉じていたら、何もしない（閉じた＝やめた、として扱う）
       if (closed) return;
@@ -196,6 +292,7 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
     sheet.remove();
     document.removeEventListener('keydown', onKey);
     for (const u of urls) URL.revokeObjectURL(u);
+    if (cardUrl) URL.revokeObjectURL(cardUrl);
   }
   sheet.querySelector('[data-testid="share-close"]')!.addEventListener('click', close);
   shade.addEventListener('click', close);

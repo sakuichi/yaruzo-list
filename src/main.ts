@@ -29,6 +29,7 @@ import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
 import { saveImage } from './ui/shareSend';
+import { todayMinutesByRow } from './domain/shareCard';
 import type { Area, Log, Size } from './domain/types';
 import { createPhotoStore } from './state/photoStore';
 import { unusedPhotoIds } from './domain/photos';
@@ -341,6 +342,11 @@ if (app) {
         openShareSheet(behind, rows, logicalDay(now, s.prefs.dayStartHour), {
           loadThumb: (id) => photos.getThumb(id),
           loadFull: (id) => photos.getFull(id),
+          // 画像カードの数字：今日の記録の分（行ごと。カードには✓の行の分だけを足す）と、振り返りと同じ連続日数
+          cardStats: {
+            minutesByKey: todayMinutesByRow(s, now),
+            streak: visitStats(s.visit.days, logicalDay(now, s.prefs.dayStartHour)).streak,
+          },
           onDone: (result, finalRows) => {
             // 仕事の項目に✓を付けたかを覚えておく（共有・コピーできたときだけ。S-2）
             const current = store.getState().prefs.shareWorkOn;
@@ -349,7 +355,11 @@ if (app) {
             toast.show(
               result === 'shared'
                 ? 'シェアしました'
-                : result === 'copied'
+                : result === 'downloaded'
+                  ? '画像をダウンロードしました'
+                  : result === 'downloaded-no-photos'
+                  ? '画像をダウンロードしました。写真は一緒に送れないため入っていません'
+                  : result === 'copied'
                   ? 'コピーしました。貼り付けて送れます'
                   : result === 'copied-text-only'
                     ? '写真は送れないため、文章だけをコピーしました'
