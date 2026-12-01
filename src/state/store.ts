@@ -8,9 +8,9 @@ import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, toggleAv
 import { logicalDay } from '../domain/day';
 import { daysFromLogs, recordVisit } from '../domain/visits';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
-import { MAX_THEMES, setAreaThemes } from '../domain/themes';
+import { MAX_THEMES, recordThemeLog, setAreaThemes } from '../domain/themes';
 import { isPresetTag, MAX_RECENT_TAGS, cleanTag, recentFromItems, rememberTags } from '../domain/tags';
-import type { AppState, Area, Avoid, CompleteKind, Item, Log, Prefs, Size, Theme, Visit } from '../domain/types';
+import type { AppState, Area, Avoid, CompleteKind, Item, Log, Prefs, Size, Theme, ThemeLogEntry, Visit } from '../domain/types';
 
 /** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
 export const KEY_PREFIX = 'yaruzo-list:';
@@ -74,7 +74,7 @@ const defaultPrefs = (): Prefs => ({
 });
 
 export function initialState(): AppState {
-  return { version: 1, items: [], logs: [], themes: [], avoids: [], visit: { days: [] }, prefs: defaultPrefs() };
+  return { version: 1, items: [], logs: [], themes: [], themeLog: [], avoids: [], visit: { days: [] }, prefs: defaultPrefs() };
 }
 
 // ---- 保存データの形のチェック ----
@@ -174,6 +174,30 @@ function sanitizeThemes(v: unknown): Theme[] {
   return AREAS.flatMap((a) => ok.filter((t) => t.area === a).slice(0, MAX_THEMES)).map((t) => ({ id: t.id, area: t.area, text: t.text }));
 }
 
+/** 'YYYY-MM-DD' の形で、暦にある日付か（2026-13-01・2026-02-30 などは false） */
+const isDay = (v: unknown): v is string => {
+  if (!isStr(v) || !DAY_RE.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+};
+
+/** テーマの歩み（17章）。配列でなければ []。分野・文字・日付（有るなら暦にある 'YYYY-MM-DD'。両方あれば始まり ≦ 終わり）の正しい行だけ残す */
+function sanitizeThemeLog(v: unknown): ThemeLogEntry[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((t): ThemeLogEntry[] => {
+    if (typeof t !== 'object' || t === null) return [];
+    const x = t as Record<string, unknown>;
+    if (!isOneOf(x.area, AREAS) || !isStr(x.text) || x.text.trim() === '') return [];
+    if ((x.from !== undefined && !isDay(x.from)) || (x.to !== undefined && !isDay(x.to))) return [];
+    if (isStr(x.from) && isStr(x.to) && x.from > x.to) return [];
+    const e: ThemeLogEntry = { area: x.area, text: x.text };
+    if (x.from !== undefined) e.from = x.from as string;
+    if (x.to !== undefined) e.to = x.to as string;
+    return [e];
+  });
+}
+
 /** 1日の始まりとして選べる時刻（0〜12時の整数。要件 N-9） */
 const isDayStartHour = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 12;
 
@@ -222,6 +246,7 @@ function parseState(raw: string): AppState | null {
     items,
     logs,
     themes: sanitizeThemes(s.themes),
+    themeLog: sanitizeThemeLog(s.themeLog),
     avoids: sanitizeAvoids(s.avoids),
     visit: sanitizeVisit(s.visit, logs, prefs.dayStartHour),
     prefs,
@@ -412,7 +437,12 @@ export function createStore(
         }
         case 'setThemes': {
           undoSnapshot = null;
-          commit({ ...state, themes: setAreaThemes(state.themes, action.area, action.texts, newId) });
+          const themes = setAreaThemes(state.themes, action.area, action.texts, newId);
+          const textsOf = (list: Theme[]) => list.filter((t) => t.area === action.area).map((t) => t.text);
+          // テーマの歩み（17章）。保存前と保存後の文字を比べ、1日の区切りで分けた今日で記録する
+          const today = logicalDay(now(), state.prefs.dayStartHour);
+          const themeLog = recordThemeLog(state.themeLog, action.area, textsOf(state.themes), textsOf(themes), today);
+          commit({ ...state, themes, themeLog });
           return;
         }
         case 'addAvoid': {

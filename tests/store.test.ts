@@ -22,6 +22,7 @@ describe('initialState', () => {
       items: [],
       logs: [],
       themes: [],
+      themeLog: [],
       avoids: [],
       visit: { days: [] },
       prefs: {
@@ -180,6 +181,7 @@ describe('store：保存と読み込み', () => {
       { id: 'l2', itemId: 'i2', titleSnapshot: '資料作成', size: 'long', doneAt: new Date(2026, 10, 21, 15, 0).toISOString(), kind: 'once' },
     ],
     themes: [],
+    themeLog: [],
     avoids: [],
     visit: { days: [] },
     prefs: {

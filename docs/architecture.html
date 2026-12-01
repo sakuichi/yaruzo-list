@@ -146,7 +146,7 @@ flowchart LR
   subgraph Domain["ロジック（純粋関数） src/domain/"]
     Items["項目の追加・編集・削除・完了&lt;br/&gt;items.ts"]
     Logs["完了記録&lt;br/&gt;logs.ts"]
-    Themes["テーマ&lt;br/&gt;themes.ts"]
+    Themes["テーマ・テーマの歩み&lt;br/&gt;themes.ts"]
     Visits["ログボ（場面・連続・最高・通算・月のカレンダー）&lt;br/&gt;visits.ts"]
     View["一覧の絞り込み・並び替え&lt;br/&gt;（平日・休日の振り分け含む）&lt;br/&gt;listQuery.ts"]
     Tags["タグ候補（最近のタグ＋プリセット。文字を打ったら使用頻度順）・最近のタグの更新&lt;br/&gt;tags.ts"]
@@ -164,7 +164,8 @@ flowchart LR
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
   Store -->|"logs + item + kind"| Logs -->|"新しい logs"| Store
-  Store -->|"themes + 分野 + 書いた文字"| Themes -->|"新しい themes"| Store
+  Store -->|"themes + themeLog + 分野 + 書いた文字 + 今日"| Themes -->|"新しい themes + 新しい themeLog（歩み）"| Store
+  History -->|"themes + themeLog"| Themes -->|"テーマの歩みの行"| History
   ThemeBarC -->|"themes + 表示中の分野"| Themes -->|"表示するテーマ"| ThemeBarC
   Main -->|"visit.days + 今日"| Visits -->|"場面（記録済みなら無し）・連続日数"| Main
   Store -->|"visit.days + 今日"| Visits -->|"新しい visit.days"| Store
@@ -201,6 +202,7 @@ flowchart LR
   items: Item[];
   logs: Log[];
   themes: Theme[];
+  themeLog: ThemeLogEntry[];       // テーマの歩み（書き換えた・消したテーマを期間付きで残す。古いデータに無いときは []。17章）
   avoids: Avoid[];                 // やらないこと（段階4-2。13章）
   visit: Visit;
   prefs: Prefs;
@@ -241,6 +243,7 @@ type Log = {
 };
 
 type Theme = { id: string; area: 'work' | 'private'; text: string }; // 順番は配列の並び。分野ごとに3つまで（段階4-1で実装）
+type ThemeLogEntry = { area: 'work' | 'private'; text: string; from?: string; to?: string }; // 'YYYY-MM-DD'。to が無い行は今のテーマの始まりの控え（17章）
 
 type Visit = {                     // 段階5で作る（14章の設計案）。連続・最高・通算は days から毎回計算する
   days: string[];                  // 開いた日（1日の始まりで区切った 'YYYY-MM-DD'。昇順）
@@ -253,7 +256,6 @@ type Prefs = {
   lastArea: 'work' | 'private';         // 「すべて」タブで登録するときの初期値
   lastSize: 'short' | 'long';
   themeBarCollapsed: boolean;           // テーマの1行を畳んでいるか（初期値 true。段階4-1で実装）
-  tutorialDone: boolean;
   installGuideDone: boolean;            // ホーム画面追加の案内を見終えたか（段階2で実装）
   offDay?: string;                      // 「今日は休み」にした日（1日の始まりで区切った日付。段階4-1で実装）
   recentTags: string[];                 // 最近使ったプリセット外のタグ（新しい順・3つまで。タグの候補の先頭に出す。古いデータは項目から作る。12章）
@@ -1171,7 +1173,7 @@ flowchart TD
   案3：チュートリアルを出すのは、別の条件（例：入力欄を初めて押したとき）にする（要件 O-3 の変更になる）。</li>
 </ol>
 
-<h2 id="theme-review">17. テーマの振り返り（2026-12-01 のユーザーのメモ。方向性は A に決定。A の設計は承認待ち）</h2>
+<h2 id="theme-review">17. テーマの振り返り（2026-12-01 のユーザーのメモ。方向性は A に決定。A は実装済み 2026-12-01）</h2>
 <p>メモ：「テーマに対しての振り返りが無い。ただ振り返りの入力を増やすと面倒になるだけなので、テーマを記録しておくだけでいいかもしれない」。今のテーマはレベル1（表示と編集だけ。T-3）で、書き換えると前のテーマは残らない。関係する要件：T-5（項目とテーマの紐づけ・実施回数。後回し）、T-6（期間・達成状態。後回し）。</p>
 <table>
 <tr><th>案</th><th>どうなるか</th><th>増える入力</th><th>良い点・気になる点</th></tr>
@@ -1180,7 +1182,7 @@ flowchart TD
 <tr><td>C. 項目にテーマを付ける（T-5）</td><td>項目の編集画面でテーマを選べる。振り返りに「このテーマに向けて、今月 N 件やった」と出る</td><td>項目ごとに任意で1つ</td><td>テーマに向けて動けているかが数で見える。設定する手間が増える</td></tr>
 </table>
 <p>進め方の案：まず A（入力が増えない）を作り、使ってみて物足りなければ C を足す。B は負担になりやすいので、入れるなら最後。</p>
-<p><b>2026-12-01：ユーザーが「いったん A」に決定。</b>以下は A の設計（承認待ち：既存テストの書き足しの承認が要るため、作るのは承認のあと）。</p>
+<p><b>2026-12-01：ユーザーが「いったん A」に決定し、設計と既存テストの書き足しも承認。</b>作り始める前に、テーマの保存が「並び順で ID を引き継ぐ」作り（真ん中を消すと ID がずれる）だと分かったので、歩みは ID ではなく「分野＋文字」で照らし合わせる形に直した。あわせて、古いデータから歩みを作る処理をやめ、「歩みに無い今のテーマ」は始まりの日が不明なものとして扱う（出る結果は同じで、読み込みが単純になる）。</p>
 
 <h3>A の完成イメージ</h3>
 <ul>
@@ -1209,15 +1211,22 @@ flowchart TD
 </pre>
 </div>
 
-<pre><code>AppState に  themeLog: ThemeLogEntry[]   // テーマの歩み。古いデータに無いときは、今のテーマから作る（始まりの日は不明）
-ThemeLogEntry = { themeId: string; area: 'work' | 'private'; text: string; from?: string; to?: string }
-// from・to は 1日の始まりで区切った 'YYYY-MM-DD'。to が無いものは今のテーマ。Theme の形（{id, area, text}）は変えない</code></pre>
+<pre><code>AppState に  themeLog: ThemeLogEntry[]   // テーマの歩み。古いデータに無いときは []
+ThemeLogEntry = { area: 'work' | 'private'; text: string; from?: string; to?: string }
+// from・to は 1日の区切りで分けた 'YYYY-MM-DD'。to が無いものは「今のテーマの始まりの日」の控え。Theme の形（{id, area, text}）は変えない
+
+src/domain/themes.ts に足す純粋関数
+recordThemeLog(log, area, beforeTexts, afterTexts, today) → 新しい themeLog
+  // beforeTexts＝その分野の保存前の文字、afterTexts＝保存後の文字。文字の並べ替えだけなら何もしない
+themeJourney(themes, log) → { area, text, from?, to? }[]   // 振り返りに並べる行。新しい順
+  // 終わったもの（to あり）＋今のテーマ（from は歩みの控えから。控えが無ければ不明）</code></pre>
 
 <table>
 <tr><th>項目</th><th>内容</th></tr>
-<tr><td>記録するとき</td><td>テーマを保存したとき（setThemes）。同じ文字のままのテーマは何もしない。文字を変えた・消したテーマは to に今日、新しく書いたテーマは from に今日で足す</td></tr>
-<tr><td>同じ日に何度も直したとき</td><td>その日のうちに書いて直したもの（from と to が同じ日）は残さない（書き間違いの直しを歩みに残さないため）</td></tr>
-<tr><td>振り返りでの出し方</td><td>いちばん下に「テーマの歩み」。分野の印（色の短い線）と文字と期間。新しい順。1件も無ければ出さない</td></tr>
+<tr><td>記録するとき</td><td>テーマを保存したとき（setThemes。チュートリアルの 2/3 も同じ）。その分野の保存前と保存後の文字を比べ、残った文字は何もしない（並べ替えも）。無くなった文字は、控えがあれば to に今日を入れ、控えが無ければ（この機能より前からのテーマ）from なしで to に今日の行を足す。新しく出てきた文字は from に今日の控えを足す。ほかの分野は変えない</td></tr>
+<tr><td>同じ日に何度も直したとき</td><td>その日のうちに書いて直したもの（from と to が同じ日）は残さない（書き間違いの直しを歩みに残さないため）。書き換えたあと同じ日に元の文字へ戻したときは、今日終わらせた行の to を外して開き直す（始まりの日も元のまま。レビューの指摘。tests/theme-log-review.test.ts）</td></tr>
+<tr><td>古いデータ・変な値</td><td>themeLog が無い・配列でないときは []。分野が仕事・プライベート以外、文字が空、from・to が暦にある日付でない（2026-13-01・2026-02-30 など）、始まりが終わりより後、の行は捨てる。ほかのデータはそのまま</td></tr>
+<tr><td>振り返りでの出し方</td><td>いちばん下に「テーマの歩み」。1行目にテーマの文字、2行目に分野（色の短い線＋「仕事」「プライベート」の文字。色だけに頼らない：N-11）と期間。期間は「2026年11月30日〜2027年3月2日」「2026年12月1日〜今」「〜2027年3月2日」「〜今」。新しい順（今のテーマが先）。終わったテーマが1件も無ければ出さない（今のテーマはテーマの帯で見えているため）</td></tr>
 <tr><td>消すこと</td><td>歩みの1件を消す操作は作らない（全削除では消える）</td></tr>
 </table>
 
@@ -1225,7 +1234,7 @@ ThemeLogEntry = { themeId: string; area: 'work' | 'private'; text: string; from?
 <table>
 <tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
 <tr><td>1</td><td>書き換え・消す・足す・同じまま、のそれぞれで歩みが正しく記録される。ほかの分野は変わらない。同じ日に書いて直したものは残らない</td><td>高</td><td>単体</td></tr>
-<tr><td>2</td><td>古いデータ（themeLog が無い・変な値）は今のテーマから作り、ほかのデータはそのまま</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>古いデータ（themeLog が無い・配列でない・変な行）は [] または正しい行だけで読み、ほかのデータはそのまま</td><td>高</td><td>単体</td></tr>
 <tr><td>3</td><td>テーマを書き換えると、振り返りの「テーマの歩み」に前のテーマが期間付きで出る。読み直しても残る</td><td>高</td><td>E2E</td></tr>
 <tr><td>4</td><td>テーマの文字は HTML として解釈されない</td><td>中</td><td>E2E</td></tr>
 </table>
@@ -1272,6 +1281,89 @@ flowchart TD
 <tr><td>6</td><td>メモを書きかけて背景を押しても閉じない（書いたものを失わない）</td><td>中</td><td>E2E</td></tr>
 </table>
 <p>要注意領域：なし。既存テストの変更：なし（memo は無くてもよい欄なので、状態を丸ごと比べるテストに影響しない見込み）。</p>
+
+<h2 id="stage7">19. 段階7 今日やったことのシェア（設計案。2026-12-01。承認待ち）</h2>
+<p>要件：S-1〜S-5・S-8（S-6 画像カードは後回し、S-7・P-8 写真付きは段階8）。要件で決まっていない所を、下の「決めること」に案として並べた（おすすめは案1）。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>振り返りの画面の上に「今日やったことをシェア」ボタン。押すと確認の画面が開き、今日やった項目に✓が付いて並ぶ。外したい項目は✓を外せる。下にシェアされる文章がそのまま見える。</li>
+<li>「シェアする」を押すと、iPhone・Android は LINE や X などを選ぶいつもの共有メニューが開く。共有メニューが無いパソコンでは、文章がコピーされ「コピーしました」と出る。</li>
+<li>仕事の項目は、最初は✓が外れている（一度オンにしてシェアすると、次からはオン）。やらないこと、編集画面で「シェアに出さない」にした項目も、最初は✓が外れている。メモ・タグ・URL は文章に入らない。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Hist["振り返り（「今日やったことをシェア」ボタン）&lt;br/&gt;src/ui/historyView.ts"]
+  Sheet["シェアの確認画面（✓の付け外し・文章の見本・シェアする）&lt;br/&gt;src/ui/shareSheet.ts"]
+  Pick["今日の候補と最初の✓&lt;br/&gt;src/domain/shareText.ts"]
+  Text["シェア文を作る&lt;br/&gt;src/domain/shareText.ts"]
+  Send["共有メニューかコピー&lt;br/&gt;src/ui/shareSend.ts"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持・保存（shareWorkOn・項目ごとのシェアしない）&lt;br/&gt;src/state/store.ts"]
+  Detail["項目の編集（「シェアに出す」のスイッチ）&lt;br/&gt;src/ui/detailView.ts"]
+  AvoidC["やらないことの編集（同じスイッチ。初期値は出さない）&lt;br/&gt;src/ui/avoidView.ts"]
+  Day["今日の区切り&lt;br/&gt;src/domain/day.ts"]
+
+  Hist -->|"押した"| Main -->|"state + 今"| Sheet
+  Sheet -->|"logs・avoids・items + 今日 + shareWorkOn"| Pick -->|"候補の行 {種類, 文字, 分野, 最初の✓}[]"| Sheet
+  Pick --> Day
+  Sheet -->|"✓の付いた行 + 今日の日付"| Text -->|"シェア文"| Sheet
+  Sheet -->|"シェア文"| Send -->|"shared / copied / canceled / failed"| Sheet
+  Sheet -->|"仕事の項目を✓にしてシェアしたか"| Main -->|"setPrefs {shareWorkOn}"| Store
+  Detail -->|"editItem {share}"| Store
+  AvoidC -->|"editAvoid {share}"| Store
+
+  classDef newbox stroke-width:3px
+  class Hist,Sheet,Pick,Text,Send,Store,Detail,AvoidC newbox
+</pre>
+</div>
+
+<pre><code>Item に   noShare?: true   // 「シェアに出さない」にした項目だけ持つ（初期値は出す）
+Avoid に  share?: true     // 「シェアに出す」にしたやらないことだけ持つ（初期値は出さない。A-8・S-8）
+Prefs に  shareWorkOn: boolean   // シェアで仕事の項目を✓にしたか（前回の状態。初期値・古いデータは false。S-2）
+// どれも古いデータに無いときは初期値で読む。version は変えない</code></pre>
+
+<h3>決めること（おすすめは案1）</h3>
+<table>
+<tr><th>#</th><th>決めること</th><th>案1（おすすめ）</th><th>案2</th></tr>
+<tr><td>A</td><td>今日、同じ項目を2回やったとき</td><td>1行にまとめて「↻ ストレッチ ×2」</td><td>2行に分けて出す</td></tr>
+<tr><td>B</td><td>やらないこと（今日の印を付けたもの）の書き方</td><td>同じ並びに「− 二度寝（しなかった）」</td><td>「やらなかったこと」という小見出しの下にまとめる</td></tr>
+<tr><td>C</td><td>今日の記録が1件も無いとき</td><td>ボタンは出すが押せない（「今日やったことがまだありません」と添える）</td><td>ボタンを出さない</td></tr>
+<tr><td>D</td><td>「シェアに出す」のスイッチを置く所</td><td>項目の編集画面の下のほう（メモの下）。やらないことは、やらないことの編集画面に同じスイッチ</td><td>シェアの確認画面で✓を外したとき「次からも外す？」と聞く</td></tr>
+<tr><td>E</td><td>シェアしたあと</td><td>確認画面を閉じて「シェアしました」（コピーのときは「コピーしました。貼り付けて送れます」）。共有メニューを閉じただけ（取り消し）なら確認画面は開いたまま</td><td>いつも確認画面を開いたまま</td></tr>
+</table>
+
+<h3>そのほかの決めごと（要件どおり）</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>シェア文</td><td>「今日やったこと（12/1）」の1行、✓の付いた行（完了は「✓」、またやるは「↻」）、空行、「#やるぞリスト」、アプリの URL（https://sakuichi.github.io/yaruzo-list/）。日付は1日の区切りで分けた今日（S-1・S-3）</td></tr>
+<tr><td>文に入れないもの</td><td>メモ・タグ・URL・所要時間・積み上げ時間・連続日数（E-15。S-6 は後回し）</td></tr>
+<tr><td>仕事の項目の最初の✓</td><td>shareWorkOn が false なら外す、true なら付ける。シェアしたとき、仕事の項目が1つでも並んでいたら「仕事の項目に✓が1つでも付いていたか」で shareWorkOn を上書きする（S-2）。取り消したときは変えない</td></tr>
+<tr><td>削除した項目の記録</td><td>記録に残っている文字（titleSnapshot）で出す。分野は分からないのでプライベート扱い、シェアに出さない設定も無し</td></tr>
+<tr><td>送り方</td><td>navigator.share があれば { text: シェア文 } で開く。無い・使えないときは navigator.clipboard.writeText。どちらも使えないときは文章を選んだ状態で見せ「長押しでコピーしてください」（S-4）</td></tr>
+<tr><td>アプリからの送信</td><td>しない。共有メニューで送り先を選んで送るのは本人（S-5）。アプリが通信するものは増えない</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>シェア文の形（見出しの日付・✓と↻・同じ項目は ×2・やらないこと・ハッシュタグと URL）。✓の外れた行は入らない。メモ・タグ・URL は入らない</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>「今日」は1日の区切りで分ける（朝4時前の記録は前の日。区切りを変えた設定にも従う）</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>最初の✓：プライベートは付く、仕事は shareWorkOn に従う、シェアしない設定の項目・やらないことは外れる（やらないことでシェアに出す設定なら付く）</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>シェアしたときだけ shareWorkOn が変わる（仕事の項目が並んでいないとき・取り消したときは変わらない）</td><td>高</td><td>単体</td></tr>
+<tr><td>5</td><td>古いデータ（noShare・share・shareWorkOn が無い・変な値）は初期値で読み、ほかのデータはそのまま</td><td>高</td><td>単体</td></tr>
+<tr><td>6</td><td>振り返り → シェア → 確認画面で✓を外す → 見本の文章が変わる → シェアする で、共有メニューに見本と同じ文章が渡る</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>共有メニューが無いときはコピーされ「コピーしました」が出る</td><td>高</td><td>E2E</td></tr>
+<tr><td>8</td><td>編集画面で「シェアに出さない」にすると、次の確認画面で最初から✓が外れている。読み直しても残る</td><td>中</td><td>E2E</td></tr>
+<tr><td>9</td><td>今日の記録が無いときはボタンを押せない</td><td>中</td><td>E2E</td></tr>
+<tr><td>10</td><td>項目の文字は HTML として解釈されない（確認画面・見本）</td><td>中</td><td>E2E</td></tr>
+<tr><td>11</td><td>iPhone 実機で LINE・X・メモに送れる（文章が崩れない・URL がリンクになる）</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p><b>要注意領域：あり（1. ユーザーデータを外へ出す処理）。</b>アプリ自身はどこにも送らないが、本人が押したときに、今日やった項目の名前を共有メニュー（LINE・X など）やクリップボードへ渡す。渡すのは確認画面で✓を付けた項目の名前と日付・ハッシュタグ・アプリの URL だけで、見本の文章と同じもの。仕事の項目・やらないこと・「シェアに出さない」の項目は最初は外れている。内容を理解してから承認してください。</p>
+<p>既存テストの変更：状態を丸ごと比べるテスト（store.test.ts の #6・#5 など）に、prefs の shareWorkOn: false を書き足す必要がある（今までと同じ種類の書き足し）。noShare・share は無くてもよい欄なので影響しない見込み。</p>
+<p>互いに独立して進められる作業：シェア文と最初の✓（純粋関数）／項目ごとの設定（編集画面・保存）／確認画面と送り方。</p>
 
 </main>
 </div>

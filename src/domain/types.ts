@@ -36,6 +36,18 @@ export interface Theme {
   text: string;
 }
 
+/**
+ * テーマの歩み（17章）。テーマを書き換えた・消したとき、前のテーマを期間付きで残す。
+ * from・to は 1日の区切りで分けた 'YYYY-MM-DD'。to が無い行は「今のテーマの始まりの日」の控え。
+ * from が無い行は、この機能より前から書いてあったテーマ（始まりの日が分からない）。
+ */
+export interface ThemeLogEntry {
+  area: Area;
+  text: string;
+  from?: string;
+  to?: string;
+}
+
 /** やらないこと（要件 A-1〜A-8）。分野・時間区分は持たない */
 export interface Avoid {
   id: string;
@@ -102,6 +114,8 @@ export interface AppState {
   logs: Log[];
   /** 古いデータに無いときは [] */
   themes: Theme[];
+  /** テーマの歩み。古いデータに無いときは [] */
+  themeLog: ThemeLogEntry[];
   /** やらないこと。古いデータに無いときは [] */
   avoids: Avoid[];
   /** 開いた日。古いデータに無いときは、完了の記録がある日から作る */

@@ -5,6 +5,7 @@ import { countThisWeek, groupByDay, totalMinutes } from '../domain/history';
 import { monthGrid, visitStats } from '../domain/visits';
 import { isLatestLog } from '../domain/logs';
 import { formatTotal, tripSentence } from '../domain/trip';
+import { themeJourney } from '../domain/themes';
 import type { AppState, Item, Log } from '../domain/types';
 import { icons } from './icons';
 
@@ -28,6 +29,28 @@ export interface HistoryView {
 /** 利用者が入力した文字を HTML に埋め込むときは必ずこれを通す */
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+}
+
+/** 'YYYY-MM-DD' → 「2026年11月30日」 */
+function dayLabel(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return `${y}年${m}月${d}日`;
+}
+
+/**
+ * テーマの歩み（17章）。終わったテーマが1件も無ければ出さない（今のテーマはテーマの帯で見えているため）。
+ * 分野は色の短い線と文字の両方で示す（色だけに頼らない：N-11）
+ */
+function themeJourneyHtml(state: AppState): string {
+  const rows = themeJourney(state.themes, state.themeLog);
+  if (!rows.some((r) => r.to !== undefined)) return '';
+  const li = rows
+    .map((r) => {
+      const period = `${r.from !== undefined ? dayLabel(r.from) : ''}〜${r.to !== undefined ? dayLabel(r.to) : '今'}`;
+      return `<li class="tj ${r.area === 'work' ? 'wk' : 'pv'}" data-testid="history-theme" data-area="${r.area}"><span class="a" data-testid="history-theme-area">${r.area === 'work' ? '仕事' : 'プライベート'}</span><span class="t" data-testid="history-theme-text">${esc(r.text)}</span><span class="p" data-testid="history-theme-period">${period}</span></li>`;
+    })
+    .join('');
+  return `<section class="journey" data-testid="history-themes"><h3>テーマの歩み</h3><ul>${li}</ul></section>`;
 }
 
 /** 「7:40」「20:00」（時は0で埋めない） */
@@ -158,6 +181,7 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
             .join('');
         }
       }
+      html += themeJourneyHtml(next);
       body.innerHTML = html;
     },
   };

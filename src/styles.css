@@ -369,3 +369,12 @@ body.dock-open .avoid-slot { padding-bottom: max(calc(96px + var(--safe-bottom))
 .tutorial:focus { outline: none; }
 /* チュートリアルを開いているあいだも、お知らせ（テーマが3つまで など）はチュートリアルの上に出す */
 body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)); }
+/* 振り返りの「テーマの歩み」（17章）。分野は色の短い線と文字の両方で示す（N-11） */
+.history .journey { margin: 28px 20px 0; }
+.history .journey h3 { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--mute); }
+.history .journey ul { margin: 0; padding: 0; list-style: none; }
+/* 1行目にテーマ、2行目に分野と期間（分野の文字の幅でテーマの書き出しがずれないように） */
+.history .journey .tj { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "t t" "a p"; column-gap: 8px; row-gap: 2px; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--rule); border-left: 3px solid var(--c-line); font-size: 14px; }
+.history .journey .tj .t { grid-area: t; min-width: 0; overflow-wrap: anywhere; }
+.history .journey .tj .a { grid-area: a; font-size: 12px; font-weight: 700; color: var(--c-ink); }
+.history .journey .tj .p { grid-area: p; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
