@@ -74,7 +74,7 @@ describe('#1 shareText：シェア文の形', () => {
     ];
 
     expect(shareText(rows, '2026-12-01')).toBe(
-      '今日やったこと（12/1）\n✓ 確定申告の書類を集める\n↻ ストレッチ ×2\n− 二度寝（しなかった）\n\n#やるぞリスト\nhttps://sakuichi.github.io/yaruzo-list/',
+      '今日やったこと（2026/12/1）\n✓ 確定申告の書類を集める\n↻ ストレッチ ×2\n− 二度寝（しなかった）\n\n#やるぞリスト\nhttps://sakuichi.github.io/yaruzo-list/',
     );
   });
 
@@ -88,10 +88,10 @@ describe('#1 shareText：シェア文の形', () => {
     expect(lines[2]).toBe('− 間食（しなかった）');
   });
 
-  it('#1 見出しの日付は月/日でゼロ埋めしない（1月5日 → 1/5、12月31日 → 12/31）', () => {
+  it('#1 見出しの日付は年/月/日で、月・日はゼロ埋めしない（2027年1月5日 → 2027/1/5、2026年12月31日 → 2026/12/31。2026-12-01 のユーザーの依頼）', () => {
     const rows = [row({ key: 'item:a', title: '本を読む' })];
-    expect(shareText(rows, '2027-01-05')).toBe(`今日やったこと（1/5）\n✓ 本を読む${FOOTER}`);
-    expect(shareText(rows, '2026-12-31')).toBe(`今日やったこと（12/31）\n✓ 本を読む${FOOTER}`);
+    expect(shareText(rows, '2027-01-05')).toBe(`今日やったこと（2027/1/5）\n✓ 本を読む${FOOTER}`);
+    expect(shareText(rows, '2026-12-31')).toBe(`今日やったこと（2026/12/31）\n✓ 本を読む${FOOTER}`);
   });
 
   it('#1 ✓の外れた行（checked: false）は入らない。並びは rows の順のまま', () => {
@@ -104,17 +104,17 @@ describe('#1 shareText：シェア文の形', () => {
       row({ key: 'avoid:v2', kind: 'avoid', title: '間食', area: 'avoid' }),
     ];
 
-    expect(shareText(rows, '2026-12-01')).toBe(`今日やったこと（12/1）\n✓ 確定申告の書類を集める\n↻ 散歩する\n− 間食（しなかった）${FOOTER}`);
+    expect(shareText(rows, '2026-12-01')).toBe(`今日やったこと（2026/12/1）\n✓ 確定申告の書類を集める\n↻ 散歩する\n− 間食（しなかった）${FOOTER}`);
   });
 
   it('#1 count が1なら ×1 は付けない。単発（✓）でも count が2以上なら ×N が付く', () => {
     const rows: ShareRow[] = [row({ key: 'item:a', kind: 'once', title: '本を読む', count: 2 }), row({ key: 'item:b', kind: 'repeat', title: '散歩する', count: 1 })];
-    expect(shareText(rows, '2026-12-01')).toBe(`今日やったこと（12/1）\n✓ 本を読む ×2\n↻ 散歩する${FOOTER}`);
+    expect(shareText(rows, '2026-12-01')).toBe(`今日やったこと（2026/12/1）\n✓ 本を読む ×2\n↻ 散歩する${FOOTER}`);
   });
 
   it('#1 やらないことには count が2以上でも ×N を付けない', () => {
     const rows: ShareRow[] = [row({ key: 'avoid:v1', kind: 'avoid', title: '二度寝', area: 'avoid', count: 2 })];
-    expect(shareText(rows, '2026-12-01')).toBe(`今日やったこと（12/1）\n− 二度寝（しなかった）${FOOTER}`);
+    expect(shareText(rows, '2026-12-01')).toBe(`今日やったこと（2026/12/1）\n− 二度寝（しなかった）${FOOTER}`);
   });
 });
 
@@ -133,7 +133,7 @@ describe('#1 shareRows → shareText：メモ・タグ・URL・所要時間は�
 
     const text = shareText(shareRows(state, NOW), '2026-12-01');
 
-    expect(text).toBe(`今日やったこと（12/1）\n↻ 部屋の片付け${FOOTER}`);
+    expect(text).toBe(`今日やったこと（2026/12/1）\n↻ 部屋の片付け${FOOTER}`);
     for (const s of ['家事', '週末', 'example.com', '棚の上から', '順番に', '45']) expect(text).not.toContain(s);
   });
 
@@ -145,7 +145,7 @@ describe('#1 shareRows → shareText：メモ・タグ・URL・所要時間は�
       logs: [makeLog(b, at(1, 7), 'repeat'), makeLog(a, at(1, 8), 'once'), makeLog(b, at(1, 10), 'repeat')],
     });
 
-    expect(shareText(shareRows(state, NOW), '2026-12-01')).toBe(`今日やったこと（12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める${FOOTER}`);
+    expect(shareText(shareRows(state, NOW), '2026-12-01')).toBe(`今日やったこと（2026/12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める${FOOTER}`);
   });
 });
 
@@ -244,7 +244,7 @@ describe('#2 「今日」は1日の区切り（prefs.dayStartHour）で分ける
 
     expect(rows.map((r) => r.key)).toEqual(['item:b', 'item:a', 'avoid:v1']);
     expect(shareText(rows, logicalDay(lateNight, state.prefs.dayStartHour))).toBe(
-      `今日やったこと（12/1）\n↻ 朝の散歩\n↻ 夜ふかしして読む\n− 二度寝（しなかった）${FOOTER}`,
+      `今日やったこと（2026/12/1）\n↻ 朝の散歩\n↻ 夜ふかしして読む\n− 二度寝（しなかった）${FOOTER}`,
     );
   });
 
@@ -280,7 +280,7 @@ describe('#2 「今日」は1日の区切り（prefs.dayStartHour）で分ける
     const rows = shareRows(state, early);
 
     expect(rows.map((r) => r.key)).toEqual(['item:b', 'avoid:v1']);
-    expect(shareText(rows, logicalDay(early, 6)).split('\n')[0]).toBe('今日やったこと（12/1）');
+    expect(shareText(rows, logicalDay(early, 6)).split('\n')[0]).toBe('今日やったこと（2026/12/1）');
   });
 });
 
@@ -368,7 +368,7 @@ describe('#3 shareRows：最初の✓（checked）', () => {
       prefs: { shareWorkOn: false },
     });
 
-    expect(shareText(shareRows(state, NOW), '2026-12-01')).toBe(`今日やったこと（12/1）\n↻ 本を読む${FOOTER}`);
+    expect(shareText(shareRows(state, NOW), '2026-12-01')).toBe(`今日やったこと（2026/12/1）\n↻ 本を読む${FOOTER}`);
   });
 
   it('#3 shareRows は受け取った状態を変えない', () => {

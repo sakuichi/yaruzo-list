@@ -59,11 +59,11 @@ export function shareLine(row: Pick<ShareRow, 'kind' | 'title' | 'count'>): stri
   return `${mark} ${row.title}${row.count >= 2 ? ` ×${row.count}` : ''}`;
 }
 
-/** シェア文（S-3）。✓の付いた行だけ。見出しの日付は月/日（ゼロ埋めなし）、最後にハッシュタグとアプリの URL */
+/** シェア文（S-3）。✓の付いた行だけ。見出しの日付は年/月/日（月・日はゼロ埋めなし。2026-12-01 のユーザーの依頼）、最後にハッシュタグとアプリの URL */
 export function shareText(rows: ShareRow[], today: string): string {
-  const [, m, d] = today.split('-').map(Number);
+  const [y, m, d] = today.split('-').map(Number);
   const lines = rows.filter((r) => r.checked).map(shareLine);
-  return [`今日やったこと（${m}/${d}）`, ...lines, '', SHARE_TAG, SHARE_URL].join('\n');
+  return [`今日やったこと（${y}/${m}/${d}）`, ...lines, '', SHARE_TAG, SHARE_URL].join('\n');
 }
 
 /**

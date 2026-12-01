@@ -186,8 +186,8 @@ const LOGS: SeedLog[] = [
 ];
 const AVOIDS: SeedAvoid[] = [{ id: 'v1', title: '二度寝', days: ['2026-12-01'] }];
 
-const TEXT_ALL_DEFAULT = `今日やったこと（12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める${FOOTER}`;
-const TEXT_WITHOUT_STRETCH = `今日やったこと（12/1）\n✓ 確定申告の書類を集める${FOOTER}`;
+const TEXT_ALL_DEFAULT = `今日やったこと（2026/12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める${FOOTER}`;
+const TEXT_WITHOUT_STRETCH = `今日やったこと（2026/12/1）\n✓ 確定申告の書類を集める${FOOTER}`;
 
 test.describe('#6 振り返り → シェア → ✓を外す → 見本が変わる → シェアする', () => {
   test('#6 確認画面に今日の行が並び、✓を外すと見本の文章が変わり、シェアすると共有メニューに見本と同じ文章が渡る。閉じて「シェアしました」', async ({ page }) => {
@@ -259,7 +259,7 @@ test.describe('#4 shareWorkOn はシェアできたときだけ変わる（送�
     const sheet = await openShareSheet(page);
     await expect(shareCheck(sheet, 'item:c')).not.toBeChecked(); // 前提：仕事は外れている
     await shareCheck(sheet, 'item:c').check();
-    const text = `今日やったこと（12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める\n✓ 資料を作る${FOOTER}`;
+    const text = `今日やったこと（2026/12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める\n✓ 資料を作る${FOOTER}`;
     await expectPreview(sheet, text);
 
     await sheet.getByTestId('share-send').click();
@@ -291,7 +291,7 @@ test.describe('#4 shareWorkOn はシェアできたときだけ変わる（送�
     await page.reload();
     const second = await openShareSheet(page);
     await expect(shareCheck(second, 'item:c')).toBeChecked();
-    await expectPreview(second, `今日やったこと（12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める\n✓ 資料を作る${FOOTER}`);
+    await expectPreview(second, `今日やったこと（2026/12/1）\n↻ ストレッチ ×2\n✓ 確定申告の書類を集める\n✓ 資料を作る${FOOTER}`);
 
     await shareCheck(second, 'item:c').uncheck();
     await second.getByTestId('share-send').click();
@@ -366,7 +366,7 @@ test.describe('#8 編集画面の「シェアに出す」', () => {
     sheet = await openShareSheet(page);
     await expect(shareCheck(sheet, 'item:a')).not.toBeChecked();
     await expect(shareCheck(sheet, 'item:b')).toBeChecked();
-    await expectPreview(sheet, `今日やったこと（12/1）\n↻ 散歩する${FOOTER}`);
+    await expectPreview(sheet, `今日やったこと（2026/12/1）\n↻ 散歩する${FOOTER}`);
     await closeShareAndHistory(page);
 
     // 読み直しても残る（確認画面・編集画面とも）
@@ -402,7 +402,7 @@ test.describe('#8 編集画面の「シェアに出す」', () => {
 
     sheet = await openShareSheet(page);
     await expect(shareCheck(sheet, 'avoid:v1')).toBeChecked();
-    await expectPreview(sheet, `今日やったこと（12/1）\n↻ 本を読む\n↻ 散歩する\n− 二度寝（しなかった）${FOOTER}`);
+    await expectPreview(sheet, `今日やったこと（2026/12/1）\n↻ 本を読む\n↻ 散歩する\n− 二度寝（しなかった）${FOOTER}`);
     await closeShareAndHistory(page);
 
     // 読み直しても残る（確認画面・編集画面とも）
@@ -468,7 +468,7 @@ test.describe('#10 項目の文字は HTML として解釈されない', () => {
 
     await expect(shareRow(sheet, 'item:e')).toContainText(EVIL);
     await expect(shareRow(sheet, 'avoid:v1')).toContainText('<b>夜更かし</b>');
-    await expectPreview(sheet, `今日やったこと（12/1）\n↻ ${EVIL}\n− <b>夜更かし</b>（しなかった）${FOOTER}`);
+    await expectPreview(sheet, `今日やったこと（2026/12/1）\n↻ ${EVIL}\n− <b>夜更かし</b>（しなかった）${FOOTER}`);
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
     // 「<b>夜更かし</b>」が太字の要素として作られていない
     await expect(page.locator('b', { hasText: /^夜更かし$/ })).toHaveCount(0);

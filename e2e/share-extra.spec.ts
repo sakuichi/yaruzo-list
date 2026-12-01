@@ -94,7 +94,7 @@ test('② 共有メニューが AbortError 以外で失敗したら、同じ文�
   await seed(page, ONE);
   const sheet = await openShare(page);
   await sheet.getByTestId('share-send').click();
-  const text = `今日やったこと（12/1）\n↻ 本を読む${FOOTER}`;
+  const text = `今日やったこと（2026/12/1）\n↻ 本を読む${FOOTER}`;
   await expect.poll(() => page.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([text]);
   await expect(page.getByTestId('share-sheet')).toHaveCount(0);
   await expect(page.getByTestId('toast')).toHaveText('コピーしました。貼り付けて送れます');
@@ -133,7 +133,7 @@ test('⑤ 「シェアに出さない」の項目も、その回だけ✓を付�
   await expect(sheet.getByTestId('share-check')).not.toBeChecked();
   await sheet.getByTestId('share-check').check();
   await sheet.getByTestId('share-send').click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([{ text: `今日やったこと（12/1）\n↻ 本を読む${FOOTER}` }]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([{ text: `今日やったこと（2026/12/1）\n↻ 本を読む${FOOTER}` }]);
   const items = (JSON.parse((await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)) as string) as { items: { noShare?: true }[] }).items;
   expect(items[0].noShare).toBe(true);
 });
