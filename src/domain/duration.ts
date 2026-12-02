@@ -1,8 +1,8 @@
 // 所要時間（要件 E-14・H-4）。5分の項目は常に5分、時間ありの項目は選んだ分数（無ければ60分）。
 import type { Size } from './types';
 
-/** 時間ありの項目で選べる所要時間（分） */
-export const MINUTE_CHOICES = [15, 30, 45, 60, 90, 120, 180] as const;
+/** 時間ありの項目で選べる所要時間（分）。2026-12-02 に6時間を足し、45分を外した（36章。もう45分の項目はそのまま） */
+export const MINUTE_CHOICES = [15, 30, 60, 90, 120, 180, 360] as const;
 export const DEFAULT_LONG_MINUTES = 60;
 export const SHORT_MINUTES = 5;
 const MAX_MINUTES = 600;

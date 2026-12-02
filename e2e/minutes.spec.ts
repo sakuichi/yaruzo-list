@@ -7,11 +7,11 @@ const STORAGE_KEY = 'yaruzo-list:data';
 const CHOICES: [number, string][] = [
   [15, '15分'],
   [30, '30分'],
-  [45, '45分'],
   [60, '60分'],
   [90, '90分'],
   [120, '2時間'],
   [180, '3時間'],
+  [360, '6時間'],
 ];
 
 type SavedItem = { title: string; size: string; minutes?: unknown };
@@ -125,7 +125,7 @@ test.describe('#4 所要時間を選んで登録する', () => {
 });
 
 test.describe('#7 「＋詳細」の所要時間', () => {
-  test('#7 所要時間は「時間あり」のときだけ見え、初期は60分が押されている。ラベルは 15分〜3時間', async ({ page }) => {
+  test('#7 所要時間は「時間あり」のときだけ見え、初期は60分が押されている。ラベルは 15分〜6時間', async ({ page }) => {
     await page.goto('./');
     await page.getByTestId('entry-size-short').click();
     await page.getByTestId('entry-more').click();
@@ -220,7 +220,8 @@ test.describe('#6 編集画面で所要時間を変える', () => {
     expect(item).not.toHaveProperty('minutes');
   });
 
-  test('#6 5分→時間ありに切り替えると所要時間が60分の状態で出て、45分を選んで保存すると「約45分」になる', async ({ page }) => {
+  // 2026-12-02 承認：選択肢から45分を外したので、選ぶのは90分にした（確かめる中身は同じ）
+  test('#6 5分→時間ありに切り替えると所要時間が60分の状態で出て、90分を選んで保存すると「約90分」になる', async ({ page }) => {
     await seedAndReload(page);
 
     const detail = await openDetail(page, '本を読む');
@@ -231,14 +232,14 @@ test.describe('#6 編集画面で所要時間を変える', () => {
 
     await expect(detail.getByTestId('detail-minutes-60')).toBeVisible();
     await expectPressed(detail, 'detail-minutes', 60);
-    await detail.getByTestId('detail-minutes-45').click();
+    await detail.getByTestId('detail-minutes-90').click();
     await detail.getByTestId('detail-save').click();
 
     await expect(page.getByTestId('detail-view')).toHaveCount(0);
-    await expect(rowIn(page, 'long', '本を読む').getByTestId('item-minutes')).toHaveText('約45分');
+    await expect(rowIn(page, 'long', '本を読む').getByTestId('item-minutes')).toHaveText('約90分');
     await expect(rowIn(page, 'short', '本を読む')).toHaveCount(0);
     const item = await savedItem(page, '本を読む');
     expect(item.size).toBe('long');
-    expect(item.minutes).toBe(45);
+    expect(item.minutes).toBe(90);
   });
 });

@@ -241,11 +241,13 @@ body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 .settings .set-row .txt small { font-size: 11.5px; color: var(--mute); }
 .settings .set-row select { flex: none; min-height: 40px; min-width: 88px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--ground); font: inherit; font-size: 16px; color: var(--ink); }
 .seg button[role="radio"][aria-checked="true"] { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(38, 42, 49, .14); }
-/* 所要時間（要件 E-14）。7つ並ぶので、狭い画面では折り返す */
-.seg.minutes { flex-wrap: wrap; }
-.seg.minutes button { padding: 0 9px; white-space: nowrap; }
+/* 所要時間（要件 E-14） */
+/* 所要時間は7つを横一列に並べる（36章。ユーザーの依頼で45分を外した）。狭い画面ではボタンが縮んで、はみ出さない */
+.seg.minutes { flex-wrap: nowrap; max-width: 100%; }
+.seg.minutes button { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 9px; white-space: nowrap; }
 .sheet .seg.minutes button { padding: 0 4px; }
 .dock .minutes-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 360px) { .seg.minutes button { padding: 0 4px; font-size: 12px; } }
 .settings .small { margin: -14px 18px 22px; font-size: 11.5px; color: var(--mute); }
 
 /* 配色の選択：分野タブの小さな見本そのものを選ぶ */
