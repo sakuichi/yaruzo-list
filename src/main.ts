@@ -37,6 +37,7 @@ import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
 import { openOmakaseSheet } from './ui/omakaseSheet';
+import { collapseRow, markArrived } from './ui/motion';
 import { openTagManager, type TagManagerView } from './ui/tagManager';
 import { MAX_FAVORITE_TAGS } from './domain/tags';
 import { saveImage } from './ui/shareSend';
@@ -136,7 +137,22 @@ if (app) {
     });
   };
 
+  /**
+   * 動きを見せるあいだ保存を待っている完了（項目ID → 保存する関数。32章 レビュー）。
+   * 待っているあいだに一覧が描き直されても同じ項目をもう一度完了しないように、また画面を離れたらすぐ保存するために持つ
+   */
+  const pendingComplete = new Map<string, () => void>();
+  const flushPendingComplete = () => {
+    for (const save of [...pendingComplete.values()]) save();
+  };
+  // アプリを切り替えたとき・閉じるとき：動きの終わりを待たずに保存する（OS に閉じられても記録を失わないように）
+  window.addEventListener('pagehide', flushPendingComplete);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendingComplete();
+  });
+
   const complete = (item: Item, kind: CompleteKind, animate: boolean) => {
+    if (pendingComplete.has(item.id)) return; // 保存を待っている項目は、もう一度完了しない
     const run = () => {
       const before = store.getState().logs.length;
       store.dispatch({ type: 'complete', itemId: item.id, kind });
@@ -149,11 +165,35 @@ if (app) {
         logId ? { onClick: () => attachPhoto(logId) } : undefined,
       );
     };
-    // 完了シートから完了したときは、チェックが付く様子を少し見せてから反映する（要件 D-3）
-    const row = app.querySelector<HTMLElement>(`[data-testid="item-row"][data-id="${CSS.escape(item.id)}"]`);
-    if (!animate || reduceMotion || !row) return run();
+    const rowOf = () => app.querySelector<HTMLElement>(`[data-testid="item-row"][data-id="${CSS.escape(item.id)}"]`);
+    const row = rowOf();
+    // 動きを減らす設定の端末では、今までどおりすぐ切り替える（32章）
+    if (reduceMotion || !row) return run();
+    /** 保存は1回だけ（動きの終わり・画面を離れたときの、先に来た方） */
+    let saved = false;
+    const save = () => {
+      if (saved) return;
+      saved = true;
+      pendingComplete.delete(item.id);
+      run();
+    };
+    pendingComplete.set(item.id, save);
+    /** 保存したあと：またやるなら、新しい位置に移った行を一瞬にじませる */
+    const after = () => {
+      if (saved) return; // 画面を離れたときに保存済み
+      save();
+      if (kind === 'repeat') markArrived(rowOf());
+    };
+    /** 単発は行が縮み終わってから保存する（下の行がなめらかに上がってくるように）。またやるはすぐ */
+    const finish = () => {
+      if (saved) return;
+      if (kind === 'once') void collapseRow(row).then(save);
+      else after();
+    };
+    if (!animate) return finish(); // スワイプ：行は横へ抜けているので、縮むところから
+    // 完了シートから：チェックが付き、行が分野の色で満たされる様子を見せてから（要件 D-3。32章 案A）
     row.classList.add('completing');
-    window.setTimeout(run, 220);
+    window.setTimeout(finish, 320);
   };
 
   const tagSuggest = (area: Parameters<typeof suggestTags>[1], query: string, chosen: string[]) =>
@@ -171,6 +211,7 @@ if (app) {
 
   /** いつもの完了シートを開く（行を押したとき・おまかせの「これにする」） */
   const openComplete = (item: Item) => {
+    if (pendingComplete.has(item.id)) return; // 完了の動きの途中（保存を待っている）項目は開かない
     toast.hide(); // シートの上にトーストが重ならないように
     openCompleteSheet(item, app, {
       onComplete: (kind) => complete(item, kind, true),

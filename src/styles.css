@@ -71,9 +71,17 @@ body.dock-open .list { padding-bottom: max(calc(96px + var(--safe-bottom)), calc
 .check { width: 32px; height: 32px; margin: -6px -2px -6px -8px; display: grid; place-items: center; flex: none; }
 .check i { width: 18px; height: 18px; border: 1.6px solid var(--c-line); border-radius: 5px; background: var(--paper); display: block; }
 /* 完了シートから完了したとき：チェックが塗られ、行が薄くなってから消える（要件 D-3） */
-.row.completing { opacity: .55; transition: opacity .2s ease; pointer-events: none; }
-.row.completing .check i { background: var(--c-line); position: relative; }
-.row.completing .check i::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4.5px; height: 8.5px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(40deg); }
+/* 完了の動き（32章 案A）：枠が分野の色で塗られ、白い線が描かれ、行が分野の色で左から満たされる。動いているあいだは押せない */
+.row.completing { pointer-events: none; }
+.row.completing .check i { background: var(--c-line); position: relative; animation: check-fill .16s ease-out both; }
+.row.completing .check i::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4.5px; height: 8.5px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(40deg); animation: check-draw .24s .08s ease-out both; }
+.row.completing::before { content: ""; position: absolute; inset: 0; background: var(--c-line); opacity: .16; transform-origin: left center; animation: row-fill .32s cubic-bezier(.3,.7,.2,1) both; pointer-events: none; }
+@keyframes check-fill { from { background: var(--paper); } to { background: var(--c-line); } }
+@keyframes check-draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes row-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* またやるで新しい位置に移った行：一瞬だけ分野の色がにじむ */
+.row.arrived { animation: row-arrived .6s ease-out; }
+@keyframes row-arrived { from { background: color-mix(in srgb, var(--c-line) 24%, var(--c-soft)); } to { background: var(--c-soft); } }
 .row .body { flex: 1; min-width: 0; }
 .row .title { display: block; font-size: 15px; overflow-wrap: anywhere; }
 .row .meta { display: flex; gap: 8px; align-items: center; font-size: 11.5px; color: var(--mute); margin-top: 1px; }
@@ -160,6 +168,7 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 
 @media (prefers-reduced-motion: reduce) {
   .row { transition: none; }
+  .row.completing::before, .row.completing .check i, .row.completing .check i::after, .row.arrived { animation: none; }
 }
 
 /* ---- 段階2：配色・設定画面・ホーム画面追加の案内・📋 ---- */
@@ -491,6 +500,10 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .dayrow .fav-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dayrow .pill.fav::before { content: "★" / ""; color: #b07a10; font-size: 12px; }
 .dayrow .pill.fav[aria-pressed="true"]::before { color: #f0c96a; }
+/* ---- トーストの出る動き（32章 案A）：下からすっと出る ---- */
+.toast { animation: toast-in .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes toast-in { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 /* ---- スタンプ帳とあいさつの帯のスタンプ（31章） ---- */
 .history .stamp-book { margin: 18px 20px 0; }
 .history .stamp-book h3 { margin: 0; font-size: 14px; }
