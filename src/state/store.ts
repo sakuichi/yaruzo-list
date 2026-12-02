@@ -8,6 +8,7 @@ import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, setAvoid
 import { logicalDay } from '../domain/day';
 import { daysFromLogs, recordVisit } from '../domain/visits';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
+import { ORIGINS } from '../domain/trip';
 import { MAX_THEMES, recordThemeLog, setAreaThemes } from '../domain/themes';
 import {
   isPresetTag,
@@ -106,6 +107,7 @@ const defaultPrefs = (): Prefs => ({
   shareWorkOn: false,
   shareMode: 'text',
   favoriteTags: [],
+  origin: 'tokyo',
 });
 
 export function initialState(): AppState {
@@ -162,6 +164,7 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     shareWorkOn: p.shareWorkOn === true,
     shareMode: isOneOf(p.shareMode, ['text', 'image', 'both'] as const) ? p.shareMode : d.shareMode,
     favoriteTags: sanitizeFavoriteTags(p.favoriteTags),
+    origin: ORIGINS.find((o) => o.id === p.origin)?.id ?? d.origin,
     // 最後にバックアップを書き出した日時。日時として読めるときだけ残す（変な値は欄ごと捨てる）
     ...(isStr(p.lastBackupAt) && !Number.isNaN(Date.parse(p.lastBackupAt)) ? { lastBackupAt: p.lastBackupAt } : {}),
   };

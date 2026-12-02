@@ -83,6 +83,7 @@ function fullState(): AppState {
       shareWorkOn: true,
       shareMode: 'both',
       favoriteTags: [],
+      origin: 'tokyo',
       lastBackupAt: '2026-11-15T03:00:00.000Z',
     },
   };

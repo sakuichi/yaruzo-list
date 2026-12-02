@@ -3,6 +3,7 @@ import type { WeekStart } from '../domain/day';
 import { PALETTES, type PaletteId } from '../domain/palettes';
 import type { AppState } from '../domain/types';
 import { formatPhotoUsage } from '../domain/photos';
+import { ORIGINS, type Origin } from '../domain/trip';
 import { icons } from './icons';
 
 export interface SettingsHandlers {
@@ -10,6 +11,8 @@ export interface SettingsHandlers {
   /** 1日の始まり（0〜12時） */
   setDayStart(hour: number): void;
   setWeekStart(weekStart: WeekStart): void;
+  /** 積み上げの出発地（30章） */
+  setOrigin(origin: Origin): void;
   openInstallGuide(): void;
   /** チュートリアルをもう一度見る（要件 O-3） */
   openTutorial(): void;
@@ -74,6 +77,12 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
     <div class="group">
       <label class="set-row"><span class="txt"><b>1日の始まり</b><small>この時刻より前は、前の日として数えます</small></span><select data-testid="settings-day-start">${hours}</select></label>
       <div class="set-row"><span class="txt" id="week-start-label"><b>週の始まり</b><small>「今週やった」の数え始め</small></span><span class="seg" role="radiogroup" aria-labelledby="week-start-label">${weeks}</span></div>
+    </div>
+    <h3>振り返り</h3>
+    <div class="group">
+      <label class="set-row"><span class="txt"><b>積み上げの出発地</b><small>振り返りの「新幹線なら、◯◯から…」の出発地</small></span><select data-testid="settings-origin">${ORIGINS.map(
+        (o) => `<option value="${o.id}"${o.id === state.prefs.origin ? ' selected' : ''}>${o.label}</option>`,
+      ).join('')}</select></label>
     </div>
     <h3>ホーム画面</h3>
     <div class="group">${homeRow}<button type="button" class="link-row" data-testid="settings-tutorial">チュートリアルをもう一度見る<span class="chev">${icons.chevron()}</span></button></div>
@@ -154,6 +163,9 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       handlers.deleteAll();
     });
   });
+  view.querySelector<HTMLSelectElement>('[data-testid="settings-origin"]')!.addEventListener('change', (e) =>
+    handlers.setOrigin((e.target as HTMLSelectElement).value as Origin),
+  );
   view.querySelector<HTMLSelectElement>('[data-testid="settings-day-start"]')!.addEventListener('change', (e) =>
     handlers.setDayStart(Number((e.target as HTMLSelectElement).value)),
   );

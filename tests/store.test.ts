@@ -44,6 +44,7 @@ describe('initialState', () => {
         shareWorkOn: false,
         shareMode: 'text',
         favoriteTags: [],
+        origin: 'tokyo',
       },
     });
   });
@@ -206,6 +207,7 @@ describe('store：保存と読み込み', () => {
       shareWorkOn: false,
       shareMode: 'text',
       favoriteTags: [],
+      origin: 'tokyo',
     },
   };
 

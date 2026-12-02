@@ -45,6 +45,7 @@ const OLD_PREFS = {
   shareWorkOn: false,
   shareMode: 'image',
   favoriteTags: [],
+  origin: 'tokyo',
 };
 
 /** 今の保存データ（prefs だけ差し替えられる）。extra でほかのキーも置ける */

@@ -147,6 +147,7 @@ const PREFS = {
   shareWorkOn: false,
   shareMode: 'text',
   favoriteTags: [],
+  origin: 'tokyo',
 };
 
 const OLD_ITEMS = [

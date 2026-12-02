@@ -319,7 +319,7 @@ describe('#5 favoriteTags の無い古いデータ', () => {
     const storage = oldData();
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, favoriteTags: [] });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, favoriteTags: [], origin: 'tokyo' });
       expect(s.items).toEqual([ITEM]);
       expect(s.logs).toEqual(LOGS);
     }
@@ -342,7 +342,7 @@ describe('#5 正しい値はそのまま読む', () => {
     const storage = oldData({ prefs: { favoriteTags: ['読書会', '学び', '眠りの記録'] } });
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, favoriteTags: ['読書会', '学び', '眠りの記録'] });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, favoriteTags: ['読書会', '学び', '眠りの記録'], origin: 'tokyo' });
     }
   });
 
@@ -364,7 +364,7 @@ describe('#5 変な値は直して読む（ほかのデータは失わない）'
     const storage = oldData({ prefs: { favoriteTags: v } });
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, favoriteTags: [] });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, favoriteTags: [], origin: 'tokyo' });
       expect(s.items).toEqual([ITEM]);
     }
     expect(storage.keys()).toEqual([STORAGE_KEY]);
@@ -418,14 +418,14 @@ describe('#5 setPrefs で favoriteTags を変える', () => {
 
     expect(store.getState().prefs.favoriteTags).toEqual(['学び', '読書会']);
     expect(saved(storage).prefs.favoriteTags).toEqual(['学び', '読書会']);
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, favoriteTags: ['学び', '読書会'] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, favoriteTags: ['学び', '読書会'], origin: 'tokyo' });
     expect(makeStore(storage).getState().prefs.favoriteTags).toEqual(['学び', '読書会']);
 
     store.dispatch({ type: 'setPrefs', patch: { favoriteTags: ['読書会'] } });
 
     expect(store.getState().prefs.favoriteTags).toEqual(['読書会']);
     expect(saved(storage).prefs.favoriteTags).toEqual(['読書会']);
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, favoriteTags: ['読書会'] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, favoriteTags: ['読書会'], origin: 'tokyo' });
     expect(storage.keys()).toEqual([STORAGE_KEY]);
   });
 
@@ -436,6 +436,6 @@ describe('#5 setPrefs で favoriteTags を変える', () => {
     store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: false } });
 
     expect(saved(storage).prefs.favoriteTags).toEqual(['学び', '健康']);
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, favoriteTags: ['学び', '健康'] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, favoriteTags: ['学び', '健康'], origin: 'tokyo' });
   });
 });

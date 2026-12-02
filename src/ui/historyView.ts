@@ -213,7 +213,7 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
         html += `<p class="empty" data-testid="history-empty">まだ記録がありません。やったらここに並びます</p>`;
       } else {
         const total = totalMinutes(next.logs);
-        html += `<div class="trip" data-testid="history-trip">積み上げ ${formatTotal(total)}。${tripSentence(total) ?? ''}<small>5分の項目は5分、時間ありは選んだ所要時間で計算</small></div>`;
+        html += `<div class="trip" data-testid="history-trip">積み上げ ${formatTotal(total)}。${tripSentence(total, p.origin) ?? ''}<small>5分の項目は5分、時間ありは選んだ所要時間で計算</small></div>`;
         for (const g of groupByDay(next.logs, now, p.dayStartHour)) {
           html += `<h3 class="day" data-testid="history-day">${g.label}</h3>`;
           html += g.logs

@@ -465,6 +465,7 @@ if (app) {
       setPalette: (palette) => store.dispatch({ type: 'setPrefs', patch: { palette } }),
       setDayStart: (dayStartHour) => store.dispatch({ type: 'setPrefs', patch: { dayStartHour } }),
       setWeekStart: (weekStart) => store.dispatch({ type: 'setPrefs', patch: { weekStart } }),
+      setOrigin: (origin) => store.dispatch({ type: 'setPrefs', patch: { origin } }),
       openInstallGuide: () => showInstallGuide(),
       openTutorial: startTutorial,
       install: prompt

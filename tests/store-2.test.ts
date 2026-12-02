@@ -63,6 +63,7 @@ describe('#2 配色・案内表示済みの設定の読み込み', () => {
       shareWorkOn: false,
       shareMode: 'text',
       favoriteTags: [],
+      origin: 'tokyo',
     });
     expect(s.items.map((i) => i.title)).toEqual(['本を読む']);
   });

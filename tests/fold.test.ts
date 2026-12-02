@@ -81,6 +81,7 @@ describe('#7 collapsed の無い古いデータ・変な値の読み込み', () 
       shareWorkOn: false,
       shareMode: 'text',
       favoriteTags: [],
+      origin: 'tokyo',
     });
     expect(s.items).toEqual([ITEM]);
   });

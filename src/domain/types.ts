@@ -4,6 +4,7 @@
 
 import type { WeekStart } from './day';
 import type { PaletteId } from './palettes';
+import type { Origin } from './trip';
 
 export type Area = 'work' | 'private';
 export type Size = 'short' | 'long';
@@ -122,6 +123,8 @@ export interface Prefs {
   lastBackupAt?: string;
   /** お気に入りのタグ（要件 L-9。27章。並び順のまま・5つまで。初期値・古いデータは []） */
   favoriteTags: string[];
+  /** 積み上げの出発地（30章。初期値・古いデータ・変な値は東京） */
+  origin: Origin;
 }
 
 export interface AppState {

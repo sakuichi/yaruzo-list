@@ -120,7 +120,7 @@ describe('#1 shareMode の無い古いデータ', () => {
     const storage = oldData();
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, shareMode: 'text', favoriteTags: [] });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, shareMode: 'text', favoriteTags: [], origin: 'tokyo' });
       expectOtherDataKept(s);
     }
     expect(storage.keys()).toEqual([STORAGE_KEY]);
@@ -144,7 +144,7 @@ describe('#1 正しい値はそのまま読む', () => {
     const storage = oldData({ prefs: { shareMode: v } });
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, shareMode: v, favoriteTags: [] });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, shareMode: v, favoriteTags: [], origin: 'tokyo' });
       expectOtherDataKept(s);
     }
     expect(storage.keys()).toEqual([STORAGE_KEY]);
@@ -169,7 +169,7 @@ describe("#1 変な値は 'text' にして読む（ほかのデータは失わ�
     const storage = oldData({ prefs: { shareMode: v } });
 
     for (const s of [loadState(storage, NOW), makeStore(storage).getState()]) {
-      expect(s.prefs).toEqual({ ...OLD_PREFS, shareMode: 'text', favoriteTags: [] });
+      expect(s.prefs).toEqual({ ...OLD_PREFS, shareMode: 'text', favoriteTags: [], origin: 'tokyo' });
       expectOtherDataKept(s);
     }
     expect(storage.keys()).toEqual([STORAGE_KEY]);
@@ -187,21 +187,21 @@ describe('#1 setPrefs で shareMode を変える', () => {
 
     expect(store.getState().prefs.shareMode).toBe('image');
     expect(saved(storage).prefs.shareMode).toBe('image');
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareMode: 'image', favoriteTags: [] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareMode: 'image', favoriteTags: [], origin: 'tokyo' });
     expect(makeStore(storage).getState().prefs.shareMode).toBe('image');
 
     store.dispatch({ type: 'setPrefs', patch: { shareMode: 'both' } });
 
     expect(store.getState().prefs.shareMode).toBe('both');
     expect(saved(storage).prefs.shareMode).toBe('both');
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareMode: 'both', favoriteTags: [] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareMode: 'both', favoriteTags: [], origin: 'tokyo' });
     expect(makeStore(storage).getState().prefs.shareMode).toBe('both');
 
     store.dispatch({ type: 'setPrefs', patch: { shareMode: 'text' } });
 
     expect(store.getState().prefs.shareMode).toBe('text');
     expect(saved(storage).prefs.shareMode).toBe('text');
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareMode: 'text', favoriteTags: [] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareMode: 'text', favoriteTags: [], origin: 'tokyo' });
     expectOtherDataKept(loadState(storage, NOW));
     expect(storage.keys()).toEqual([STORAGE_KEY]);
   });
@@ -213,6 +213,6 @@ describe('#1 setPrefs で shareMode を変える', () => {
     store.dispatch({ type: 'setPrefs', patch: { shareWorkOn: false } });
 
     expect(saved(storage).prefs.shareMode).toBe('both');
-    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, shareMode: 'both', favoriteTags: [] });
+    expect(loadState(storage, NOW).prefs).toEqual({ ...OLD_PREFS, shareWorkOn: false, shareMode: 'both', favoriteTags: [], origin: 'tokyo' });
   });
 });
