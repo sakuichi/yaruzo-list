@@ -513,6 +513,10 @@ if (app) {
         const list = app.querySelector<HTMLElement>('.avoid-slot:not([hidden])') ?? app.querySelector<HTMLElement>('.list');
         return list ? list.getBoundingClientRect().top + window.scrollY : 0;
       },
+      // 一覧が短くても、キーボードが出ているあいだは一覧の先頭までスクロールできる長さにする（2026-12-02 の不具合）
+      setMinHeight: (px) => {
+        document.body.style.minHeight = px === null ? '' : `${px}px`;
+      },
     });
   }
 

@@ -20,6 +20,11 @@ export interface KeyboardEnv {
    * 一番上で押したときに、ヘッダー・テーマ・タブ・フィルタが残って一覧が見えなくならないように（2026-11-30 の案1）
    */
   minScroll?(): number;
+  /**
+   * ページの最低の高さを決める（null で外す）。キーボードが出ているあいだ「一覧の先頭 + 画面の高さ」にして、一覧が短くても
+   * 戻す先（一覧の先頭）まで必ずスクロールできるようにする（2026-12-02 の不具合：やらないことのタブで入力欄が隠れた）
+   */
+  setMinHeight?(px: number | null): void;
 }
 
 /** Safari の自動スクロールを戻すあいだ（キーボードが出る・閉じる動きのあいだ） */
@@ -40,6 +45,14 @@ export function installKeyboardFix(dock: HTMLElement, env: Partial<KeyboardEnv> 
     scrollY: env.scrollY ?? (() => window.scrollY),
     scrollTo: env.scrollTo ?? ((x, y) => window.scrollTo(x, y)),
     minScroll: env.minScroll,
+    setMinHeight: env.setMinHeight,
+  };
+  /** いま付けている最低の高さ（同じ値で何度も付け直さないため） */
+  let minHeight: number | null = null;
+  const applyMinHeight = (px: number | null) => {
+    if (px === minHeight) return;
+    minHeight = px;
+    e.setMinHeight?.(px);
   };
 
   /** 入力欄を押す前のスクロール位置。入力欄を使っていないときは null */
@@ -78,6 +91,8 @@ export function installKeyboardFix(dock: HTMLElement, env: Partial<KeyboardEnv> 
   };
   const place = () => {
     const inset = keyboardInset(e.innerHeight(), vv.height, vv.offsetTop);
+    // 入力欄を使っていてキーボードが出ているあいだは、一覧の先頭まで届く長さをページに持たせる（スクロールで戻す前に）
+    applyMinHeight(inset > 0 && saved !== null ? Math.round((e.minScroll?.() ?? 0) + e.innerHeight()) : null);
     dock.style.transform = inset > 0 ? `translateY(${-inset}px)` : '';
     // キーボードが出ているあいだは、入力欄の下の空白（ホームバーの分）を詰める（styles.css の .dock.kb-open）
     dock.classList.toggle('kb-open', inset > 0);
@@ -143,5 +158,6 @@ export function installKeyboardFix(dock: HTMLElement, env: Partial<KeyboardEnv> 
     timers.forEach((t) => window.clearTimeout(t));
     dock.style.transform = '';
     dock.classList.remove('kb-open');
+    applyMinHeight(null);
   };
 }
