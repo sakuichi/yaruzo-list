@@ -47,7 +47,10 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
       <button type="button" data-testid="detail-when-holiday" data-when="holiday">休日</button></div></div>
     <div class="field"><span>タグ</span><div class="tags-slot"></div></div>
     <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
-    <label class="field"><span>メモ</span><textarea data-testid="detail-memo" rows="4" placeholder="なぜやりたいか、どこまでやったか など（任意）"></textarea></label>
+    <div class="field memo-field">
+      <button type="button" class="memo-toggle" data-testid="detail-memo-toggle" aria-expanded="false" aria-controls="detail-memo-body"><span class="chev" aria-hidden="true">${icons.down(14)}</span>メモ</button>
+      <div id="detail-memo-body" hidden><textarea data-testid="detail-memo" rows="4" aria-label="メモ" placeholder="なぜやりたいか、どこまでやったか など（任意）"></textarea></div>
+    </div>
     <label class="check-field"><input type="checkbox" data-testid="detail-share"><span>シェアに出す<small>「今日やったことをシェア」の確認画面で、最初から✓を付けます</small></span></label>
     <button type="button" class="primary" data-testid="detail-save">保存</button>
     <button type="button" class="danger-link" data-testid="detail-delete">この項目を削除</button>`;
@@ -61,6 +64,19 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   url.value = item.url ?? '';
   const memo = sheet.querySelector('[data-testid="detail-memo"]') as HTMLTextAreaElement;
   memo.value = item.memo ?? ''; // 文字は value で入れる（HTML として解釈させないため）
+  // メモ欄は、メモが無ければ畳み、書いてあれば開いておく。開け閉めは覚えない（34章 案1）
+  const memoToggle = sheet.querySelector('[data-testid="detail-memo-toggle"]') as HTMLButtonElement;
+  const memoBody = sheet.querySelector('#detail-memo-body') as HTMLElement;
+  const setMemoOpen = (open: boolean) => {
+    memoToggle.setAttribute('aria-expanded', String(open));
+    memoBody.hidden = !open;
+  };
+  setMemoOpen(memo.value.trim() !== '');
+  memoToggle.addEventListener('click', () => {
+    const open = memoToggle.getAttribute('aria-expanded') !== 'true';
+    setMemoOpen(open);
+    if (open) memo.focus(); // 開いたらすぐ書けるように
+  });
   const share = sheet.querySelector('[data-testid="detail-share"]') as HTMLInputElement;
   share.checked = !item.noShare; // 要件 S-8。初期値は出す
   const tagEditor = createTagEditor(sheet.querySelector('.tags-slot') as HTMLElement, 'detail', (q, chosen) =>

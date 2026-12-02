@@ -86,6 +86,9 @@ test.describe('#3 編集画面でメモを書いて保存する', () => {
 
     const detail = await openDetail(page, '本を読む');
     const memo = detail.getByTestId('detail-memo');
+    // 設計 34：メモの無い項目ではメモ欄が畳まれている。見出しを押すと見える
+    await expect(memo).toBeHidden();
+    await detail.getByTestId('detail-memo-toggle').click();
     await expect(memo).toBeVisible();
     expect(await memo.evaluate((el) => el.tagName)).toBe('TEXTAREA');
     await expect(memo).toHaveValue('');
@@ -164,6 +167,7 @@ test.describe('#5 メモの文字は HTML として解釈されない', () => {
     await seedAndReload(page);
 
     const detail = await openDetail(page, '本を読む');
+    await detail.getByTestId('detail-memo-toggle').click(); // 設計 34：メモの無い項目ではメモ欄が畳まれているので開く
     await detail.getByTestId('detail-memo').fill(EVIL);
     await detail.getByTestId('detail-save').click();
 
@@ -192,6 +196,7 @@ test.describe('#6 メモを書きかけて背景を押しても閉じない', ()
   test('#6 メモだけを書いて（保存前に）背景を押しても編集画面は閉じず、書いたメモが残っている', async ({ page }) => {
     await seedAndReload(page);
     const detail = await openDetail(page, '本を読む');
+    await detail.getByTestId('detail-memo-toggle').click(); // 設計 34：メモの無い項目ではメモ欄が畳まれているので開く
     await detail.getByTestId('detail-memo').fill(MEMO);
 
     // 背景（.shade）の左上を押す。編集画面がそこを覆っているときは、このクリック自体が失敗する

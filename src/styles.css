@@ -533,3 +533,8 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .sheet.bulk .bulk-toggle .n { margin-left: auto; font-size: 12.5px; font-weight: 400; color: var(--mute); font-variant-numeric: tabular-nums; }
 .sheet.bulk textarea { width: 100%; min-height: calc(4 * 1.7em + 20px); max-height: 40vh; border: 0; border-radius: 10px; background: var(--ground); padding: 10px 12px; font: inherit; font-size: 16px; line-height: 1.7; color: var(--ink); resize: none; overflow-y: auto; }
 @media (prefers-reduced-motion: reduce) { .sheet.bulk .bulk-toggle .chev { transition: none; } }
+/* ---- 編集画面のメモ欄（34章）：ほかの欄の見出しと同じ灰色で、押せることが分かるよう少し大きく太くし、矢印を付ける ---- */
+.sheet .memo-toggle { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 2px; margin-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--mute); text-align: left; }
+.sheet .memo-toggle .chev { display: inline-flex; transition: transform .15s ease; }
+.sheet .memo-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .sheet .memo-toggle .chev { transition: none; } }
