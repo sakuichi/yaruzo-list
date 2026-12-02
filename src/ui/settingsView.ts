@@ -18,9 +18,28 @@ export interface SettingsHandlers {
   deleteAll(): void;
   /** 写真の枚数と容量（要件 P-7） */
   loadPhotoUsage(): Promise<{ count: number; bytes: number }>;
+  /** バックアップを書き出す（24章）。写真を含めるか */
+  exportBackup(includePhotos: boolean): void;
+  /** バックアップから戻す（押した処理の中でファイルの選択画面を開く） */
+  importBackup(): void;
 }
 
-export function openSettings(state: AppState, behind: HTMLElement, handlers: SettingsHandlers): { close(): void } {
+export interface SettingsView {
+  close(): void;
+  /** 「最後に書き出した日」を書き直す（書き出したとき） */
+  setLastBackup(iso: string | undefined): void;
+  /** 「写真も含める」にチェックが付いているか */
+  includePhotos(): boolean;
+}
+
+/** 「最後に書き出した日：2026年12月1日」（端末の暦の日付） */
+function lastBackupLabel(iso: string | undefined): string {
+  if (!iso) return 'まだ書き出していません';
+  const d = new Date(iso);
+  return `最後に書き出した日：${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+export function openSettings(state: AppState, behind: HTMLElement, handlers: SettingsHandlers): SettingsView {
   behind.inert = true;
   const view = document.createElement('div');
   view.className = 'settings';
@@ -58,11 +77,29 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
     <div class="group">${homeRow}<button type="button" class="link-row" data-testid="settings-tutorial">チュートリアルをもう一度見る<span class="chev">${icons.chevron()}</span></button></div>
     <h3>データ</h3>
     <div class="group"><div class="set-row photos"><span class="txt"><b>この端末に保存した写真</b><small>縮小して、撮影場所などの情報を取り除いて保存しています</small></span><span class="v" data-testid="settings-photos">写真 …</span></div><button type="button" class="link-row danger" data-testid="settings-delete">このアプリのデータをすべて削除</button></div>
-    <p class="small">項目・やった記録・写真・設定（読み込めなかったデータの控えも含む）を消します。ほかのアプリのデータは消えません。</p>`;
+    <p class="small">項目・やった記録・写真・設定（読み込めなかったデータの控えも含む）を消します。ほかのアプリのデータは消えません。</p>
+    <h3>バックアップ</h3>
+    <div class="group">
+      <p>データはこの端末の中だけにあります。機種変更やブラウザのデータ削除に備えて、ときどきファイルに書き出してください。</p>
+      <label class="set-row check-row"><input type="checkbox" data-testid="settings-backup-photos" checked><span class="txt"><b data-backup-photos-label>写真も含める（写真 …）</b></span></label>
+      <button type="button" class="link-row" data-testid="settings-backup-export">バックアップを書き出す</button>
+      <p class="last" data-testid="settings-backup-last"></p>
+      <button type="button" class="link-row" data-testid="settings-backup-import">バックアップから戻す</button>
+    </div>`;
+  const lastEl = view.querySelector('[data-testid="settings-backup-last"]') as HTMLElement;
+  lastEl.textContent = lastBackupLabel(state.prefs.lastBackupAt);
+  const includeBox = view.querySelector('[data-testid="settings-backup-photos"]') as HTMLInputElement;
+  const includeLabel = view.querySelector('[data-backup-photos-label]') as HTMLElement;
   const usage = view.querySelector('[data-testid="settings-photos"]') as HTMLElement;
   handlers.loadPhotoUsage().then(
-    (u) => (usage.textContent = formatPhotoUsage(u.count, u.bytes)),
-    () => (usage.textContent = '写真 —'),
+    (u) => {
+      usage.textContent = formatPhotoUsage(u.count, u.bytes);
+      includeLabel.textContent = `写真も含める（${formatPhotoUsage(u.count, u.bytes)}）`;
+    },
+    () => {
+      usage.textContent = '写真 —';
+      includeLabel.textContent = '写真も含める';
+    },
   );
 
   const paint = (id: PaletteId) =>
@@ -70,7 +107,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
 
   const onKey = (e: KeyboardEvent) => {
     // 確認シートが上に出ているときは、そちらが先に閉じる
-    if (e.key === 'Escape' && !document.querySelector('[data-testid="delete-confirm"]')) close();
+    if (e.key === 'Escape' && !document.querySelector('[data-testid="delete-confirm"], [data-testid="backup-ready"], [data-testid="backup-confirm"]')) close();
   };
   function close() {
     behind.inert = false;
@@ -105,6 +142,8 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       close();
       handlers.install?.();
     }
+    else if (t.closest('[data-testid="settings-backup-export"]')) handlers.exportBackup(includeBox.checked);
+    else if (t.closest('[data-testid="settings-backup-import"]')) handlers.importBackup();
     else if (t.closest('[data-testid="settings-delete"]')) openDeleteConfirm(state, view, () => {
       close();
       handlers.deleteAll();
@@ -116,7 +155,11 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
   document.addEventListener('keydown', onKey);
   document.body.append(view);
   (view.querySelector('[data-testid="settings-close"]') as HTMLButtonElement).focus();
-  return { close };
+  return {
+    close,
+    setLastBackup: (iso) => (lastEl.textContent = lastBackupLabel(iso)),
+    includePhotos: () => includeBox.checked,
+  };
 }
 
 function openDeleteConfirm(state: AppState, behind: HTMLElement, onDelete: () => void): void {

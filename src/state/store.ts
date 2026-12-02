@@ -61,6 +61,13 @@ export interface Store {
    * 読めなかったデータの退避キーが残っているあいだは false（退避キーの記録が写真を使っているかもしれないため。レビューの指摘）
    */
   photoCleanupAllowed(): boolean;
+  /**
+   * 保存データを丸ごと置き換える（バックアップから戻す。24章）。元に戻す先は捨てる。ほかのアプリのキー・退避キーには触らない。
+   * 保存できなかったら状態を変えずに false を返す（写真だけが新しい半端な状態にしないため。レビューの指摘）
+   */
+  replaceAll(next: AppState): boolean;
+  /** 読めなかった保存データを退避できず、保存を止めているか（戻すとそのデータも上書きされるので、確認で知らせる） */
+  unsavedBrokenData(): boolean;
   /** このアプリのデータをすべて消す（`yaruzo-list:` で始まるキーだけを removeItem。元に戻せない） */
   resetAll(): void;
 }
@@ -139,6 +146,8 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     checkHintDone: typeof p.checkHintDone === 'boolean' ? p.checkHintDone : true,
     shareWorkOn: p.shareWorkOn === true,
     shareMode: isOneOf(p.shareMode, ['text', 'image', 'both'] as const) ? p.shareMode : d.shareMode,
+    // 最後にバックアップを書き出した日時。日時として読めるときだけ残す（変な値は欄ごと捨てる）
+    ...(isStr(p.lastBackupAt) && !Number.isNaN(Date.parse(p.lastBackupAt)) ? { lastBackupAt: p.lastBackupAt } : {}),
   };
 }
 
@@ -264,6 +273,11 @@ function parseState(raw: string): AppState | null {
   } catch {
     return null;
   }
+  return parseStateValue(v);
+}
+
+/** 保存データの形を確かめて読む（JSON を読んだあとの値から。バックアップの読み込みでも使う。24章）。読めなければ null */
+export function parseStateValue(v: unknown): AppState | null {
   if (typeof v !== 'object' || v === null) return null;
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
@@ -584,6 +598,23 @@ export function createStore(
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+
+    replaceAll(next) {
+      try {
+        saveState(storage, next);
+      } catch {
+        return false;
+      }
+      state = next;
+      // 利用者が戻すと決めた（確認で知らせた）ので、壊れたデータの退避に失敗して止めていた保存も再開する
+      canSave = true;
+      broken = false;
+      undoSnapshot = null;
+      notify();
+      return true;
+    },
+
+    unsavedBrokenData: () => !canSave,
 
     resetAll() {
       // 先にキーを集めてから消す（消しながら数えると番号がずれるため）。clear() は使わない

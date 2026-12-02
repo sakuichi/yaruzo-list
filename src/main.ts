@@ -12,7 +12,13 @@ import { suggestTags } from './domain/tags';
 import { PALETTES } from './domain/palettes';
 import { shouldShowInstallGuide } from './domain/platform';
 import { parseShareParams } from './domain/shareParams';
-import { openSettings } from './ui/settingsView';
+import { openSettings, type SettingsView } from './ui/settingsView';
+import { makeBackup, readBackup } from './domain/backup';
+import { parseStateValue } from './state/store';
+import { base64ToBlob, blobToBase64 } from './ui/backupFile';
+import { openBackupConfirm, openBackupReady } from './ui/backupSheets';
+import { pickFile } from './ui/photoPick';
+import { saveFile } from './ui/shareSend';
 import { openHistory, type HistoryView } from './ui/historyView';
 import { openInstallGuide } from './ui/installGuide';
 import { createThemeBar } from './ui/themeBar';
@@ -278,10 +284,125 @@ if (app) {
     });
   };
 
+  // ---- バックアップ（24章） ----
+  let settingsView: SettingsView | null = null;
+  /** シートの後ろ（設定画面が開いていればそれ） */
+  const backupBehind = () => document.querySelector<HTMLElement>('[data-testid="settings"]') ?? app;
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  /** ファイル名の日付（端末の暦の今日） */
+  const ymd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  /** 「2026年12月1日 10:30」 */
+  const dateTimeLabel = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${pad2(d.getMinutes())}`;
+  };
+
+  /** 書き出し。ファイルを作ってから「保存する」のシートを出す（2段。iPhone は押した直後でないと共有メニューが開かないため） */
+  const exportBackup = async (includePhotos: boolean) => {
+    let file: File;
+    try {
+      let list: Awaited<ReturnType<typeof photos.all>> = [];
+      if (includePhotos) {
+        try {
+          list = await photos.all();
+        } catch {
+          // 写真なしで黙って書き出さない（機種変更で使ったときに写真が無いと気づくのが遅れるため。レビューの指摘）
+          toast.show('写真を読み出せなかったため、バックアップを作れませんでした。「写真も含める」を外すと、写真なしで書き出せます');
+          return;
+        }
+      }
+      const photoData = await Promise.all(
+        list.map(async (p) => ({ id: p.id, createdAt: p.createdAt, type: p.full.type || 'image/jpeg', full: await blobToBase64(p.full), thumb: await blobToBase64(p.thumb) })),
+      );
+      const now = new Date();
+      file = new File([makeBackup(store.getState(), photoData, now)], `yaruzo-list-backup-${ymd(now)}.json`, { type: 'application/json' });
+    } catch {
+      toast.show('バックアップを作れませんでした');
+      return;
+    }
+    openBackupReady(backupBehind(), async () => {
+      const r = await saveFile(file);
+      if (r === 'canceled') return false;
+      if (r === 'failed') {
+        toast.show('バックアップを保存できませんでした');
+        return false;
+      }
+      const at = new Date().toISOString();
+      store.dispatch({ type: 'setPrefs', patch: { lastBackupAt: at } });
+      settingsView?.setLastBackup(at);
+      toast.show(r === 'shared' ? 'バックアップを書き出しました' : 'バックアップをダウンロードしました');
+      return true;
+    });
+  };
+
+  /** 戻す。ファイルを選び、確かめて、確認シートを出す（置き換えは元に戻せないため。24章の決めごと C） */
+  const importBackup = () =>
+    pickFile('application/json,.json', 'backup-input', async (file) => {
+      const unreadable = () => toast.show('このファイルは読み込めませんでした');
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        return unreadable();
+      }
+      const read = readBackup(text);
+      if (!read.ok) {
+        if (read.reason === 'newer') toast.show('アプリを最新にしてから読み込んでください');
+        else unreadable();
+        return;
+      }
+      const next = parseStateValue(read.data);
+      if (!next) return unreadable();
+      const cur = store.getState();
+      const nowPhotos = (await photos.ids().catch(() => [])).length;
+      openBackupConfirm(
+        backupBehind(),
+        {
+          exportedLabel: dateTimeLabel(read.exportedAt),
+          file: { items: next.items.length, logs: next.logs.length, photos: read.photos.length },
+          now: { items: cur.items.length, logs: cur.logs.length, photos: nowPhotos },
+          unsavedBroken: store.unsavedBrokenData(),
+        },
+        {
+          exportFirst: () => void exportBackup(settingsView?.includePhotos() ?? true),
+          restore: async () => {
+            const keepPhotos = !store.photoCleanupAllowed(); // 読めなかったデータの控えがあれば、その写真を守る
+            let photoInputs: { id: string; createdAt: string; full: Blob; thumb: Blob }[];
+            try {
+              photoInputs = read.photos.map((p) => ({ id: p.id, createdAt: p.createdAt, full: base64ToBlob(p.full, p.type), thumb: base64ToBlob(p.thumb, p.type) }));
+            } catch {
+              toast.show('このファイルの写真を読み込めなかったため、戻せませんでした。今のデータのままです');
+              return;
+            }
+            // 先に保存データを置き換える（保存できなければ何も変えない）。最後に書き出した日は、ファイルを書き出した日時にする
+            const prev = store.getState();
+            if (!store.replaceAll({ ...next, prefs: { ...next.prefs, lastBackupAt: read.exportedAt } })) {
+              toast.show('保存できなかったため、戻せませんでした。今のデータのままです');
+              return;
+            }
+            // ファイルに写真があれば写真を置き換える。失敗したら保存データも元に戻す（写真は1つの取引なので元のまま）。
+            // 写真が無ければ今の写真はそのまま（24章の決めごと F）
+            if (photoInputs.length > 0) {
+              try {
+                await photos.replaceAll(photoInputs, { keepExisting: keepPhotos });
+              } catch {
+                store.replaceAll(prev);
+                toast.show('写真を保存できなかったため、戻せませんでした。今のデータのままです');
+                return;
+              }
+            }
+            settingsView?.close();
+            settingsView = null;
+            toast.show('バックアップから戻しました');
+          },
+        },
+      );
+    });
+
   app.querySelector('[data-testid="settings-open"]')!.addEventListener('click', () => {
     toast.hide();
     const prompt = installPrompt;
-    openSettings(store.getState(), app, {
+    settingsView = openSettings(store.getState(), app, {
       setPalette: (palette) => store.dispatch({ type: 'setPrefs', patch: { palette } }),
       setDayStart: (dayStartHour) => store.dispatch({ type: 'setPrefs', patch: { dayStartHour } }),
       setWeekStart: (weekStart) => store.dispatch({ type: 'setPrefs', patch: { weekStart } }),
@@ -303,6 +424,8 @@ if (app) {
         );
       },
       loadPhotoUsage: () => photos.usage(),
+      exportBackup: (includePhotos) => void exportBackup(includePhotos),
+      importBackup,
     });
   });
 

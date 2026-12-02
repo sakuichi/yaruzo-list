@@ -107,7 +107,10 @@ export async function sendCard(
 }
 
 /** 画像を写真アプリなどに保存する（P-9。21章の決めごと E）。共有メニューに渡せなければダウンロード */
-export async function saveImage(file: File): Promise<'shared' | 'downloaded' | 'canceled' | 'failed'> {
+export const saveImage = (file: File) => saveFile(file);
+
+/** ファイルを保存する（写真・バックアップ。24章の決めごと D）。共有メニューに渡せる端末は共有メニュー、渡せなければダウンロード */
+export async function saveFile(file: File): Promise<'shared' | 'downloaded' | 'canceled' | 'failed'> {
   if (canShareFiles({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

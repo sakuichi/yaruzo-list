@@ -106,6 +106,7 @@ flowchart LR
     BulkV["まとめて登録&lt;br/&gt;src/ui/bulkForm.ts"]
     PhotoV["写真を選ぶ・縮小・大きい表示（段階8）&lt;br/&gt;src/ui/photoPick.ts・photoShrink.ts・photoViewer.ts"]
     CardV["画像カードを描く（段階8-2b）&lt;br/&gt;src/ui/shareCard.ts"]
+    BackupV["バックアップの保存・戻す前の確認（24章）&lt;br/&gt;src/ui/backupSheets.ts・backupFile.ts"]
   end
 
   Store -->|"AppState"| List
@@ -132,6 +133,7 @@ flowchart LR
   ShareV -->|"カードの中身"| CardV -->|"PNG 1080×1350"| ShareV
   ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Store
   Settings -->|"設定変更・データ削除"| Store
+  Settings -->|"書き出す・戻す"| BackupV -->|"replaceAll・setPrefs {lastBackupAt}"| Store
   Tutorial -->|"メインの分野・テーマ・最初の項目・終わった印"| Store
   Hint -->|"出し終えた印（checkHintDone）"| Store
   Install -->|"ガイド表示済み"| Store
@@ -177,12 +179,14 @@ flowchart LR
     Onb["最初に出すもの（案内・チュートリアル・なし）&lt;br/&gt;onboarding.ts"]
     PhotosD["写真（使っていない写真・縮小の大きさ・枚数と容量の文字）&lt;br/&gt;photos.ts"]
     CardD["画像カードに載せる中身（8行まで・ほか N件・数字の文）&lt;br/&gt;shareCard.ts"]
+    BackupD["バックアップのファイルを作る・確かめる&lt;br/&gt;backup.ts"]
   end
 
   Store -->|"items + action"| Items -->|"新しい items"| Store
   Store -->|"logs + item + kind"| Logs -->|"新しい logs"| Store
   Store -->|"logs + logId + photoId"| Logs
   Main -->|"保存してある写真のID + 使っている写真のID"| PhotosD -->|"消してよい写真のID"| Main
+  Main -->|"AppState + 写真（base64）+ 今 / ファイルの文字列"| BackupD -->|"JSON / {data, 写真[], 書き出した日時} か エラー"| Main
   Store -->|"themes + themeLog + 分野 + 書いた文字 + 今日"| Themes -->|"新しい themes + 新しい themeLog（歩み）"| Store
   History -->|"themes + themeLog"| Themes -->|"テーマの歩みの行"| History
   ThemeBarC -->|"themes + 表示中の分野"| Themes -->|"表示するテーマ"| ThemeBarC
@@ -292,6 +296,7 @@ type Prefs = {
   weekStart: 0 | 1;                     // 週の始まり（0＝日曜・1＝月曜。初期値 1。N-9）
   shareWorkOn: boolean;                 // シェアで仕事・学校をオンにしたか（前回の状態）
   shareMode: 'text' | 'image' | 'both'; // シェアの形（前回シェアできたときの形。初期値 'text'。22章）
+  lastBackupAt?: string;                // 最後にバックアップを書き出した日時（24章）
 };</code></pre>
 
 <h2 id="flows">3. 主な処理の流れ</h2>
@@ -1679,6 +1684,94 @@ twitter:card   summary_large_image</code></pre>
 <tr><td>3</td><td>公開後に X・LINE に URL を貼ってカードが出る（X はキャッシュで反映に時間がかかることがある）</td><td>中</td><td>手動確認</td></tr>
 </table>
 <p><b>要注意領域：あり（公開）。</b>公開ページの見え方（リンクカードのタイトル・説明・画像）が変わる。アプリ自身の通信・保存データは変わらない。ライブラリは足さない。</p>
+
+<h2 id="backup">24. バックアップ（書き出し・読み込み）（実装済み 2026-12-02。決めごとはすべて案1）</h2>
+<p>要件：289行の「JSONの書き出し・読み込み」と、リスク表（ブラウザのデータ削除・機種変更で消える／写真を含めるかを選べる）。データは端末の中だけなので、本人がファイルに書き出して、別の端末や消えたあとに読み込めるようにする。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>設定の「バックアップ」に「バックアップを書き出す」。写真を含めるかを選んで押すと、iPhone・Android は共有メニュー（「"ファイル"に保存」など）、PC はダウンロードで <code>yaruzo-list-backup-2026-12-02.json</code> ができる。設定に「最後に書き出した日：2026年12月2日」と出る。</li>
+<li>「バックアップから戻す」でファイルを選ぶと、中身（いつ書き出したか・項目・記録・写真の数）を見せる確認画面が出て、「戻す」で今のデータがファイルの内容に置き換わる。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Settings["設定（書き出す・戻す・最後に書き出した日）&lt;br/&gt;src/ui/settingsView.ts"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Backup["バックアップの形を作る・確かめる（純粋関数）&lt;br/&gt;src/domain/backup.ts"]
+  Store["状態の保持と保存（丸ごと置き換え・最後に書き出した日）&lt;br/&gt;src/state/store.ts"]
+  Photos["写真の保存（全件の読み出し・置き換え）&lt;br/&gt;src/state/photoStore.ts"]
+  Pick["ファイルを選ぶ&lt;br/&gt;src/ui/photoPick.ts（accept を引数に）"]
+  Send["送り方（共有メニュー／ダウンロード）&lt;br/&gt;src/ui/shareSend.ts の saveImage を共通化"]
+  Confirm["保存のシート・戻す前の確認&lt;br/&gt;src/ui/backupSheets.ts（写真の base64 は src/ui/backupFile.ts）"]
+
+  Settings -->|"書き出す + 写真を含めるか"| Main
+  Main -->|"AppState + 写真（含めるときだけ・base64）+ 今"| Backup -->|"JSON 文字列"| Main -->|"File（application/json）"| Send
+  Main -->|"setPrefs {lastBackupAt}（書き出せたときだけ）"| Store
+  Main -->|"全件（含めるときだけ）"| Photos
+  Settings -->|"戻す"| Main --> Pick -->|"File"| Main
+  Main -->|"ファイルの文字列"| Backup -->|"{AppState（形を確かめたもの）, 写真[], 書き出した日時} か エラー"| Main
+  Main -->|"件数・日時"| Confirm -->|"戻す"| Main
+  Main -->|"replaceAll（AppState）"| Store
+  Main -->|"写真を置き換える"| Photos
+
+  classDef newbox stroke-width:3px
+  class Settings,Main,Backup,Store,Photos,Pick,Send,Confirm newbox
+</pre>
+</div>
+
+<pre><code>ファイルの形（yaruzo-list-backup-YYYY-MM-DD.json）
+{ "app": "yaruzo-list", "format": 1, "exportedAt": "ISO 日時",
+  "data": AppState（保存データと同じ形）,
+  "photos": [ { "id", "createdAt", "type": "image/jpeg", "full": "base64", "thumb": "base64" } ]   // 写真を含めないときは []
+}
+Prefs に  lastBackupAt?: string   // 最後に書き出した日時（無ければ「まだ書き出していません」）
+読み込みの確かめ：app・format を見て、data は store.ts の読み込みと同じ形のチェック（変な所は初期値で補う・形の違う項目や記録は捨てずに全体をエラーにする）</code></pre>
+
+<h3>決めること（おすすめは案1）</h3>
+<table>
+<tr><th>#</th><th>決めること</th><th>案1（おすすめ）</th><th>案2</th></tr>
+<tr><td>A</td><td>写真を含めるか</td><td>書き出すときに選ぶ（初期は含める。写真の枚数と大きさの目安を表示）</td><td>いつも含める</td></tr>
+<tr><td>B</td><td>読み込みの方式</td><td>置き換え（今のデータを消して、ファイルの内容にする。分かりやすく、機種変更にそのまま使える）</td><td>合わせる（今のデータに、ファイルにだけある項目・記録を足す。重なりの扱いが複雑）</td></tr>
+<tr><td>C</td><td>置き換えの前の守り</td><td>確認画面に「元に戻せません」と書き、「先に今のデータを書き出す」ボタンを置く</td><td>今のデータ（写真を除く）を端末の中に1つ控えておき、設定から戻せるようにする</td></tr>
+<tr><td>D</td><td>書き出し先</td><td>共有メニューに渡せる端末は共有メニュー（"ファイル"・iCloud Drive・Google ドライブなどに保存）、渡せなければダウンロード（写真アプリへの保存と同じ流れ）</td><td>いつもダウンロード</td></tr>
+<tr><td>E</td><td>書き出しを思い出させるか</td><td>設定に「最後に書き出した日」を出すだけ</td><td>30日書き出していなければ、開いたときに一度だけ知らせる</td></tr>
+<tr><td>F</td><td>ファイルの写真の扱い（置き換え時）</td><td>ファイルに写真が入っていれば、今の写真をすべて消してファイルの写真にする。入っていなければ今の写真はそのまま残し、記録と合わないものは次に開いたときに片づく（20章の案A）</td><td>写真はいつも今のものを残す</td></tr>
+</table>
+
+<h3>そのほかの決めごと</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>書き出しは2段（iPhone の押した直後のため）</td><td>写真入りのファイルを作るには時間がかかり、そのあいだに「押した直後」の扱いが切れて共有メニューが開かなくなる。「バックアップを書き出す」を押したらファイルを作り、できたら「保存する」ボタンのシートを出して、そこで共有メニュー／ダウンロードに渡す</td></tr>
+<tr><td>形式の番号</td><td>整数で今より大きいときだけ「新しい形式」。1.5 のような整数でない番号は壊れたファイルとして扱う（test-writer の確認で決めた）</td></tr>
+<tr><td>写真の置き換えに失敗したとき</td><td>写真を先に置き換え、失敗したら状態は置き換えず「写真を保存できなかったため、戻せませんでした。今のデータのままです」</td></tr>
+<tr><td>戻す順番（レビューの指摘）</td><td>先に保存データを置き換え（保存できなければ何も変えず「保存できなかったため、戻せませんでした」）、そのあと写真を置き換える。写真で失敗したら保存データも元に戻す（写真は1つの取引なので元のまま）</td></tr>
+<tr><td>読めなかったデータの控えがあるとき（レビューの指摘）</td><td>写真入りのファイルで戻しても今の写真は消さずに足す（控えの記録が使う写真を守る。起動時の片づけと同じ考え方）。控えを作れずに保存を止めていたときは、確認シートに「読み込めなかった保存データ（控えを作れなかったもの）も上書きされ、元に戻せません」</td></tr>
+<tr><td>写真を読み出せなかったとき（レビューの指摘）</td><td>「写真も含める」で写真を読み出せなかったら、写真なしで黙って書き出さず「写真を読み出せなかったため、バックアップを作れませんでした。「写真も含める」を外すと…」</td></tr>
+<tr><td>残っている弱いところ</td><td>とても大きいファイル（写真が多い）を読み込むと、端末によっては時間がかかる・固まることがある。書き出しで「最後に書き出した日」を記録すると、直前の「元に戻す」は効かなくなる</td></tr>
+<tr><td>書き出す data</td><td>アプリが読み込んで整えた今の状態（足りない設定は初期値で補ったもの）。保存データの文字そのままではない</td></tr>
+<tr><td>戻したあとの「最後に書き出した日」</td><td>ファイルを書き出した日時にする（戻したデータはその日に書き出したものなので）</td></tr>
+<tr><td>読めないファイル</td><td>このアプリのものでない・壊れている・形が違うときは「このファイルは読み込めませんでした」と出し、何も変えない</td></tr>
+<tr><td>新しい形式のファイル</td><td>format が今より新しいときは「アプリを最新にしてから読み込んでください」と出し、何も変えない</td></tr>
+<tr><td>置き換えたあと</td><td>元に戻す先は捨てる。開いた日（ログボ）もファイルの内容にする。「バックアップから戻しました」と出す</td></tr>
+<tr><td>ファイルの中身</td><td>メモ・タグ・URL も含むすべて（本人の端末に保存するもの）。写真は撮影場所を取り除いて保存したもの（P-4）</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>書き出し → 読み込みで、項目・記録・テーマ・やらないこと・開いた日・設定が元どおり（往復）</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>読み込みの確かめ：別のアプリ・壊れた JSON・形の違う data・新しい format はエラーで、何も変えない。足りない欄は初期値で補う</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>replaceAll：保存データが置き換わり、元に戻す先が消える。ほかのアプリのキーには触らない</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>設定の「バックアップを書き出す」：写真を含める・含めないで、ファイルの photos の数が変わる。共有メニュー／ダウンロード。最後に書き出した日が出る</td><td>高</td><td>E2E</td></tr>
+<tr><td>5</td><td>「バックアップから戻す」：確認画面に件数と日時、「戻す」で一覧・振り返り・写真が置き換わる。「やめる」なら何も変わらない</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>読めないファイルでは「読み込めませんでした」と出て、何も変わらない</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>写真入りのファイルで戻すと、写真も戻り、振り返りのサムネイルが出る</td><td>中</td><td>E2E</td></tr>
+<tr><td>8</td><td>iPhone 実機で "ファイル" に保存し、別の端末（またはデータを消したあと）で戻せる</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p><b>要注意領域：あり。</b>(2) 取り返しのつかない処理：読み込みで今のデータ（保存データと写真）を置き換える。確認画面を必ず通し、ほかのアプリのデータには触らない。(1) 外部送信：本人が押したときだけ、すべてのデータ（メモを含む）をファイルとして共有メニュー・ダウンロードに渡す。アプリ自身は通信しない。(4) ライブラリ：足さない。内容を理解してから承認してください。</p>
+<p>既存テストの変更：Prefs に lastBackupAt（無くてもよい欄）を足すだけなので、状態をまるごと比べるテストへの影響は無い見込み（もし要れば止めて報告する）。設定画面の項目が増える。</p>
 
 </main>
 </div>

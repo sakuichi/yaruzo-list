@@ -118,6 +118,8 @@ export interface Prefs {
   shareWorkOn: boolean;
   /** シェアの形（前回シェアできたときの形。初期値・古いデータ・変な値は 'text'。22章） */
   shareMode: ShareMode;
+  /** 最後にバックアップを書き出した日時（ISO。24章）。無ければまだ書き出していない */
+  lastBackupAt?: string;
 }
 
 export interface AppState {

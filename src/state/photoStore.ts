@@ -35,6 +35,13 @@ export interface PhotoStore {
   ids(): Promise<string[]>;
   remove(ids: string[]): Promise<void>;
   usage(): Promise<{ count: number; bytes: number }>;
+  /** 全部の写真（バックアップの書き出し用。24章） */
+  all(): Promise<PhotoInput[]>;
+  /**
+   * 写真を丸ごと置き換える（バックアップから戻す。1つの取引で全部消してから入れる）。
+   * keepExisting なら消さずに足す（読めなかったデータの控えが使う写真を守るため。レビューの指摘）
+   */
+  replaceAll(photos: PhotoInput[], opts?: { keepExisting?: boolean }): Promise<void>;
   /** このアプリの写真の DB を消す（「データをすべて削除」用。ほかのアプリの DB には触らない） */
   deleteAll(): Promise<void>;
 }
@@ -113,6 +120,27 @@ export function createPhotoStore(idb: IDBFactory | undefined = globalThis.indexe
       if (ids.length === 0) return;
       await run('readwrite', (s) => {
         for (const id of ids) s.delete(id);
+      });
+    },
+    async all() {
+      const recs = (await run<PhotoRecord[]>('readonly', (s) => s.getAll() as IDBRequest<PhotoRecord[]>)) ?? [];
+      return recs.flatMap((r) => {
+        const full = toBlob(r, 'full');
+        const thumb = toBlob(r, 'thumb');
+        return full && thumb ? [{ id: r.id, full, thumb, createdAt: r.createdAt }] : [];
+      });
+    },
+    async replaceAll(photos, opts = {}) {
+      // 取引の外で読み終えてから書く（取引の中で待つと、取引が先に閉じてしまうため）
+      const records: PhotoRecord[] = await Promise.all(
+        photos.map(async (p) => {
+          const [full, thumb] = await Promise.all([p.full.arrayBuffer(), p.thumb.arrayBuffer()]);
+          return { id: p.id, full, thumb, type: p.full.type || 'image/jpeg', bytes: full.byteLength + thumb.byteLength, createdAt: p.createdAt };
+        }),
+      );
+      await run('readwrite', (s) => {
+        if (!opts.keepExisting) s.clear();
+        for (const r of records) s.put(r);
       });
     },
     async usage() {
