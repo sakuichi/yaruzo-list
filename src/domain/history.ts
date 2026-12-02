@@ -60,6 +60,12 @@ export function countThisWeek(
   }).length;
 }
 
+/** 今日（1日の区切りの時刻から）の記録の数。単発・またやるの両方を数える（35章） */
+export function countToday(logs: Log[], now: Date, dayStartHour: number = DEFAULT_DAY_START_HOUR): number {
+  const today = logicalDay(now, dayStartHour);
+  return logs.filter((l) => logicalDay(new Date(l.doneAt), dayStartHour) === today).length;
+}
+
 /** 積み上げ時間（分）。5分の記録は5分、時間ありは完了した時点の所要時間 */
 export function totalMinutes(logs: Log[]): number {
   return logs.reduce((sum, l) => sum + logMinutes(l), 0);

@@ -491,6 +491,8 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 /* ---- 一覧の上部の整理（28章・案A の修正版） ---- */
 /* アプリ名の下：今週やった数（やらないことのタブではキャッチコピー） */
 .head .sub .week { font-variant-numeric: tabular-nums; }
+/* 今日やった数と今週やった数のあいだ（35章） */
+.head .sub .week + .week { margin-left: 1em; }
 /* 1行目：時間の切り替え（つながったボタン）→ おまかせ → 右端に並び順のアイコン */
 .filters { gap: 6px; padding: 12px 14px 0; }
 .filters .size-seg { display: inline-flex; flex: none; padding: 3px; border-radius: 10px; background: var(--ground); }

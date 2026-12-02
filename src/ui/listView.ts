@@ -3,7 +3,7 @@ import { daysSince, logicalDay } from '../domain/day';
 import { isWeekend, todayKind, type DayKind } from '../domain/dayKind';
 import { omakaseCandidates } from '../domain/omakase';
 import { installLongPress } from './longPress';
-import { countThisWeek } from '../domain/history';
+import { countThisWeek, countToday } from '../domain/history';
 import { isLinkableUrl } from '../domain/bulkParse';
 import { durationLabel, itemMinutes } from '../domain/duration';
 import { queryItems } from '../domain/listQuery';
@@ -47,8 +47,9 @@ export function lastDoneText(item: Item, now: Date, dayStartHour: number): strin
   return item.lastDoneAt ? lastDoneLabel(item.lastDoneAt, now, dayStartHour) : 'まだやっていません';
 }
 
-/** アプリ名の下の小さい文字（今週やった数。やらないことのタブではキャッチコピー。28章） */
+/** アプリ名の下の小さい文字（今日・今週やった数。やらないことのタブではキャッチコピー。28章・35章） */
 export interface ListHeaderSlots {
+  today: HTMLElement;
   week: HTMLElement;
   tagline: HTMLElement;
 }
@@ -248,7 +249,11 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
     const p = state.prefs;
     // 今週やった数（要件 L-7）。アプリ名の下に出す（28章）。週の始まり・1日の始まりは設定に従う
     const week = countThisWeek(state.logs, now, p.dayStartHour, p.weekStart);
-    if (header) header.week.textContent = `今週やった：${week}件`;
+    if (header) {
+      header.week.textContent = `今週やった：${week}件`;
+      // 今日やった数（35章）。1日の始まりは設定に従う
+      header.today.textContent = `今日やった：${countToday(state.logs, now, p.dayStartHour)}件`;
+    }
     // 1行目（28章）：時間の切り替え（つながったボタン）→ おまかせ → 右端に並び順のアイコン
     const chips: [Prefs['sizeFilter'], string][] = [['all', 'すべて'], ['short', '5分'], ['long', '時間あり']];
     const sortLabel = p.sort === 'size' ? '時間順' : '登録順';
@@ -379,6 +384,7 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
       // アプリ名の下：ふだんは今週やった数、やらないことのタブではキャッチコピー（28章）
       if (header) {
         header.week.hidden = avoid;
+        header.today.hidden = avoid;
         header.tagline.hidden = !avoid;
       }
       // 絞り込んでいるタグが、名前の変更・外すでどの項目にも無くなったら、絞り込みを解除する（27章）
