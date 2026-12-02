@@ -57,7 +57,7 @@ export function openBulkForm(behind: HTMLElement, opts: BulkOptions): void {
     ${section('long')}
     <p class="hint">1行に1つずつ書きます。行の中の「#読書」のような文字はタグになります（3つまで）。行頭の「・」「-」「1.」などは自動で取り、空の行は無視します。</p>
     <p class="count" data-testid="bulk-count" aria-live="polite"></p>
-    <p class="count" data-testid="bulk-tags-over" aria-live="polite" hidden></p>
+    <p class="count warn" data-testid="bulk-tags-over" aria-live="polite" hidden></p>
     <p class="error" data-testid="bulk-error" hidden></p>
     <button type="button" class="primary" data-testid="bulk-submit">登録</button>`;
 
