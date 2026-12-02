@@ -77,3 +77,42 @@ export function suggestTags(items: Item[], area: Area, query: string, chosen: st
   const all = [...used, ...TAG_PRESETS[area].filter((t) => !counts.has(t))];
   return all.filter((t) => !chosen.includes(t) && t.includes(q));
 }
+
+// ---- タグの整理（E-10）・お気に入りタグ（L-9）。27章 ----
+
+/** お気に入りのタグの数の上限（一覧の1行に収まる数。27章の決めごと D） */
+export const MAX_FAVORITE_TAGS = 5;
+
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+/** 使っているタグと件数（完了した項目も数える）。件数の多い順、同数は文字の順。0件のタグは出さない */
+export function countTags(items: Item[]): TagCount[] {
+  const counts = new Map<string, number>();
+  for (const item of items) for (const t of item.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || byText(a.tag, b.tag));
+}
+
+/**
+ * タグの名前を変える。to が既にあるタグなら1つにまとまる（重なりは1つにし、位置は保ち、3つまで）。
+ * to を整えて空、または from と同じなら何もしない（元の配列を返す）。from を持たない項目は同じオブジェクトのまま
+ */
+export function renameTagInItems(items: Item[], from: string, to: string): Item[] {
+  const next = cleanTag(to);
+  if (next === '' || next === from) return items;
+  return items.map((i) => (i.tags.includes(from) ? { ...i, tags: normalizeTags(i.tags.map((t) => (t === from ? next : t))) } : i));
+}
+
+/** すべての項目からそのタグだけを外す（項目は残る） */
+export function removeTagFromItems(items: Item[], tag: string): Item[] {
+  return items.map((i) => (i.tags.includes(tag) ? { ...i, tags: i.tags.filter((t) => t !== tag) } : i));
+}
+
+/** 最近のタグ・お気に入りなどの並びの中で from を to にする。to が既にあれば from を取り除くだけ（重なりを作らない） */
+export function renameInList(list: string[], from: string, to: string): string[] {
+  const next = cleanTag(to);
+  if (next === '' || next === from || !list.includes(from)) return list;
+  return list.includes(next) ? list.filter((t) => t !== from) : list.map((t) => (t === from ? next : t));
+}

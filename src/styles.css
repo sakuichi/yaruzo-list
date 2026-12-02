@@ -458,3 +458,18 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .row, .row a { -webkit-touch-callout: none; }
 /* 押し続けているあいだ、行が少し沈む */
 .row.pressing:not(.dragging) { transform: scale(.985); filter: brightness(.96); }
+/* ---- タグの整理・お気に入りタグ（27章） ---- */
+.tag-manager { z-index: 16; }
+.tag-manager .note { display: block; }
+.tag-manager .tag-row { gap: 10px; }
+.tag-manager .tag-row .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tag-manager .tag-row .fav { color: #b07a10; }
+.tag-manager .tag-row .count { color: var(--mute); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tag-manager .empty { margin: 0; padding: 16px 14px; color: var(--mute); font-size: 14px; }
+.sheet.tag-sheet .edit-row { margin-bottom: 8px; }
+.sheet .quiet-row { width: 100%; min-height: 44px; font-size: 14px; color: var(--mute); }
+.tagbar .fav-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px 0; }
+.tagbar .fav-tags .star { color: #b07a10; font-size: 13px; }
+.tagbar .fav-tags .chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); font-size: 12.5px; color: var(--ink); }
+.tagbar .fav-tags .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.tag-filter .fav-btn { min-width: 36px; min-height: 36px; color: #b07a10; font-size: 16px; }

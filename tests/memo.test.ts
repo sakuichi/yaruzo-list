@@ -146,6 +146,7 @@ const PREFS = {
   checkHintDone: true,
   shareWorkOn: false,
   shareMode: 'text',
+  favoriteTags: [],
 };
 
 const OLD_ITEMS = [

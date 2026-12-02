@@ -120,6 +120,8 @@ export interface Prefs {
   shareMode: ShareMode;
   /** 最後にバックアップを書き出した日時（ISO。24章）。無ければまだ書き出していない */
   lastBackupAt?: string;
+  /** お気に入りのタグ（要件 L-9。27章。並び順のまま・5つまで。初期値・古いデータは []） */
+  favoriteTags: string[];
 }
 
 export interface AppState {

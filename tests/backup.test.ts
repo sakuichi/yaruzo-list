@@ -82,6 +82,7 @@ function fullState(): AppState {
       checkHintDone: true,
       shareWorkOn: true,
       shareMode: 'both',
+      favoriteTags: [],
       lastBackupAt: '2026-11-15T03:00:00.000Z',
     },
   };

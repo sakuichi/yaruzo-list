@@ -9,7 +9,17 @@ import { logicalDay } from '../domain/day';
 import { daysFromLogs, recordVisit } from '../domain/visits';
 import { DEFAULT_PALETTE, isPaletteId } from '../domain/palettes';
 import { MAX_THEMES, recordThemeLog, setAreaThemes } from '../domain/themes';
-import { isPresetTag, MAX_RECENT_TAGS, cleanTag, recentFromItems, rememberTags } from '../domain/tags';
+import {
+  isPresetTag,
+  MAX_FAVORITE_TAGS,
+  MAX_RECENT_TAGS,
+  cleanTag,
+  recentFromItems,
+  rememberTags,
+  removeTagFromItems,
+  renameInList,
+  renameTagInItems,
+} from '../domain/tags';
 import type { AppState, Area, Avoid, CompleteKind, Item, Log, Prefs, Size, Theme, ThemeLogEntry, Visit } from '../domain/types';
 
 /** このアプリのキーの接頭辞。全削除で消すのはこれで始まるキーだけ */
@@ -44,6 +54,10 @@ export type Action =
   | { type: 'setLogPhoto'; logId: string; photoId?: string }
   /** 今日を「開いた日」に記録する（要件 V-1）。元に戻すの対象にしない */
   | { type: 'recordVisit' }
+  /** タグの名前を変える（要件 E-10。27章）。すべての項目・最近のタグ・お気に入りで付け替え、既にあるタグならまとまる。元に戻せる */
+  | { type: 'renameTag'; from: string; to: string }
+  /** タグをすべての項目・最近のタグ・お気に入りから外す（項目は残る）。元に戻せる */
+  | { type: 'deleteTag'; tag: string }
   | { type: 'setPrefs'; patch: Partial<Prefs> };
 
 export interface Store {
@@ -91,6 +105,7 @@ const defaultPrefs = (): Prefs => ({
   checkHintDone: false,
   shareWorkOn: false,
   shareMode: 'text',
+  favoriteTags: [],
 });
 
 export function initialState(): AppState {
@@ -146,9 +161,23 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     checkHintDone: typeof p.checkHintDone === 'boolean' ? p.checkHintDone : true,
     shareWorkOn: p.shareWorkOn === true,
     shareMode: isOneOf(p.shareMode, ['text', 'image', 'both'] as const) ? p.shareMode : d.shareMode,
+    favoriteTags: sanitizeFavoriteTags(p.favoriteTags),
     // 最後にバックアップを書き出した日時。日時として読めるときだけ残す（変な値は欄ごと捨てる）
     ...(isStr(p.lastBackupAt) && !Number.isNaN(Date.parse(p.lastBackupAt)) ? { lastBackupAt: p.lastBackupAt } : {}),
   };
+}
+
+/** お気に入りのタグ。配列でなければ []。文字列だけを整えて残し、空・重なりを捨て、5つまで（27章） */
+function sanitizeFavoriteTags(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const raw of v) {
+    if (!isStr(raw)) continue;
+    const t = cleanTag(raw);
+    if (t !== '' && !out.includes(t)) out.push(t);
+    if (out.length === MAX_FAVORITE_TAGS) break;
+  }
+  return out;
 }
 
 /** 最近のタグ。文字列だけの配列なら整えて使い、無い・変な値なら項目から作る */
@@ -553,6 +582,32 @@ export function createStore(
           if (state.visit.days.includes(today)) return;
           // 元に戻す先はそのまま（開いただけで、直前の完了などを戻せなくならないように）
           commit({ ...state, visit: { days: recordVisit(state.visit.days, today) } });
+          return;
+        }
+        case 'renameTag': {
+          const to = cleanTag(action.to);
+          const items = renameTagInItems(state.items, action.from, to);
+          // 最近のタグはプリセット外だけ（プリセットの名前に変えたときは最近のタグから外す。読み直したときと食い違わないように）
+          const recentTags = renameInList(state.prefs.recentTags, action.from, to).filter((t) => !isPresetTag(t));
+          const favoriteTags = renameInList(state.prefs.favoriteTags, action.from, to);
+          const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((t, k) => t === b[k]);
+          // 何も変わらないときは何もしない（直前の「元に戻す」も残す）
+          if (items.every((i, k) => i === state.items[k]) && sameList(recentTags, state.prefs.recentTags) && sameList(favoriteTags, state.prefs.favoriteTags)) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, items, prefs: { ...state.prefs, recentTags, favoriteTags } });
+          return;
+        }
+        case 'deleteTag': {
+          const items = removeTagFromItems(state.items, action.tag);
+          const recentTags = state.prefs.recentTags.filter((t) => t !== action.tag);
+          const favoriteTags = state.prefs.favoriteTags.filter((t) => t !== action.tag);
+          const changed =
+            items.some((i, k) => i !== state.items[k]) ||
+            recentTags.length !== state.prefs.recentTags.length ||
+            favoriteTags.length !== state.prefs.favoriteTags.length;
+          if (!changed) return;
+          undoSnapshot = clone(state);
+          commit({ ...state, items, prefs: { ...state.prefs, recentTags, favoriteTags } });
           return;
         }
         case 'setPrefs': {

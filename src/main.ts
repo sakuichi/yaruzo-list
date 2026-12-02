@@ -35,6 +35,8 @@ import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
 import { openOmakaseSheet } from './ui/omakaseSheet';
+import { openTagManager, type TagManagerView } from './ui/tagManager';
+import { MAX_FAVORITE_TAGS } from './domain/tags';
 import { saveImage } from './ui/shareSend';
 import { todayMinutesByRow } from './domain/shareCard';
 import type { Area, Log, Size } from './domain/types';
@@ -181,6 +183,7 @@ if (app) {
       toast.hide();
       openDetail(item);
     },
+    toggleFavoriteTag: (tag) => toggleFavoriteTag(tag),
     omakase: (candidates) => {
       toast.hide();
       const now = new Date();
@@ -296,6 +299,44 @@ if (app) {
         if (!store.getState().prefs.tutorialDone) store.dispatch({ type: 'setPrefs', patch: { tutorialDone: true } });
       },
     });
+  };
+
+  // ---- タグの整理・お気に入りタグ（27章） ----
+  /** お気に入りに付け外し。5つまで（27章の決めごと D） */
+  function toggleFavoriteTag(tag: string): void {
+    const favs = store.getState().prefs.favoriteTags;
+    if (favs.includes(tag)) {
+      store.dispatch({ type: 'setPrefs', patch: { favoriteTags: favs.filter((t) => t !== tag) } });
+      return;
+    }
+    if (favs.length >= MAX_FAVORITE_TAGS) {
+      toast.show(`お気に入りは${MAX_FAVORITE_TAGS}つまでです`);
+      return;
+    }
+    store.dispatch({ type: 'setPrefs', patch: { favoriteTags: [...favs, tag] } });
+  }
+  let tagManagerView: TagManagerView | null = null;
+  const showTagManager = () => {
+    toast.hide();
+    const behind = document.querySelector<HTMLElement>('[data-testid="settings"]') ?? app;
+    tagManagerView = openTagManager(
+      behind,
+      {
+        rename: (from, to) => {
+          store.dispatch({ type: 'renameTag', from, to });
+          toast.show(`#${from} を #${to} に変えました`, () => store.undo());
+        },
+        remove: (tag) => {
+          store.dispatch({ type: 'deleteTag', tag });
+          toast.show(`#${tag} を外しました`, () => store.undo());
+        },
+        toggleFavorite: toggleFavoriteTag,
+      },
+      () => {
+        tagManagerView = null;
+      },
+    );
+    tagManagerView.render(store.getState());
   };
 
   // ---- バックアップ（24章） ----
@@ -439,6 +480,7 @@ if (app) {
       },
       loadPhotoUsage: () => photos.usage(),
       exportBackup: (includePhotos) => void exportBackup(includePhotos),
+      openTagManager: showTagManager,
       importBackup,
     });
   });
@@ -562,6 +604,7 @@ if (app) {
     entry.render(state);
     // 振り返りを開いているあいだも、記録の削除・元に戻すなどで描き直す
     historyView?.render(state, now);
+    tagManagerView?.render(state);
   };
   store.subscribe(render);
   render();

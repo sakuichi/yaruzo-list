@@ -44,6 +44,7 @@ const OLD_PREFS = {
   checkHintDone: true,
   shareWorkOn: false,
   shareMode: 'image',
+  favoriteTags: [],
 };
 
 /** 今の保存データ（prefs だけ差し替えられる）。extra でほかのキーも置ける */

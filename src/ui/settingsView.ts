@@ -22,6 +22,8 @@ export interface SettingsHandlers {
   exportBackup(includePhotos: boolean): void;
   /** バックアップから戻す（押した処理の中でファイルの選択画面を開く） */
   importBackup(): void;
+  /** タグの整理（27章） */
+  openTagManager(): void;
 }
 
 export interface SettingsView {
@@ -75,6 +77,8 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
     </div>
     <h3>ホーム画面</h3>
     <div class="group">${homeRow}<button type="button" class="link-row" data-testid="settings-tutorial">チュートリアルをもう一度見る<span class="chev">${icons.chevron()}</span></button></div>
+    <h3>タグ</h3>
+    <div class="group"><button type="button" class="link-row" data-testid="settings-tags">タグの整理<span class="chev">${icons.chevron()}</span></button></div>
     <h3>データ</h3>
     <div class="group"><div class="set-row photos"><span class="txt"><b>この端末に保存した写真</b><small>縮小して、撮影場所などの情報を取り除いて保存しています</small></span><span class="v" data-testid="settings-photos">写真 …</span></div><button type="button" class="link-row danger" data-testid="settings-delete">このアプリのデータをすべて削除</button></div>
     <p class="small">項目・やった記録・写真・設定（読み込めなかったデータの控えも含む）を消します。ほかのアプリのデータは消えません。</p>
@@ -107,7 +111,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
 
   const onKey = (e: KeyboardEvent) => {
     // 確認シートが上に出ているときは、そちらが先に閉じる
-    if (e.key === 'Escape' && !document.querySelector('[data-testid="delete-confirm"], [data-testid="backup-ready"], [data-testid="backup-confirm"]')) close();
+    if (e.key === 'Escape' && !document.querySelector('[data-testid="delete-confirm"], [data-testid="backup-ready"], [data-testid="backup-confirm"], [data-testid="tag-manager"]')) close();
   };
   function close() {
     behind.inert = false;
@@ -142,6 +146,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       close();
       handlers.install?.();
     }
+    else if (t.closest('[data-testid="settings-tags"]')) handlers.openTagManager();
     else if (t.closest('[data-testid="settings-backup-export"]')) handlers.exportBackup(includeBox.checked);
     else if (t.closest('[data-testid="settings-backup-import"]')) handlers.importBackup();
     else if (t.closest('[data-testid="settings-delete"]')) openDeleteConfirm(state, view, () => {

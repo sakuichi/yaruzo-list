@@ -23,6 +23,8 @@ export interface ListHandlers {
   omakase(candidates: Item[]): void;
   /** 行を長押し（26章）：完了シートを通さずに編集画面を開く */
   editItem(item: Item): void;
+  /** お気に入りのタグに付け外し（絞り込みのバーの☆。27章） */
+  toggleFavoriteTag(tag: string): void;
 }
 
 const SECTION_TITLE: Record<Size, string> = { short: '5分あったらやること', long: '時間があったらやること' };
@@ -74,9 +76,24 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     if (current) view.render(current, lastNow);
   };
   tagbarEl.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('[data-testid="tag-filter-clear"]')) {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-testid="tag-filter-clear"]')) {
       tagFilter = undefined;
       rerender();
+      return;
+    }
+    // お気に入りのタグ（27章）：押すとそのタグで絞り込み、もう一度押すと解除
+    const fav = t.closest<HTMLElement>('[data-testid="fav-tag"]');
+    if (fav) {
+      tagFilter = tagFilter === fav.dataset.tag ? undefined : fav.dataset.tag;
+      rerender();
+      tagbarEl.querySelector<HTMLElement>(`[data-testid="fav-tag"][data-tag="${CSS.escape(fav.dataset.tag as string)}"]`)?.focus();
+      return;
+    }
+    if (t.closest('[data-testid="tag-filter-fav"]') && tagFilter) {
+      handlers.toggleFavoriteTag(tagFilter);
+      // 描き直しで☆が作り直されるので、キーボードで操作している人のためにフォーカスを戻す
+      tagbarEl.querySelector<HTMLElement>('[data-testid="tag-filter-fav"]')?.focus();
     }
   });
 
@@ -317,10 +334,26 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" aria-pressed="${on}">${on ? icons.check(13) : ''}今日は休み</button>${omakase}`;
   }
 
-  function renderTagbar() {
-    tagbarEl.innerHTML = tagFilter
-      ? `<div class="tag-filter" data-testid="tag-filter"><span>#${esc(tagFilter)} で絞り込み中</span><button type="button" data-testid="tag-filter-clear" aria-label="タグの絞り込みを解除">×</button></div>`
-      : '';
+  function renderTagbar(state: AppState) {
+    // お気に入りのタグの行（27章）。今のタブで一覧に出る（まだ終わっていない）項目に付いているものだけを、お気に入りの順に
+    // （完了した項目や別の分野の項目にだけ付いているタグは、押しても一覧が空になるため出さない。レビューの指摘）
+    const p = state.prefs;
+    const used = new Set(state.items.filter((i) => i.active && (p.area === 'all' || i.area === p.area)).flatMap((i) => i.tags));
+    const favs = state.prefs.favoriteTags.filter((t) => used.has(t));
+    const favRow =
+      favs.length === 0
+        ? ''
+        : `<div class="fav-tags" data-testid="fav-tags"><span class="star" aria-hidden="true">★</span>${favs
+            .map((t) => `<button type="button" class="chip" data-testid="fav-tag" data-tag="${esc(t)}" aria-pressed="${tagFilter === t}">#${esc(t)}</button>`)
+            .join('')}</div>`;
+    const isFav = tagFilter !== undefined && state.prefs.favoriteTags.includes(tagFilter);
+    tagbarEl.innerHTML =
+      favRow +
+      (tagFilter
+        ? `<div class="tag-filter" data-testid="tag-filter"><span>#${esc(tagFilter)} で絞り込み中</span><button type="button" class="fav-btn" data-testid="tag-filter-fav" aria-pressed="${isFav}" aria-label="${
+            isFav ? 'お気に入りから外す' : 'お気に入りにする'
+          }">${isFav ? '★' : '☆'}</button><button type="button" data-testid="tag-filter-clear" aria-label="タグの絞り込みを解除">×</button></div>`
+        : '');
   }
 
   const view = {
@@ -336,7 +369,9 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       listEl.hidden = avoid;
       renderFilters(state, now);
       renderDayrow(state.prefs, now);
-      renderTagbar();
+      // 絞り込んでいるタグが、名前の変更・外すでどの項目にも無くなったら、絞り込みを解除する（27章）
+      if (tagFilter !== undefined && !state.items.some((i) => i.tags.includes(tagFilter as string))) tagFilter = undefined;
+      renderTagbar(state);
       renderList(state, now);
     },
   };

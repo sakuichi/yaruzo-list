@@ -108,6 +108,7 @@ flowchart LR
     CardV["画像カードを描く（段階8-2b）&lt;br/&gt;src/ui/shareCard.ts"]
     BackupV["バックアップの保存・戻す前の確認（24章）&lt;br/&gt;src/ui/backupSheets.ts・backupFile.ts"]
     LongP["行の長押しの見張り（26章）&lt;br/&gt;src/ui/longPress.ts"]
+    TagV["タグの整理（27章）&lt;br/&gt;src/ui/tagManager.ts"]
   end
 
   Store -->|"AppState"| List
@@ -136,6 +137,7 @@ flowchart LR
   ShareV -->|"カードの中身"| CardV -->|"PNG 1080×1350"| ShareV
   ThemeBar -->|"setThemes {area, texts[]}・setPrefs {themeBarCollapsed}"| Store
   Settings -->|"設定変更・データ削除"| Store
+  Settings -->|"タグの整理"| TagV -->|"renameTag・deleteTag・setPrefs {favoriteTags}"| Store
   Settings -->|"書き出す・戻す"| BackupV -->|"replaceAll・setPrefs {lastBackupAt}"| Store
   Tutorial -->|"メインの分野・テーマ・最初の項目・終わった印"| Store
   Hint -->|"出し終えた印（checkHintDone）"| Store
@@ -300,6 +302,7 @@ type Prefs = {
   shareWorkOn: boolean;                 // シェアで仕事・学校をオンにしたか（前回の状態）
   shareMode: 'text' | 'image' | 'both'; // シェアの形（前回シェアできたときの形。初期値 'text'。22章）
   lastBackupAt?: string;                // 最後にバックアップを書き出した日時（24章）
+  favoriteTags: string[];               // お気に入りのタグ（5つまで。初期値 []。27章）
 };</code></pre>
 
 <h2 id="flows">3. 主な処理の流れ</h2>
@@ -1888,6 +1891,82 @@ flowchart TD
 <tr><td>6</td><td>iPhone 実機で、長押しのメニュー（文字の選択・リンクのプレビュー）が出ずに編集が開く。縦スクロールの邪魔にならない</td><td>中</td><td>手動確認</td></tr>
 </table>
 <p><b>要注意領域：なし。</b>（削除・外部送信・ライブラリ・保存データの変更なし）</p>
+
+<h2 id="tags">27. タグの整理（名前の変更・削除。E-10）とお気に入りタグ（L-9）（実装済み 2026-12-02。決めごとはすべて案1）</h2>
+<p>要件 E-10・L-9（後回しだったもの）。タグが増えてきたので、まとめて直す・消すことと、よく使うタグでワンタップで絞り込むことを、1つの画面（タグの整理）でできるようにする。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>設定に「タグの整理」。開くと、使っているタグが件数つきで並ぶ（よく使う順。例「#学び 12件」）。タグを押すと「名前を変える」「お気に入りにする／外す」「このタグを外す」が選べる。</li>
+<li>名前を変えると、そのタグが付いているすべての項目で付け替わる。すでにあるタグの名前にすると、2つのタグがまとまる。「このタグを外す」は、すべての項目からそのタグだけを外す（項目は残る）。どちらもトーストの「元に戻す」で戻せる。</li>
+<li>お気に入りにしたタグは、一覧の「今日は休み」の行の下に「★ #学び #健康」のように並び、押すとそのタグで絞り込む（もう一度押すと解除）。一覧でタグを押して絞り込んだときのバーにも☆があり、そこからもお気に入りにできる。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Settings["設定（タグの整理への入口）&lt;br/&gt;src/ui/settingsView.ts"]
+  TagV["タグの整理の画面・タグのシート&lt;br/&gt;src/ui/tagManager.ts"]
+  List["一覧（お気に入りタグの行・絞り込みのバーの☆）&lt;br/&gt;src/ui/listView.ts"]
+  Main["エントリ&lt;br/&gt;src/main.ts"]
+  Store["状態の保持と保存（renameTag・deleteTag・favoriteTags）&lt;br/&gt;src/state/store.ts"]
+  Tags["タグの数え上げ・付け替え・外す（純粋関数）&lt;br/&gt;src/domain/tags.ts"]
+
+  Settings -->|"タグの整理"| Main --> TagV
+  TagV -->|"items"| Tags -->|"[{タグ, 件数}]（よく使う順）"| TagV
+  TagV -->|"名前を変える {from, to} / 外す {tag}"| Main -->|"renameTag / deleteTag（元に戻せる）"| Store
+  Store -->|"items + 付け替え"| Tags -->|"新しい items（3つまで・重なりはまとめる）・新しい最近のタグ・お気に入り"| Store
+  TagV -->|"お気に入りにする／外す"| Main -->|"setPrefs {favoriteTags}"| Store
+  Store -->|"favoriteTags"| List
+  List -->|"お気に入りのタグを押す"| List
+  List -->|"絞り込みのバーの☆"| Main
+
+  classDef newbox stroke-width:3px
+  class Settings,TagV,List,Main,Store,Tags newbox
+</pre>
+</div>
+
+<pre><code>Prefs に  favoriteTags: string[]   // お気に入りのタグ（並び順のまま。初期値・古いデータは []）
+Action に renameTag {from, to}（to を整えて空なら何もしない。項目・最近のタグ・お気に入りを付け替える。元に戻せる）
+          deleteTag {tag}（すべての項目・最近のタグ・お気に入りから外す。元に戻せる）</code></pre>
+
+<h3>決めること（おすすめは案1）</h3>
+<table>
+<tr><th>#</th><th>決めること</th><th>案1（おすすめ）</th><th>案2</th></tr>
+<tr><td>A</td><td>タグの整理の入口</td><td>設定に「タグの整理」（一覧はすっきりのまま）</td><td>一覧の絞り込みのバーからも開ける</td></tr>
+<tr><td>B</td><td>すでにあるタグの名前に変えたとき</td><td>まとめる（「#勉強」を「#学び」にすると1つになる。両方付いていた項目は1つにする）。確認の一言を出す</td><td>変えられない（「すでにあります」と出す）</td></tr>
+<tr><td>C</td><td>「このタグを外す」</td><td>すべての項目からそのタグだけを外す（項目は残る）。トーストで元に戻せる</td><td>使っている項目が0件のときだけ消せる</td></tr>
+<tr><td>D</td><td>お気に入りの数</td><td>5つまで（1行に収まる）</td><td>上限なし（横にスクロール）</td></tr>
+<tr><td>E</td><td>お気に入りの出し方</td><td>「今日は休み」の行の下に★付きのタグを並べる（お気に入りが無ければ出さない。やらないことのタブでは出さない）。押すと絞り込み、もう一度で解除</td><td>絞り込みの行のチップに混ぜる</td></tr>
+<tr><td>F</td><td>お気に入りの付け方</td><td>タグの整理と、一覧の絞り込みのバーの☆の両方から</td><td>タグの整理からだけ</td></tr>
+<tr><td>G</td><td>タグの整理に出すタグ</td><td>どれかの項目（完了した項目も含む）に付いているタグ全部。分野は分けず、よく使う順（同数は文字の順）。使っていないプリセットは出さない</td><td>分野ごとに分けて出す</td></tr>
+</table>
+
+<h3>そのほかの決めごと</h3>
+<table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>名前の整え方</td><td>今のタグと同じ（前後の空白と先頭の # を取る）。空になったら変えない</td></tr>
+<tr><td>付け替えたあとのタグの数</td><td>1つの項目のタグは3つまで（今のきまり）。まとめて減ることはあっても増えない</td></tr>
+<tr><td>お気に入りのタグが消えたとき</td><td>今のタブで一覧に出る（まだ終わっていない）項目に付いていないお気に入りは、一覧の行には出さない（押しても一覧が空になるため。レビューの指摘で「どれかの項目」から狭めた）。タグの整理では「0件」でも残り、外せる</td></tr>
+<tr><td>残っている弱いところ</td><td>名前の変更・外すは全項目のタグを書き換える。戻せるのはトーストが出ているあいだと、次の戻せる操作まで（設定を変えると戻せなくなる）。絞り込みの自動解除は、項目を消してそのタグが無くなったときにも働く</td></tr>
+<tr><td>プリセットの名前に変えたとき</td><td>最近のタグはプリセット外だけを持つので、プリセットの名前に変えたら最近のタグから外す（読み直したときと食い違わないように。test-writer の指摘）</td></tr>
+<tr><td>絞り込み中のタグが無くなったとき</td><td>名前の変更・外すで、一覧で絞り込んでいるタグがどの項目にも無くなったら、絞り込みを解除する</td></tr>
+<tr><td>保存しないもの</td><td>一覧の絞り込みそのもの（今までどおり、開き直すと解除）</td></tr>
+</table>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>タグの数え上げ：件数・よく使う順・同数は文字の順。完了した項目も数える</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>名前の変更：すべての項目で付け替わる。既存のタグにするとまとまり、重なりは1つ。3つまで。最近のタグ・お気に入りも付け替わる。空・同じ名前なら何もしない</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>外す：すべての項目・最近のタグ・お気に入りから外れる。ほかのタグはそのまま</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>renameTag・deleteTag は元に戻せる。favoriteTags の初期値・古いデータ・変な値</td><td>高</td><td>単体</td></tr>
+<tr><td>5</td><td>設定 → タグの整理で件数つきの一覧。名前を変える・外す → 一覧の行のタグが変わる → 元に戻す</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>お気に入りにすると一覧に★の行が出る。押すと絞り込み、もう一度で解除。5つまで。絞り込みのバーの☆からも付け外しできる</td><td>高</td><td>E2E</td></tr>
+<tr><td>7</td><td>タグの文字が HTML として解釈されない</td><td>中</td><td>E2E</td></tr>
+</table>
+<p><b>要注意領域：なし</b>（名前の変更・外すは保存データの書き換えだが、元に戻せるうえ、項目そのものは消さない。外部送信・ライブラリなし）。</p>
+<p>既存テストの変更（承認が必要）：状態をまるごと比べているテストの prefs に <code>favoriteTags: []</code> を書き足す（shareWorkOn・shareMode を足したときと同じ種類）。</p>
 
 </main>
 </div>
