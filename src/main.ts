@@ -28,6 +28,8 @@ import { installKeyboardFix, installSheetKeyboardFix } from './ui/keyboard';
 import { logicalDay } from './domain/day';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
+import { stampArrived } from './domain/stamps';
+import { stampSvg } from './ui/stampArt';
 import { firstScreen } from './domain/onboarding';
 import { MAX_THEMES } from './domain/themes';
 import { openTutorial } from './ui/tutorial';
@@ -634,9 +636,13 @@ if (app) {
     const today = logicalDay(new Date(), state.prefs.dayStartHour);
     const scene = visitScene(state.visit.days, today);
     if (!scene) return; // 今日はもう記録済み
+    const before = visitStats(state.visit.days, today).total;
     store.dispatch({ type: 'recordVisit' });
     if (silent) return;
-    banner.show(greeting(scene, visitStats(store.getState().visit.days, today).streak));
+    const stats = visitStats(store.getState().visit.days, today);
+    // 通算の開いた日数が節目に届いたら、新しいスタンプを帯で知らせる（31章）
+    const stamp = stampArrived(before, stats.total);
+    banner.show({ ...greeting(scene, stats.streak), stamp: stamp ? { name: stamp.name, color: stamp.color, svg: stampSvg(stamp.id, 18) } : undefined });
   };
   // 起動したときに最初に出すもの（共有から開いた → なし／iPhone の Safari で初回 → 案内のあとチュートリアル／初回 → チュートリアル）
   const shared = parseShareParams(location.search);

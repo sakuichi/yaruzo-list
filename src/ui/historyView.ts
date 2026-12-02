@@ -9,6 +9,8 @@ import { themeJourney } from '../domain/themes';
 import { shareRows } from '../domain/shareText';
 import type { AppState, Item, Log } from '../domain/types';
 import { icons } from './icons';
+import { collectedStamps, nextStamp, stampForDay, STAMPS, type Stamp } from '../domain/stamps';
+import { stampSvg } from './stampArt';
 
 export interface HistoryHandlers {
   /** 間違えて完了にした（項目が削除済みなら、記録だけ消す） */
@@ -86,7 +88,26 @@ function choicesFor(state: AppState, log: Log): LogChoices {
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 /** 訪問のカレンダー（要件 H-5）。開いた日に印、今日は枠。週の始まりは設定に従う */
-function calendarHtml(year: number, month: number, today: string, days: string[], weekStart: 0 | 1, isCurrent: boolean): string {
+/** 開いた日に押すスタンプ（31章。集めた絵柄の中から日付で決まる1つ。色は絵柄ごと） */
+function calStamp(day: string, collected: Stamp[]): string {
+  const s = stampForDay(day, collected);
+  return s ? `<span class="cal-stamp" data-testid="history-cal-stamp" data-stamp="${s.id}" style="color:${s.color}">${stampSvg(s.id, 30)}</span>` : '';
+}
+
+/** スタンプ帳（31章）：集めた絵柄と、まだの絵柄（あと何日で届くか） */
+function stampBookHtml(total: number): string {
+  const got = collectedStamps(total);
+  const items = STAMPS.map((s) => {
+    const has = s.at <= total;
+    return `<li class="stamp-item${has ? '' : ' locked'}" data-testid="stamp-item" data-stamp="${s.id}" data-collected="${has}"><span class="art"${has ? ` style="color:${s.color}"` : ''}>${stampSvg(s.id, 26)}</span><b>${s.name}</b><small>${has ? `${s.at}日` : `あと${s.at - total}日`}</small></li>`;
+  }).join('');
+  const next = nextStamp(total);
+  return `<section class="stamp-book" data-testid="history-stamps"><h3 data-testid="history-stamps-count">スタンプ ${got.length} / ${STAMPS.length}</h3>${
+    next ? `<p class="next">次の「${next.stamp.name}」まで、あと${next.remaining}日（開いた日の通算）</p>` : '<p class="next">ぜんぶ集まりました</p>'
+  }<ul>${items}</ul></section>`;
+}
+
+function calendarHtml(year: number, month: number, today: string, days: string[], weekStart: 0 | 1, isCurrent: boolean, collected: Stamp[] = []): string {
   const head = Array.from({ length: 7 }, (_, i) => `<span class="wd" data-testid="history-cal-weekday">${WEEKDAYS[(i + weekStart) % 7]}</span>`).join('');
   const cells = monthGrid(year, month, weekStart, days)
     .flat()
@@ -94,7 +115,7 @@ function calendarHtml(year: number, month: number, today: string, days: string[]
       c
         ? `<span class="cd${c.visited ? ' on' : ''}${c.day === today ? ' today' : ''}" data-testid="history-cal-day" data-day="${c.day}" data-visited="${c.visited}"${
             c.day === today ? ' data-today="true"' : ''
-          } aria-label="${month}月${c.date}日${c.visited ? '　開いた日' : ''}${c.day === today ? '（今日）' : ''}">${c.date}</span>`
+          } aria-label="${month}月${c.date}日${c.visited ? '　開いた日' : ''}${c.day === today ? '（今日）' : ''}"><span class="n">${c.date}</span>${c.visited ? calStamp(c.day, collected) : ''}</span>`
         : '<span class="cd blank" aria-hidden="true"></span>',
     )
     .join('');
@@ -103,7 +124,7 @@ function calendarHtml(year: number, month: number, today: string, days: string[]
       isCurrent ? ' disabled' : ''
     }>›</button></div>
     <div class="cal-grid">${head}${cells}</div>
-    <p class="cal-note"><i></i>開いた日</p>
+    <p class="cal-note"><span class="mini" style="color:${STAMPS[0].color}">${stampSvg(STAMPS[0].id, 14)}</span>スタンプは開いた日</p>
   </div>`;
 }
 
@@ -208,7 +229,9 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
       }</div>`;
       const [ty, tm] = today.split('-').map(Number);
       const shown = new Date(ty, tm - 1 - monthBack, 1);
-      html += calendarHtml(shown.getFullYear(), shown.getMonth() + 1, today, next.visit.days, p.weekStart, monthBack === 0);
+      const collected = collectedStamps(v.total);
+      html += calendarHtml(shown.getFullYear(), shown.getMonth() + 1, today, next.visit.days, p.weekStart, monthBack === 0, collected);
+      html += stampBookHtml(v.total);
       if (next.logs.length === 0) {
         html += `<p class="empty" data-testid="history-empty">まだ記録がありません。やったらここに並びます</p>`;
       } else {
