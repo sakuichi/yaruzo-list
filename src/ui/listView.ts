@@ -1,6 +1,7 @@
 // 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。平日・休日（要件 W-2〜W-4）。
 import { daysSince, logicalDay } from '../domain/day';
 import { isWeekend, todayKind, type DayKind } from '../domain/dayKind';
+import { omakaseCandidates } from '../domain/omakase';
 import { countThisWeek } from '../domain/history';
 import { isLinkableUrl } from '../domain/bulkParse';
 import { durationLabel, itemMinutes } from '../domain/duration';
@@ -17,6 +18,8 @@ export interface ListHandlers {
   setPrefs(patch: Partial<Prefs>): void;
   openSheet(item: Item): void;
   swipeComplete(item: Item, kind: CompleteKind): void;
+  /** 「おまかせ」（要件 L-10。25章）。候補は、今の一覧に出ていて今日に合う項目（一覧の並び順） */
+  omakase(candidates: Item[]): void;
 }
 
 const SECTION_TITLE: Record<Size, string> = { short: '5分あったらやること', long: '時間があったらやること' };
@@ -32,6 +35,11 @@ function esc(s: string): string {
 function lastDoneLabel(iso: string, now: Date, dayStartHour: number): string {
   const d = daysSince(iso, now, dayStartHour);
   return d <= 0 ? '最終 今日' : d === 1 ? '最終 昨日' : `最終 ${d}日前`;
+}
+
+/** 最終実施の文（おまかせのシート用。まだやっていなければ「まだやっていません」） */
+export function lastDoneText(item: Item, now: Date, dayStartHour: number): string {
+  return item.lastDoneAt ? lastDoneLabel(item.lastDoneAt, now, dayStartHour) : 'まだやっていません';
 }
 
 export function createListView(root: HTMLElement, handlers: ListHandlers) {
@@ -85,6 +93,14 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   // 「今日は休み」：その日だけ休日の並びにする。もう一度押すと戻す（要件 W-2）
   dayrowEl.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-testid="list-omakase"]') && current) {
+      // 「おまかせ」（25章）：一覧と同じ絞り込み（タブ・時間・タグ・今日）。「今日じゃないもの」に畳んだ項目は入れない（決めごと A）
+      const p = current.prefs;
+      if (p.area === 'avoid') return;
+      const today = todayKind(lastNow, p.dayStartHour, p.offDay);
+      handlers.omakase(omakaseCandidates(current.items, { ...p, area: p.area, tag: tagFilter, today }));
+      return;
+    }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-testid="off-day-toggle"]');
     if (!b || b.disabled || !current) return;
     const today = logicalDay(lastNow, current.prefs.dayStartHour);
@@ -276,12 +292,14 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   /** 「今日は休み」の切り替え。土日は「休日」と出して押せない（要件 W-2） */
   function renderDayrow(p: Prefs, now: Date) {
+    // 右端に「おまかせ」（25章。絞り込みの行に置くと「今週やった」が狭い画面で潰れるため、この行に置く）
+    const omakase = `<button type="button" class="omakase-btn" data-testid="list-omakase" aria-label="おまかせで1つ選ぶ">${icons.dice(14)}おまかせ</button>`;
     if (isWeekend(now, p.dayStartHour)) {
-      dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" disabled>${icons.home(13)}休日</button>`;
+      dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" disabled>${icons.home(13)}休日</button>${omakase}`;
       return;
     }
     const on = p.offDay === logicalDay(now, p.dayStartHour);
-    dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" aria-pressed="${on}">${on ? icons.check(13) : ''}今日は休み</button>`;
+    dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" aria-pressed="${on}">${on ? icons.check(13) : ''}今日は休み</button>${omakase}`;
   }
 
   function renderTagbar() {

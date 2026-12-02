@@ -2,7 +2,7 @@
 import './styles.css';
 import { STORAGE_KEY, createStore } from './state/store';
 import type { CompleteKind, Item } from './domain/types';
-import { createListView } from './ui/listView';
+import { createListView, lastDoneText } from './ui/listView';
 import { createEntryForm } from './ui/entryForm';
 import { openCompleteSheet } from './ui/completeSheet';
 import { openDetailView } from './ui/detailView';
@@ -34,6 +34,7 @@ import { openTutorial } from './ui/tutorial';
 import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
+import { openOmakaseSheet } from './ui/omakaseSheet';
 import { saveImage } from './ui/shareSend';
 import { todayMinutesByRow } from './domain/shareCard';
 import type { Area, Log, Size } from './domain/types';
@@ -164,14 +165,23 @@ if (app) {
       },
     });
 
+  /** いつもの完了シートを開く（行を押したとき・おまかせの「これにする」） */
+  const openComplete = (item: Item) => {
+    toast.hide(); // シートの上にトーストが重ならないように
+    openCompleteSheet(item, app, {
+      onComplete: (kind) => complete(item, kind, true),
+      onEdit: () => openDetail(item),
+    });
+  };
+
   const list = createListView(app.querySelector('.main') as HTMLElement, {
     setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
-    openSheet: (item) => {
-      toast.hide(); // シートの上にトーストが重ならないように
-      openCompleteSheet(item, app, {
-        onComplete: (kind) => complete(item, kind, true),
-        onEdit: () => openDetail(item),
-      });
+    openSheet: openComplete,
+    omakase: (candidates) => {
+      toast.hide();
+      const now = new Date();
+      const dayStartHour = store.getState().prefs.dayStartHour;
+      openOmakaseSheet(app, candidates, now, dayStartHour, (item) => lastDoneText(item, now, dayStartHour), { choose: openComplete });
     },
     swipeComplete: (item, kind) => complete(item, kind, false),
   });

@@ -32,6 +32,9 @@ export const icons = {
   share: (s = 18) => svg(s, '<path d="M12 3.5v11M8 7l4-3.5L16 7M7 10.5H5.5v9.5h13v-9.5H17" stroke-width="1.8"/>'),
   /** Safari の「ホーム画面に追加」 */
   plusSquare: (s = 18) => svg(s, '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7" stroke-width="1.8"/>'),
+  // ---- おまかせ（25章） ----
+  /** おまかせ（サイコロ） */
+  dice: (s = 14) => svg(s, '<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/>'),
   // ---- 段階8 ----
   /** 写真を付ける（カメラ） */
   camera: (s = 18) => svg(s, '<path d="M4 8.5h3.2L8.8 6h6.4l1.6 2.5H20v10.5H4z" stroke-width="1.8"/><circle cx="12" cy="13.5" r="3.2" stroke-width="1.8"/>'),

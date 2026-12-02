@@ -291,7 +291,7 @@ body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 .theme-sheet .theme-area input { margin-bottom: 6px; border-left: 3px solid var(--c-line); }
 
 /* ---- 段階4-1：「今日は休み」と、今日に合わない項目（要件 W-2〜W-4） ---- */
-.dayrow { padding: 6px 14px 0; }
+.dayrow { padding: 6px 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dayrow .offday { min-height: 32px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; border: 1px dashed var(--rule); color: var(--mute); font-size: 12px; }
 .dayrow .offday[aria-pressed="true"] { border-style: solid; border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .dayrow .offday:disabled { border-color: transparent; padding-left: 2px; cursor: default; }
@@ -443,3 +443,13 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .sheet.backup .warn { font-size: 14px; line-height: 1.7; margin: 0 0 10px; color: #b4432f; font-weight: 700; }
 .sheet.backup .link { display: block; min-height: 40px; margin: 0 0 8px; padding: 0 4px; color: var(--work-ink); font-size: 14px; text-decoration: underline; }
 .sheet.backup .ok { flex: 1; min-height: 46px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; }
+/* ---- おまかせ（25章） ---- */
+.omakase-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 999px; font-size: 12.5px; color: var(--ink); background: var(--paper); white-space: nowrap; }
+.sheet.omakase .ask { margin: 0 0 8px; font-size: 13px; color: var(--mute); }
+.sheet.omakase .pick { margin: 0 0 14px; padding: 14px 16px; border-left: 4px solid var(--c-line); border-radius: 10px; background: var(--c-soft); }
+.sheet.omakase .pick h2 { margin: 0 0 4px; font-size: 19px; }
+.sheet.omakase .pick .meta { margin: 0; font-size: 12.5px; color: var(--c-ink); }
+.sheet.omakase .done, .sheet.omakase .empty { margin: 4px 0 14px; font-size: 15px; }
+.sheet.omakase .primary { margin-bottom: 8px; }
+.sheet.omakase .edit-row { margin-bottom: 8px; }
+.sheet.omakase .quiet-row { width: 100%; min-height: 44px; font-size: 14px; color: var(--mute); }
