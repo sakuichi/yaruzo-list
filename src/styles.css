@@ -473,3 +473,5 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .tagbar .fav-tags .chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); font-size: 12.5px; color: var(--ink); }
 .tagbar .fav-tags .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .tag-filter .fav-btn { min-width: 36px; min-height: 36px; color: #b07a10; font-size: 16px; }
+/* キーボードが出ているあいだのシート（src/ui/keyboard.ts の installSheetKeyboardFix が上へ動かし、高さを決める）。中でスクロールできるようにし、下の余白を詰める */
+.sheet.kb-open { overflow-y: auto; padding-bottom: 12px; }

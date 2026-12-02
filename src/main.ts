@@ -24,7 +24,7 @@ import { openInstallGuide } from './ui/installGuide';
 import { createThemeBar } from './ui/themeBar';
 import { createAvoidView } from './ui/avoidView';
 import { createBanner } from './ui/banner';
-import { installKeyboardFix } from './ui/keyboard';
+import { installKeyboardFix, installSheetKeyboardFix } from './ui/keyboard';
 import { logicalDay } from './domain/day';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
@@ -575,6 +575,9 @@ if (app) {
       },
     });
   }
+
+  // 下から出るシート（タグ・やらないこと・テーマなど）の欄も、キーボードの上へ動かす（2026-12-02 の不具合）
+  installSheetKeyboardFix();
 
   // トーストを入力欄のすぐ上に出すため、入力欄の高さ（分野の行や「＋詳細」で変わる）を CSS に渡す
   const dockEl = app.querySelector<HTMLElement>('.dock');

@@ -161,3 +161,66 @@ export function installKeyboardFix(dock: HTMLElement, env: Partial<KeyboardEnv> 
     applyMinHeight(null);
   };
 }
+
+/**
+ * 下から出るシート（.sheet。画面の下に固定）のキーボード対策（2026-12-02 の不具合：タグのシートの欄がキーボードに隠れた）。
+ * シートの中の文字の欄を使っているあいだ、キーボードの高さだけシートを上へ動かし、見えている範囲に収まる高さにする（中でスクロール）。
+ * キーボードが閉じたら元に戻す。visualViewport が無いブラウザでは何もしない。テストでは env に作り物を渡す
+ */
+export function installSheetKeyboardFix(env: { visualViewport?: KeyboardEnv['visualViewport']; innerHeight?: () => number } = {}): () => void {
+  const vv = env.visualViewport ?? window.visualViewport;
+  if (!vv) return () => {};
+  const innerHeight = env.innerHeight ?? (() => window.innerHeight);
+  /** 上の余白（シートが画面の上端にくっつかないように） */
+  const TOP_GAP = 12;
+  const isTextField = (el: EventTarget | null): el is HTMLElement =>
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'submit', 'reset', 'file', 'range', 'color'].includes(el.type));
+  /** 動かす対象のシート（シートの中の文字の欄を最後に使ったもの） */
+  let active: HTMLElement | null = null;
+  /** いま動かしているシート */
+  let moved: HTMLElement | null = null;
+
+  const reset = () => {
+    if (!moved) return;
+    moved.style.transform = '';
+    moved.style.maxHeight = '';
+    moved.classList.remove('kb-open');
+    moved = null;
+  };
+  const place = () => {
+    // いまフォーカスのある文字の欄からも、対象のシートを決める（focusin が届かない場合に備えて）
+    const focused = document.activeElement;
+    if (isTextField(focused)) active = focused.closest<HTMLElement>('.sheet');
+    const inset = keyboardInset(innerHeight(), vv.height, vv.offsetTop);
+    if (inset <= 0) {
+      reset();
+      active = null; // キーボードが閉じたら、次に欄を押すまで動かさない
+      return;
+    }
+    if (!active || !active.isConnected) {
+      reset();
+      return;
+    }
+    if (moved && moved !== active) reset();
+    moved = active;
+    active.style.transform = `translateY(${-inset}px)`;
+    active.style.maxHeight = `${Math.max(0, Math.round(vv.height - TOP_GAP))}px`;
+    active.classList.add('kb-open');
+  };
+  const onFocusIn = (e: FocusEvent) => {
+    if (!isTextField(e.target)) return; // ボタンへ移っただけなら、そのまま
+    active = (e.target as HTMLElement).closest<HTMLElement>('.sheet');
+    place();
+  };
+  document.addEventListener('focusin', onFocusIn);
+  vv.addEventListener('resize', place);
+  vv.addEventListener('scroll', place);
+  return () => {
+    document.removeEventListener('focusin', onFocusIn);
+    vv.removeEventListener('resize', place);
+    vv.removeEventListener('scroll', place);
+    reset();
+    active = null;
+  };
+}
