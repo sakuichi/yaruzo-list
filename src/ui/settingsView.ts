@@ -4,6 +4,7 @@ import { PALETTES, type PaletteId } from '../domain/palettes';
 import type { AppState } from '../domain/types';
 import { formatPhotoUsage } from '../domain/photos';
 import { ORIGINS, type Origin } from '../domain/trip';
+import { versionLabel } from '../domain/version';
 import { icons } from './icons';
 
 export interface SettingsHandlers {
@@ -98,7 +99,10 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       <button type="button" class="link-row" data-testid="settings-backup-export">バックアップを書き出す</button>
       <p class="last" data-testid="settings-backup-last"></p>
       <button type="button" class="link-row" data-testid="settings-backup-import">バックアップから戻す</button>
-    </div>`;
+    </div>
+    <p class="version" data-testid="settings-version"></p>`;
+  // いま動いているアプリのバージョン（公開したものが反映されたか確かめる用。38章）
+  (view.querySelector('[data-testid="settings-version"]') as HTMLElement).textContent = `バージョン ${versionLabel(__APP_BUILD__)}`;
   const lastEl = view.querySelector('[data-testid="settings-backup-last"]') as HTMLElement;
   lastEl.textContent = lastBackupLabel(state.prefs.lastBackupAt);
   const includeBox = view.querySelector('[data-testid="settings-backup-photos"]') as HTMLInputElement;

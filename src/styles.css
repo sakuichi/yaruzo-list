@@ -252,6 +252,8 @@ body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 .dock .minutes-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 360px) { .seg.minutes button { padding: 0 4px; font-size: 12px; } }
 .settings .small { margin: -14px 18px 22px; font-size: 11.5px; color: var(--mute); }
+/* 設定画面のいちばん下：いま動いているアプリのバージョン（38章） */
+.settings .version { margin: 20px 18px 8px; font-size: 11.5px; color: var(--mute); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* 配色の選択：分野タブの小さな見本そのものを選ぶ */
 .pal { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; }

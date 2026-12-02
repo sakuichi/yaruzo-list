@@ -2378,6 +2378,42 @@ flowchart TD
 </table>
 <p><b>要注意領域：なし。</b>ライブラリは足さない（Web Animations API）。保存するデータの形も変えない。</p>
 
+<h2 id="version">38. 設定画面にバージョンを出す（実装済み 2026-12-02。案1 日時とコミット。__APP_BUILD__ の型は src/build-info.d.ts）</h2>
+<p><b>実装で分かったこと：</b>①ビルドの日時が JS に入るので、Service Worker の版（中身のハッシュ）も公開のたびに必ず変わる。docs だけのコミットでも、端末はアプリのファイルを取り直す（約200KB）。②画面はキャッシュから先に出すので、公開直後の1回目の起動では前のバージョンが出て、閉じて開き直すと新しいバージョンになる（表示は「いま動いているもの」なので正しい）。</p>
+<p>公開したものが端末に反映されたかを確かめられるように、設定画面のいちばん下に、いま動いているアプリのバージョンを小さく出す。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>完成イメージ（案）</h3>
+<table>
+<tr><th>案</th><th>表示の例</th><th>番号の決まり方</th></tr>
+<tr><td>案1 日時とコミット（おすすめ）</td><td>「バージョン 2026.12.02 22:59（6d4f4ea）」</td><td>公開のたびに自動で決まる（ビルドした日本時間の日時と、GitHub のコミットの先頭7文字）。何もしなくても毎回変わり、コミットの一覧と照らし合わせられる</td></tr>
+<tr><td>案2 日時だけ</td><td>「バージョン 2026.12.02 22:59」</td><td>公開のたびに自動で決まる。短いが、どのコミットかは分からない</td></tr>
+<tr><td>案3 番号を手で上げる</td><td>「バージョン 1.4.0」</td><td>package.json の番号を、公開のたびに上げる。上げ忘れると変わらない</td></tr>
+</table>
+<p>開発中（npm run dev）は「バージョン 開発中」と出す。番号はビルドのときに埋め込むだけで、外へ送らない・保存しない。ライブラリは足さない（Vite の define と Node の child_process で git のコミットを読む。git が無い環境では「不明」）。</p>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Cfg["ビルドの設定（ビルドした日時・コミットを __APP_BUILD__ として埋め込む）&lt;br/&gt;vite.config.ts"]
+  Ver["表示の文を作る（純粋関数。日時とコミット → 「2026.12.02 22:59（6d4f4ea）」）&lt;br/&gt;src/domain/version.ts"]
+  Settings["設定画面（いちばん下に settings-version）&lt;br/&gt;src/ui/settingsView.ts"]
+  Cfg -->|"{ time: ISO 日時, commit: 7文字 } または開発中"| Settings
+  Settings -->|"埋め込まれた値"| Ver -->|"表示の文"| Settings
+
+  classDef newbox stroke-width:3px
+  class Cfg,Ver,Settings newbox
+</pre>
+</div>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>表示の文：日本時間で「YYYY.MM.DD HH:mm（7文字）」。日付をまたぐ時刻（UTC 15時＝日本 0時）も正しい</td><td>高</td><td>単体</td></tr>
+<tr><td>2</td><td>開発中・値が無いときは「開発中」。コミットが読めないときは「不明」</td><td>中</td><td>単体</td></tr>
+<tr><td>3</td><td>設定画面のいちばん下に「バージョン ◯◯」が出る（ビルドしたものでは日時とコミットの形）</td><td>高</td><td>E2E</td></tr>
+</table>
+<p><b>要注意領域：なし。</b>外へ送らない・保存しない。ライブラリも足さない。</p>
+
 </main>
 </div>
 <!-- 図の描画用（このドキュメントの閲覧時のみ CDN から取得。アプリ本体には含めない） -->
