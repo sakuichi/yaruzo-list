@@ -50,12 +50,12 @@ async function openDetail(page: Page, title: string): Promise<Locator> {
   return detail;
 }
 
-/** まとめて登録のシートを開き、テキストを入れる */
-async function openBulk(page: Page, text: string): Promise<Locator> {
+/** まとめて登録のシートを開き、その区分の欄（初期値は5分の欄）にテキストを入れる（29章：区分ごとの2つの欄） */
+async function openBulk(page: Page, text: string, size: Size = 'short'): Promise<Locator> {
   await page.getByTestId('entry-bulk').click();
   const sheet = page.getByTestId('bulk-sheet');
   await expect(sheet).toBeVisible();
-  await sheet.getByTestId('bulk-text').fill(text);
+  await sheet.getByTestId(`bulk-text-${size}`).fill(text);
   return sheet;
 }
 
@@ -214,7 +214,7 @@ test.describe('#8 まとめて登録は50行まで', () => {
     await expect(sheet.getByTestId('bulk-error')).toBeVisible();
     await expect(sheet.getByTestId('bulk-error')).toContainText('50');
 
-    await sheet.getByTestId('bulk-text').fill(lines(50));
+    await sheet.getByTestId('bulk-text-short').fill(lines(50));
 
     await expect(sheet.getByTestId('bulk-error')).toBeHidden();
     await expect(sheet.getByTestId('bulk-count')).toContainText('50件を登録します');
@@ -230,8 +230,7 @@ test.describe('#9 まとめて登録の並び順と元に戻す', () => {
   test('書いた行の順に「時間順」でも「登録順」でも並ぶ', async ({ page }) => {
     await addItem(page, '前からある', 'short');
 
-    const sheet = await openBulk(page, 'りんご\nみかん\nぶどう');
-    await sheet.getByTestId('bulk-size-short').click();
+    const sheet = await openBulk(page, 'りんご\nみかん\nぶどう', 'short');
     await sheet.getByTestId('bulk-submit').click();
     await expect(page.getByTestId('bulk-sheet')).toHaveCount(0);
 
@@ -259,9 +258,8 @@ test.describe('#9 まとめて登録の並び順と元に戻す', () => {
 
 test.describe('#11 まとめて登録', () => {
   test('複数行を入力すると件数が出て、登録ボタンで一覧に並ぶ。シートが閉じ「◯件登録しました」のトーストが出る', async ({ page }) => {
-    const sheet = await openBulk(page, '牛乳を買う\n本を返す\nメールを返す');
-    await sheet.getByTestId('bulk-size-long').click();
-    await expect(sheet.getByTestId('bulk-size-long')).toHaveAttribute('aria-pressed', 'true');
+    const sheet = await openBulk(page, '牛乳を買う\n本を返す\nメールを返す', 'long');
+    await expect(sheet.getByTestId('bulk-toggle-long')).toHaveAttribute('aria-expanded', 'true');
     await expect(sheet.getByTestId('bulk-count')).toContainText('3件を登録します');
 
     await sheet.getByTestId('bulk-submit').click();
@@ -298,7 +296,7 @@ test.describe('#11 まとめて登録', () => {
     const sheet = await openBulk(page, '靴を磨く\n窓を拭く');
     await expect(sheet.getByTestId('bulk-count')).toContainText('2件を登録します');
 
-    await sheet.getByTestId('bulk-text').press('ControlOrMeta+Enter');
+    await sheet.getByTestId('bulk-text-short').press('ControlOrMeta+Enter');
 
     await expect(page.getByTestId('bulk-sheet')).toHaveCount(0);
     await expect(page.getByTestId('toast')).toContainText('2件登録しました');

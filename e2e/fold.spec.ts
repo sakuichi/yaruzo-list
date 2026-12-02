@@ -211,8 +211,7 @@ test.describe('#4〜#6・#8・#9 時間のグループの折り畳み', () => {
 
     await page.getByTestId('entry-bulk').click();
     const sheet = page.getByTestId('bulk-sheet');
-    await sheet.getByTestId('bulk-text').fill('資料を作る\n確定申告の書類を集める');
-    await sheet.getByTestId('bulk-size-long').click();
+    await sheet.getByTestId('bulk-text-long').fill('資料を作る\n確定申告の書類を集める');
     await sheet.getByTestId('bulk-submit').click();
     await expect(page.getByTestId('bulk-sheet')).toHaveCount(0);
 

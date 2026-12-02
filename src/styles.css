@@ -483,3 +483,11 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .dayrow .fav-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dayrow .pill.fav::before { content: "★" / ""; color: #b07a10; font-size: 12px; }
 .dayrow .pill.fav[aria-pressed="true"]::before { color: #f0c96a; }
+/* ---- まとめて登録の2つの欄（29章） ---- */
+.sheet.bulk .bulk-section { margin-bottom: 10px; }
+.sheet.bulk .bulk-toggle { width: 100%; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left; }
+.sheet.bulk .bulk-toggle .chev { display: inline-flex; color: var(--mute); transition: transform .15s ease; }
+.sheet.bulk .bulk-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.sheet.bulk .bulk-toggle .n { margin-left: auto; font-size: 12.5px; font-weight: 400; color: var(--mute); font-variant-numeric: tabular-nums; }
+.sheet.bulk textarea { width: 100%; min-height: calc(4 * 1.7em + 20px); max-height: 40vh; border: 0; border-radius: 10px; background: var(--ground); padding: 10px 12px; font: inherit; font-size: 16px; line-height: 1.7; color: var(--ink); resize: none; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .sheet.bulk .bulk-toggle .chev { transition: none; } }

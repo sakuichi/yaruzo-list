@@ -30,7 +30,7 @@ const BROKEN_KEY_PREFIX = 'yaruzo-list:data-broken-';
 
 export type Action =
   | { type: 'add'; title: string; area: Area; size: Size; tags?: string[]; url?: string; minutes?: number }
-  | { type: 'addMany'; entries: { title: string; url?: string }[]; area: Area; size: Size }
+  | { type: 'addMany'; entries: { title: string; url?: string; tags?: string[]; size?: Size }[]; area: Area; size: Size }
   | { type: 'edit'; itemId: string; patch: ItemPatch }
   | { type: 'complete'; itemId: string; kind: CompleteKind }
   | { type: 'delete'; itemId: string }
@@ -432,15 +432,21 @@ export function createStore(
           const n = action.entries.length;
           if (n === 0) return;
           const base = now().getTime();
+          // 行ごとの区分（29章。無ければ action の区分）と、行の中の #タグ（B-12）
           const items = action.entries.reduce(
-            (acc, e, i) => addItem(acc, { title: e.title, url: e.url, area: action.area, size: action.size }, new Date(base + (n - 1 - i)), newId()),
+            (acc, e, i) =>
+              addItem(acc, { title: e.title, url: e.url, tags: e.tags, area: action.area, size: e.size ?? action.size }, new Date(base + (n - 1 - i)), newId()),
             state.items,
           );
+          // 付けたプリセット外のタグを最近のタグへ（1件ずつ登録したときと同じく、行の順に覚える）
+          const recentTags = action.entries.reduce((r, e) => rememberTags(r, e.tags ?? []), state.prefs.recentTags);
+          let collapsed = openGroup(state.prefs, action.size);
+          for (const e of action.entries) if (e.size) collapsed = { ...collapsed, [e.size]: false };
           undoSnapshot = clone(state); // まとめて取り消せる（要件 B-8）
           commit({
             ...state,
             items,
-            prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size, collapsed: openGroup(state.prefs, action.size) },
+            prefs: { ...state.prefs, lastArea: action.area, lastSize: action.size, collapsed, recentTags },
           });
           return;
         }

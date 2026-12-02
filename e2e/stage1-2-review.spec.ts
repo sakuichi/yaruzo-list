@@ -10,13 +10,13 @@ test.describe('書いた内容が消えない', () => {
   test('指摘1：まとめて登録に文字を書いた状態で、背景をタップしても Escape を押しても閉じない（×で閉じる）', async ({ page }) => {
     await page.goto('./');
     await page.getByTestId('entry-bulk').click();
-    await page.getByTestId('bulk-text').fill('牛乳を買う\n本を返す');
+    await page.getByTestId('bulk-text-short').fill('牛乳を買う\n本を返す');
 
     await page.mouse.click(10, 10); // シートの外（背景）
     await expect(page.getByTestId('bulk-sheet')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('bulk-sheet')).toBeVisible();
-    await expect(page.getByTestId('bulk-text')).toHaveValue('牛乳を買う\n本を返す');
+    await expect(page.getByTestId('bulk-text-short')).toHaveValue('牛乳を買う\n本を返す');
 
     await page.getByTestId('bulk-close').click();
     await expect(page.getByTestId('bulk-sheet')).toHaveCount(0);
@@ -126,8 +126,7 @@ test('指摘9：「仕事・学校」タブで「時間があったら」をま�
   await page.getByTestId('tab-work').click();
   await page.getByTestId('entry-size-short').click();
   await page.getByTestId('entry-bulk').click();
-  await page.getByTestId('bulk-text').fill('資料を作る');
-  await page.getByTestId('bulk-size-long').click();
+  await page.getByTestId('bulk-text-long').fill('資料を作る');
   await page.getByTestId('bulk-submit').click();
 
   await expect(page.getByTestId('entry-size-long')).toHaveAttribute('aria-pressed', 'true');
@@ -139,7 +138,7 @@ test('指摘10：飛ばした理由ごとに件数が出る（登録済み・入
   await page.getByTestId('entry-add').click();
 
   await page.getByTestId('entry-bulk').click();
-  await page.getByTestId('bulk-text').fill('牛乳を買う\n本を返す\n本を返す\nメールを返す');
+  await page.getByTestId('bulk-text-short').fill('牛乳を買う\n本を返す\n本を返す\nメールを返す');
   const count = page.getByTestId('bulk-count');
   await expect(count).toContainText('2件を登録します');
   await expect(count).toContainText('1件は登録済み');

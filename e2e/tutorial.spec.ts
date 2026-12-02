@@ -317,7 +317,7 @@ test.describe('#7 3/3 の「まとめて書く」', () => {
     await expect(sheet).toBeVisible();
     expect((await saved(page)).prefs.tutorialDone).toBe(true);
 
-    await sheet.getByTestId('bulk-text').fill('本棚の整理\n確定申告の書類を集める\n散歩する');
+    await sheet.getByTestId('bulk-text-short').fill('本棚の整理\n確定申告の書類を集める\n散歩する');
     await expect(sheet.getByTestId('bulk-count')).toContainText('3件を登録します');
     await sheet.getByTestId('bulk-submit').click();
 
