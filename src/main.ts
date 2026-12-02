@@ -37,7 +37,7 @@ import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
 import { openOmakaseSheet } from './ui/omakaseSheet';
-import { collapseRow, markArrived } from './ui/motion';
+import { collapseRow, markArrived, slideOut } from './ui/motion';
 import { openTagManager, type TagManagerView } from './ui/tagManager';
 import { MAX_FAVORITE_TAGS } from './domain/tags';
 import { saveImage } from './ui/shareSend';
@@ -190,7 +190,11 @@ if (app) {
       if (kind === 'once') void collapseRow(row).then(save);
       else after();
     };
-    if (!animate) return finish(); // スワイプ：行は横へ抜けているので、縮むところから
+    if (!animate) {
+      // スワイプ：行を指の向きのまま画面の外へ抜いてから（33章 案1）、単発は縮む・またやるは保存してにじむ
+      void slideOut(row, kind === 'once' ? 1 : -1).then(finish);
+      return;
+    }
     // 完了シートから：チェックが付き、行が分野の色で満たされる様子を見せてから（要件 D-3。32章 案A）
     row.classList.add('completing');
     window.setTimeout(finish, 320);

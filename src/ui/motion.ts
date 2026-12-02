@@ -4,6 +4,20 @@
 
 /** 縮む時間（ms） */
 export const COLLAPSE_MS = 240;
+/** スワイプで行が横へ抜ける時間（ms。styles.css の .row.swipe-out と合わせる。33章） */
+export const SLIDE_MS = 180;
+
+/**
+ * スワイプが決まったとき：行を指の向きのまま画面の外へ抜き、後ろの印を動かす（右＝チェックが弾む、左＝矢印が回る）。
+ * 抜け終わったら resolve する（33章 案1）
+ */
+export function slideOut(row: HTMLElement, dir: 1 | -1): Promise<void> {
+  const wrap = row.closest('.row-wrap') ?? row.parentElement;
+  wrap?.querySelector(dir > 0 ? '.row-bg.once' : '.row-bg.repeat')?.classList.add(dir > 0 ? 'pop' : 'spin');
+  row.classList.add('swipe-out');
+  row.style.transform = `translateX(${dir * window.innerWidth}px)`;
+  return new Promise((resolve) => window.setTimeout(resolve, SLIDE_MS));
+}
 /** にじむ時間（ms。styles.css の row-arrived と合わせる） */
 export const ARRIVED_MS = 600;
 

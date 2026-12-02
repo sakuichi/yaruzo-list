@@ -68,6 +68,12 @@ body.dock-open .list { padding-bottom: max(calc(96px + var(--safe-bottom)), calc
 .row-bg.repeat { background: var(--mute); justify-content: flex-end; }
 .row { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 10px 10px 10px 11px; background: var(--c-soft); border-left: 4px solid var(--c-line); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .18s ease; }
 .row.dragging { transition: none; }
+/* スワイプが決まったとき（33章 案1）：行が指の勢いのまま画面の外へ抜け、後ろのチェックが弾む・矢印が回る。抜けているあいだは押せない */
+.row.swipe-out { transition: transform .18s cubic-bezier(.3,.6,.4,1); pointer-events: none; }
+.row-bg.pop svg { animation: bg-pop .32s cubic-bezier(.3,1.6,.5,1) both; }
+.row-bg.spin svg { animation: bg-spin .38s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes bg-pop { from { transform: scale(.6); } 60% { transform: scale(1.35); } to { transform: scale(1); } }
+@keyframes bg-spin { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
 .check { width: 32px; height: 32px; margin: -6px -2px -6px -8px; display: grid; place-items: center; flex: none; }
 .check i { width: 18px; height: 18px; border: 1.6px solid var(--c-line); border-radius: 5px; background: var(--paper); display: block; }
 /* 完了シートから完了したとき：チェックが塗られ、行が薄くなってから消える（要件 D-3） */
@@ -169,8 +175,8 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 .sheet .count.warn { color: #b4432f; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
-  .row { transition: none; }
-  .row.completing::before, .row.completing .check i, .row.completing .check i::after, .row.arrived { animation: none; }
+  .row, .row.swipe-out { transition: none; }
+  .row.completing::before, .row.completing .check i, .row.completing .check i::after, .row.arrived, .row-bg.pop svg, .row-bg.spin svg { animation: none; }
 }
 
 /* ---- 段階2：配色・設定画面・ホーム画面追加の案内・📋 ---- */
