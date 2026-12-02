@@ -47,7 +47,13 @@ export function lastDoneText(item: Item, now: Date, dayStartHour: number): strin
   return item.lastDoneAt ? lastDoneLabel(item.lastDoneAt, now, dayStartHour) : 'まだやっていません';
 }
 
-export function createListView(root: HTMLElement, handlers: ListHandlers) {
+/** アプリ名の下の小さい文字（今週やった数。やらないことのタブではキャッチコピー。28章） */
+export interface ListHeaderSlots {
+  week: HTMLElement;
+  tagline: HTMLElement;
+}
+
+export function createListView(root: HTMLElement, handlers: ListHandlers, header?: ListHeaderSlots) {
   let current: AppState | null = null;
   let lastNow = new Date();
   let suppressClickUntil = 0;
@@ -82,14 +88,6 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       rerender();
       return;
     }
-    // お気に入りのタグ（27章）：押すとそのタグで絞り込み、もう一度押すと解除
-    const fav = t.closest<HTMLElement>('[data-testid="fav-tag"]');
-    if (fav) {
-      tagFilter = tagFilter === fav.dataset.tag ? undefined : fav.dataset.tag;
-      rerender();
-      tagbarEl.querySelector<HTMLElement>(`[data-testid="fav-tag"][data-tag="${CSS.escape(fav.dataset.tag as string)}"]`)?.focus();
-      return;
-    }
     if (t.closest('[data-testid="tag-filter-fav"]') && tagFilter) {
       handlers.toggleFavoriteTag(tagFilter);
       // 描き直しで☆が作り直されるので、キーボードで操作している人のためにフォーカスを戻す
@@ -109,16 +107,23 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
     const chip = t.closest<HTMLButtonElement>('button[data-size]');
     if (chip) handlers.setPrefs({ sizeFilter: chip.dataset.size as Prefs['sizeFilter'] });
     if (t.closest('button.sort') && current) handlers.setPrefs({ sort: current.prefs.sort === 'size' ? 'created' : 'size' });
-  });
-
-  // 「今日は休み」：その日だけ休日の並びにする。もう一度押すと戻す（要件 W-2）
-  dayrowEl.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('[data-testid="list-omakase"]') && current) {
+    if (t.closest('[data-testid="list-omakase"]') && current) {
       // 「おまかせ」（25章）：一覧と同じ絞り込み（タブ・時間・タグ・今日）。「今日じゃないもの」に畳んだ項目は入れない（決めごと A）
       const p = current.prefs;
       if (p.area === 'avoid') return;
       const today = todayKind(lastNow, p.dayStartHour, p.offDay);
       handlers.omakase(omakaseCandidates(current.items, { ...p, area: p.area, tag: tagFilter, today }));
+    }
+  });
+
+  // 「今日は休み」：その日だけ休日の並びにする。もう一度押すと戻す（要件 W-2）
+  dayrowEl.addEventListener('click', (e) => {
+    // お気に入りのタグ（27章。28章で「今日は休み」と同じ行へ）：押すとそのタグで絞り込み、もう一度押すと解除
+    const favBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="fav-tag"]');
+    if (favBtn) {
+      tagFilter = tagFilter === favBtn.dataset.tag ? undefined : favBtn.dataset.tag;
+      rerender();
+      dayrowEl.querySelector<HTMLElement>(`[data-testid="fav-tag"][data-tag="${CSS.escape(favBtn.dataset.tag as string)}"]`)?.focus();
       return;
     }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-testid="off-day-toggle"]');
@@ -241,15 +246,19 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   function renderFilters(state: AppState, now: Date) {
     const p = state.prefs;
-    // 今週やった数（要件 L-7）。試作画面どおりフィルタの行の右に置く。週の始まり・1日の始まりは設定に従う
+    // 今週やった数（要件 L-7）。アプリ名の下に出す（28章）。週の始まり・1日の始まりは設定に従う
     const week = countThisWeek(state.logs, now, p.dayStartHour, p.weekStart);
+    if (header) header.week.textContent = `今週やった：${week}件`;
+    // 1行目（28章）：時間の切り替え（つながったボタン）→ おまかせ → 右端に並び順のアイコン
     const chips: [Prefs['sizeFilter'], string][] = [['all', 'すべて'], ['short', '5分'], ['long', '時間あり']];
+    const sortLabel = p.sort === 'size' ? '時間順' : '登録順';
     filtersEl.innerHTML =
-      chips
+      `<span class="size-seg" role="group" aria-label="時間で絞り込む">${chips
         .map(([s, label]) => `<button type="button" class="chip" data-size="${s}" data-testid="filter-${s}" aria-pressed="${p.sizeFilter === s}">${label}</button>`)
-        .join('') +
-      `<span class="week-count" data-testid="week-count">今週やった：${week}件</span>` +
-      `<button type="button" class="sort" data-testid="sort-toggle" aria-label="並び順を切り替える（今は${p.sort === 'size' ? '時間順' : '登録順'}）">${icons.sort()}${p.sort === 'size' ? '時間順' : '登録順'}</button>`;
+        .join('')}</span>` +
+      `<button type="button" class="omakase-btn" data-testid="list-omakase" aria-label="おまかせで1つ選ぶ">おまかせ</button>` +
+      `<span class="spacer"></span>` +
+      `<button type="button" class="sort" data-testid="sort-toggle" aria-label="並び順を切り替える（今は${sortLabel}）" title="並び順：${sortLabel}">${icons.sort(18)}</button>`;
   }
 
   function rowHtml(item: Item, showArea: boolean, now: Date, dayStartHour: number): string {
@@ -323,32 +332,30 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
   }
 
   /** 「今日は休み」の切り替え。土日は「休日」と出して押せない（要件 W-2） */
-  function renderDayrow(p: Prefs, now: Date) {
-    // 右端に「おまかせ」（25章。絞り込みの行に置くと「今週やった」が狭い画面で潰れるため、この行に置く）
-    const omakase = `<button type="button" class="omakase-btn" data-testid="list-omakase" aria-label="おまかせで1つ選ぶ">${icons.dice(14)}おまかせ</button>`;
+  /** 2行目（28章）：「今日は休み」→ 区切り → ★お気に入りタグ。同じ形の丸いボタンで並べる */
+  function renderDayrow(state: AppState, now: Date) {
+    const p = state.prefs;
+    // お気に入りのタグ（27章）。今のタブで一覧に出る（まだ終わっていない）項目に付いているものだけを、お気に入りの順に
+    // （完了した項目や別の分野の項目にだけ付いているタグは、押しても一覧が空になるため出さない）
+    const used = new Set(state.items.filter((i) => i.active && (p.area === 'all' || i.area === p.area)).flatMap((i) => i.tags));
+    const favs = p.favoriteTags.filter((t) => used.has(t));
+    const favHtml =
+      favs.length === 0
+        ? ''
+        : `<span class="divider" aria-hidden="true"></span><span class="fav-tags" data-testid="fav-tags" role="group" aria-label="お気に入りのタグ">${favs
+            .map((t) => `<button type="button" class="pill fav" data-testid="fav-tag" data-tag="${esc(t)}" aria-pressed="${tagFilter === t}">#${esc(t)}</button>`)
+            .join('')}</span>`;
     if (isWeekend(now, p.dayStartHour)) {
-      dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" disabled>${icons.home(13)}休日</button>${omakase}`;
+      dayrowEl.innerHTML = `<button type="button" class="pill offday" data-testid="off-day-toggle" disabled>${icons.home(13)}休日</button>${favHtml}`;
       return;
     }
     const on = p.offDay === logicalDay(now, p.dayStartHour);
-    dayrowEl.innerHTML = `<button type="button" class="offday" data-testid="off-day-toggle" aria-pressed="${on}">${on ? icons.check(13) : ''}今日は休み</button>${omakase}`;
+    dayrowEl.innerHTML = `<button type="button" class="pill offday" data-testid="off-day-toggle" aria-pressed="${on}">${on ? icons.check(13) : ''}今日は休み</button>${favHtml}`;
   }
 
   function renderTagbar(state: AppState) {
-    // お気に入りのタグの行（27章）。今のタブで一覧に出る（まだ終わっていない）項目に付いているものだけを、お気に入りの順に
-    // （完了した項目や別の分野の項目にだけ付いているタグは、押しても一覧が空になるため出さない。レビューの指摘）
-    const p = state.prefs;
-    const used = new Set(state.items.filter((i) => i.active && (p.area === 'all' || i.area === p.area)).flatMap((i) => i.tags));
-    const favs = state.prefs.favoriteTags.filter((t) => used.has(t));
-    const favRow =
-      favs.length === 0
-        ? ''
-        : `<div class="fav-tags" data-testid="fav-tags"><span class="star" aria-hidden="true">★</span>${favs
-            .map((t) => `<button type="button" class="chip" data-testid="fav-tag" data-tag="${esc(t)}" aria-pressed="${tagFilter === t}">#${esc(t)}</button>`)
-            .join('')}</div>`;
     const isFav = tagFilter !== undefined && state.prefs.favoriteTags.includes(tagFilter);
     tagbarEl.innerHTML =
-      favRow +
       (tagFilter
         ? `<div class="tag-filter" data-testid="tag-filter"><span>#${esc(tagFilter)} で絞り込み中</span><button type="button" class="fav-btn" data-testid="tag-filter-fav" aria-pressed="${isFav}" aria-label="${
             isFav ? 'お気に入りから外す' : 'お気に入りにする'
@@ -368,7 +375,12 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
       tagbarEl.hidden = avoid;
       listEl.hidden = avoid;
       renderFilters(state, now);
-      renderDayrow(state.prefs, now);
+      renderDayrow(state, now);
+      // アプリ名の下：ふだんは今週やった数、やらないことのタブではキャッチコピー（28章）
+      if (header) {
+        header.week.hidden = avoid;
+        header.tagline.hidden = !avoid;
+      }
       // 絞り込んでいるタグが、名前の変更・外すでどの項目にも無くなったら、絞り込みを解除する（27章）
       if (tagFilter !== undefined && !state.items.some((i) => i.tags.includes(tagFilter as string))) tagFilter = undefined;
       renderTagbar(state);

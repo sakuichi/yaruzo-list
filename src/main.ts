@@ -56,7 +56,7 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
   app.className = 'app';
   app.innerHTML = `
-    <header class="head"><h1 class="name">やるぞリスト<span class="sub">すきま時間に見るリスト</span></h1><span class="head-icons"><button type="button" class="gear" data-testid="history-open" aria-label="振り返り">${icons.calendar()}</button><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></span></header>
+    <header class="head"><div class="title"><h1 class="name">やるぞリスト</h1><span class="sub"><span class="tagline" hidden>すきま時間に見るリスト</span><span class="week" data-testid="week-count"></span></span></div><span class="head-icons"><button type="button" class="gear" data-testid="history-open" aria-label="振り返り">${icons.calendar()}</button><button type="button" class="gear" data-testid="settings-open" aria-label="設定">${icons.gear()}</button></span></header>
     <div class="banner-slot"></div>
     <main class="main"></main>
     <div class="entry"></div>`;
@@ -191,6 +191,10 @@ if (app) {
       openOmakaseSheet(app, candidates, now, dayStartHour, (item) => lastDoneText(item, now, dayStartHour), { choose: openComplete });
     },
     swipeComplete: (item, kind) => complete(item, kind, false),
+  }, {
+    // アプリ名の下の小さい文字（28章）
+    week: app.querySelector('.head [data-testid="week-count"]') as HTMLElement,
+    tagline: app.querySelector('.head .tagline') as HTMLElement,
   });
 
   // ---- 段階4-1：テーマの1行（タブの上） ----

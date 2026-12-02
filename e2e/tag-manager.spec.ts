@@ -280,7 +280,7 @@ test.describe('#8 このタグを外す', () => {
 });
 
 test.describe('#9 お気に入りタグ', () => {
-  test('#9 お気に入りにすると★が付き、一覧の「今日は休み」の行の下に fav-tags が出る。押すと絞り込み、もう一度押すと解除', async ({ page }) => {
+  test('#9 お気に入りにすると★が付き、一覧の「今日は休み」の右（同じ行）に fav-tags が出る。押すと絞り込み、もう一度押すと解除', async ({ page }) => {
     await seed(page, { items: ITEMS });
     await expect(page.getByTestId('fav-tags')).toHaveCount(0); // 前提：お気に入りが無いと出ない
     const manager = await openTagManager(page);
@@ -307,7 +307,9 @@ test.describe('#9 お気に入りタグ', () => {
     const dayBox = await page.getByTestId('off-day-toggle').boundingBox();
     const favBox = await favs.boundingBox();
     expect(dayBox && favBox).toBeTruthy();
-    expect(favBox!.y).toBeGreaterThanOrEqual(dayBox!.y + dayBox!.height);
+    // 2026-12-02 承認で直した：一覧の上部の整理（28章・案A の修正版）で、★タグは「今日は休み」の右、同じ行に並ぶ
+    expect(Math.abs(favBox!.y + favBox!.height / 2 - (dayBox!.y + dayBox!.height / 2))).toBeLessThan(8);
+    expect(favBox!.x).toBeGreaterThan(dayBox!.x + dayBox!.width);
 
     // 押すと絞り込む
     const fav = favs.getByTestId('fav-tag');

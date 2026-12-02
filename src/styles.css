@@ -196,11 +196,8 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 .settings .link-row + .link-row { border-top: 1px solid var(--rule); }
 .settings .link-row .chev { color: var(--mute); }
 .settings .link-row.danger { color: #b4432f; }
-/* フィルタの行の右の「今週やった」（要件 L-7。試作画面どおり） */
-/* ボタンは折り返さない。狭い画面（360px など）では「今週やった」の方を省略して1行に収める */
+/* 絞り込みの行のボタンは折り返さない（「今週やった」は 28章でアプリ名の下へ移した） */
 .filters .chip, .filters .sort { flex: none; white-space: nowrap; }
-.filters .week-count { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.filters .week-count + .sort { margin-left: 0; }
 /* 振り返り（要件 H-1〜H-4）。見た目は docs/design.html の「振り返り」 */
 .history { position: fixed; inset: 0; z-index: 15; background: var(--paper); overflow: auto; padding: 0 max(0px, calc(50% - 360px)) calc(24px + var(--safe-bottom)); }
 .history .bar { position: sticky; top: 0; z-index: 1; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 0; background: var(--paper); }
@@ -291,10 +288,6 @@ body:has(.history) .toast { bottom: calc(16px + var(--safe-bottom)); }
 .theme-sheet .theme-area input { margin-bottom: 6px; border-left: 3px solid var(--c-line); }
 
 /* ---- 段階4-1：「今日は休み」と、今日に合わない項目（要件 W-2〜W-4） ---- */
-.dayrow { padding: 6px 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dayrow .offday { min-height: 32px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; border: 1px dashed var(--rule); color: var(--mute); font-size: 12px; }
-.dayrow .offday[aria-pressed="true"] { border-style: solid; border-color: var(--ink); color: var(--ink); font-weight: 600; }
-.dayrow .offday:disabled { border-color: transparent; padding-left: 2px; cursor: default; }
 .row .meta .when { color: var(--ink); font-weight: 600; }
 .list .later { margin-top: 4px; }
 .later-toggle { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 2px; font-size: 12px; font-weight: 700; color: var(--mute); text-align: left; border-top: 1px dashed var(--rule); }
@@ -444,7 +437,6 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .sheet.backup .link { display: block; min-height: 40px; margin: 0 0 8px; padding: 0 4px; color: var(--work-ink); font-size: 14px; text-decoration: underline; }
 .sheet.backup .ok { flex: 1; min-height: 46px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; }
 /* ---- おまかせ（25章） ---- */
-.omakase-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 999px; font-size: 12.5px; color: var(--ink); background: var(--paper); white-space: nowrap; }
 .sheet.omakase .ask { margin: 0 0 8px; font-size: 13px; color: var(--mute); }
 .sheet.omakase .pick { margin: 0 0 14px; padding: 14px 16px; border-left: 4px solid var(--c-line); border-radius: 10px; background: var(--c-soft); }
 .sheet.omakase .pick h2 { margin: 0 0 4px; font-size: 19px; }
@@ -468,10 +460,26 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .tag-manager .empty { margin: 0; padding: 16px 14px; color: var(--mute); font-size: 14px; }
 .sheet.tag-sheet .edit-row { margin-bottom: 8px; }
 .sheet .quiet-row { width: 100%; min-height: 44px; font-size: 14px; color: var(--mute); }
-.tagbar .fav-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px 0; }
-.tagbar .fav-tags .star { color: #b07a10; font-size: 13px; }
-.tagbar .fav-tags .chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); font-size: 12.5px; color: var(--ink); }
-.tagbar .fav-tags .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .tag-filter .fav-btn { min-width: 36px; min-height: 36px; color: #b07a10; font-size: 16px; }
 /* キーボードが出ているあいだのシート（src/ui/keyboard.ts の installSheetKeyboardFix が上へ動かし、高さを決める）。中でスクロールできるようにし、下の余白を詰める */
 .sheet.kb-open { overflow-y: auto; padding-bottom: 12px; }
+/* ---- 一覧の上部の整理（28章・案A の修正版） ---- */
+/* アプリ名の下：今週やった数（やらないことのタブではキャッチコピー） */
+.head .sub .week { font-variant-numeric: tabular-nums; }
+/* 1行目：時間の切り替え（つながったボタン）→ おまかせ → 右端に並び順のアイコン */
+.filters { gap: 6px; padding: 12px 14px 0; }
+.filters .size-seg { display: inline-flex; flex: none; padding: 3px; border-radius: 10px; background: var(--ground); }
+.filters .size-seg .chip { min-height: 30px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--mute); background: transparent; }
+.filters .size-seg .chip[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 700; border: 0; box-shadow: 0 1px 2px rgba(38, 42, 49, .14); }
+.filters .omakase-btn { flex: none; min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--ground); color: var(--ink); white-space: nowrap; }
+.filters .spacer { flex: 1; }
+.filters .sort { margin-left: 0; width: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 10px; background: var(--ground); color: var(--ink); }
+/* 2行目：「今日は休み」→ 区切り → ★お気に入りタグ（同じ形の丸いボタン。押したものは黒く塗る） */
+.dayrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px 0; }
+.dayrow .pill { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--ground); color: var(--ink); font-size: 12.5px; white-space: nowrap; }
+.dayrow .pill[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 600; }
+.dayrow .pill.offday:disabled { background: transparent; color: var(--mute); padding-left: 2px; cursor: default; }
+.dayrow .divider { width: 1px; height: 18px; background: var(--rule); margin: 0 2px; }
+.dayrow .fav-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dayrow .pill.fav::before { content: "★" / ""; color: #b07a10; font-size: 12px; }
+.dayrow .pill.fav[aria-pressed="true"]::before { color: #f0c96a; }
