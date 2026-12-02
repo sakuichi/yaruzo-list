@@ -5,6 +5,7 @@ import type { AppState } from '../domain/types';
 import { formatPhotoUsage } from '../domain/photos';
 import { ORIGINS, type Origin } from '../domain/trip';
 import { versionLabel } from '../domain/version';
+import { openPrivacy } from './privacyView';
 import { icons } from './icons';
 
 export interface SettingsHandlers {
@@ -100,6 +101,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       <p class="last" data-testid="settings-backup-last"></p>
       <button type="button" class="link-row" data-testid="settings-backup-import">バックアップから戻す</button>
     </div>
+    <div class="group privacy-link"><button type="button" class="link-row" data-testid="settings-privacy">プライバシーと注意事項<span class="chev">${icons.chevron()}</span></button></div>
     <p class="version" data-testid="settings-version"></p>`;
   // いま動いているアプリのバージョン（公開したものが反映されたか確かめる用。38章）
   (view.querySelector('[data-testid="settings-version"]') as HTMLElement).textContent = `バージョン ${versionLabel(__APP_BUILD__)}`;
@@ -124,7 +126,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
 
   const onKey = (e: KeyboardEvent) => {
     // 確認シートが上に出ているときは、そちらが先に閉じる
-    if (e.key === 'Escape' && !document.querySelector('[data-testid="delete-confirm"], [data-testid="backup-ready"], [data-testid="backup-confirm"], [data-testid="tag-manager"]')) close();
+    if (e.key === 'Escape' && !document.querySelector('[data-testid="delete-confirm"], [data-testid="backup-ready"], [data-testid="backup-confirm"], [data-testid="tag-manager"], [data-testid="privacy-view"]')) close();
   };
   function close() {
     behind.inert = false;
@@ -160,6 +162,7 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       handlers.install?.();
     }
     else if (t.closest('[data-testid="settings-tags"]')) handlers.openTagManager();
+    else if (t.closest('[data-testid="settings-privacy"]')) openPrivacy(view); // 文だけなので設定画面から直接開く（39章）
     else if (t.closest('[data-testid="settings-backup-export"]')) handlers.exportBackup(includeBox.checked);
     else if (t.closest('[data-testid="settings-backup-import"]')) handlers.importBackup();
     else if (t.closest('[data-testid="settings-delete"]')) openDeleteConfirm(state, view, () => {

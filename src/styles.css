@@ -484,6 +484,11 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .row.pressing:not(.dragging) { transform: scale(.985); filter: brightness(.96); }
 /* ---- タグの整理・お気に入りタグ（27章） ---- */
 .tag-manager { z-index: 16; }
+/* プライバシーと注意事項（39章）：設定画面の上に重ねる文だけの画面 */
+.privacy { z-index: 16; }
+.privacy .note { display: block; }
+.privacy .group ul { margin: 0; padding: 12px 14px 12px 32px; display: grid; gap: 8px; font-size: 14px; line-height: 1.7; }
+.settings .privacy-link { margin-top: 22px; }
 .tag-manager .note { display: block; }
 .tag-manager .tag-row { gap: 10px; }
 .tag-manager .tag-row .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
