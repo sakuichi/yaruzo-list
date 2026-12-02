@@ -177,6 +177,10 @@ if (app) {
   const list = createListView(app.querySelector('.main') as HTMLElement, {
     setPrefs: (patch) => store.dispatch({ type: 'setPrefs', patch }),
     openSheet: openComplete,
+    editItem: (item) => {
+      toast.hide();
+      openDetail(item);
+    },
     omakase: (candidates) => {
       toast.hide();
       const now = new Date();

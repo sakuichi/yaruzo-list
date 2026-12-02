@@ -453,3 +453,8 @@ body:has(.tutorial) .toast { z-index: 31; bottom: calc(16px + var(--safe-bottom)
 .sheet.omakase .primary { margin-bottom: 8px; }
 .sheet.omakase .edit-row { margin-bottom: 8px; }
 .sheet.omakase .quiet-row { width: 100%; min-height: 44px; font-size: 14px; color: var(--mute); }
+/* ---- 行の長押し（26章） ---- */
+/* 長押しで文字の選択・リンクのプレビュー・コピーのメニューを出さない（iPhone） */
+.row, .row a { -webkit-touch-callout: none; }
+/* 押し続けているあいだ、行が少し沈む */
+.row.pressing:not(.dragging) { transform: scale(.985); filter: brightness(.96); }

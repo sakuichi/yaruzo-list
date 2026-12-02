@@ -1,5 +1,6 @@
 // やらないことの一覧・行のシート・編集シート（要件 A-1〜A-8）。「やらないこと」のタブのときだけ、一覧の所に出す。
 // 色は使わず、墨色とアイコンで示す（要件 A-5）。数えるのは「やらなかった日」だけ（要件 A-6）。
+import { installLongPress } from './longPress';
 import { avoidDaysThisWeek, isAvoidedToday } from '../domain/avoids';
 import type { AppState, Avoid } from '../domain/types';
 import { icons } from './icons';
@@ -27,6 +28,14 @@ export function createAvoidView(root: HTMLElement, behind: HTMLElement, handlers
   let graduatedOpen = false;
 
   const find = (id: string | undefined) => current?.avoids.find((a) => a.id === id);
+
+  // 行の長押しで、シートを通さずに編集を開く（26章）。□の上でも開き、今日の印は変えない（決めごと D。印のタップは longPress.ts が打ち消す）
+  installLongPress(root, '[data-testid="avoid-row"]', (row) => {
+    const a = find(row.dataset.id);
+    if (!a) return;
+    handlers.onOpenSheet();
+    openAvoidEdit(a, behind, handlers);
+  });
 
   root.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

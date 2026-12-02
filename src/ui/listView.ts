@@ -2,6 +2,7 @@
 import { daysSince, logicalDay } from '../domain/day';
 import { isWeekend, todayKind, type DayKind } from '../domain/dayKind';
 import { omakaseCandidates } from '../domain/omakase';
+import { installLongPress } from './longPress';
 import { countThisWeek } from '../domain/history';
 import { isLinkableUrl } from '../domain/bulkParse';
 import { durationLabel, itemMinutes } from '../domain/duration';
@@ -20,6 +21,8 @@ export interface ListHandlers {
   swipeComplete(item: Item, kind: CompleteKind): void;
   /** 「おまかせ」（要件 L-10。25章）。候補は、今の一覧に出ていて今日に合う項目（一覧の並び順） */
   omakase(candidates: Item[]): void;
+  /** 行を長押し（26章）：完了シートを通さずに編集画面を開く */
+  editItem(item: Item): void;
 }
 
 const SECTION_TITLE: Record<Size, string> = { short: '5分あったらやること', long: '時間があったらやること' };
@@ -148,6 +151,18 @@ export function createListView(root: HTMLElement, handlers: ListHandlers) {
 
   // スワイプ：右へ＝完了、左へ＝またやる（Pointer Events。縦スクロールは touch-action: pan-y で妨げない）
   let drag: { row: HTMLElement; id: string; x: number; y: number; dx: number; active: boolean; pointerId: number } | null = null;
+
+  // 行の長押しで編集画面（26章）。🔗・タグの上でも開く（決めごと C）。指を離したあとのタップは longPress.ts が打ち消す。
+  // 長押しになったら、スワイプの見張りもやめる（残すと、そのあと指を動かしたときに項目が完了になる。レビューの指摘）
+  installLongPress(listEl, '[data-testid="item-row"]', (row) => {
+    if (drag) {
+      drag.row.classList.remove('dragging');
+      drag.row.style.transform = '';
+      drag = null;
+    }
+    const item = findItem(row.dataset.id);
+    if (item) handlers.editItem(item);
+  });
   listEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || drag) return; // 2本目の指は無視する
     const row = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="item-row"]');
