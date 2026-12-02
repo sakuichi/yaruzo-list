@@ -136,11 +136,36 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
   root.querySelector('[data-testid="entry-add"]')!.addEventListener('click', submit);
   // タイトル欄に URL 付きの文字を貼り付けたら、URL は URL 欄へ移し「＋詳細」を開く（要件 E-7）
   // iPhone でコピーした URL は text/plain に入っていないことがあるため、text/uri-list も読む
+  /** text/uri-list の最初の URL（# で始まるコメント行と空行は飛ばす） */
+  const firstUri = (list: string): string => list.split(/\r?\n/).find((l) => l.trim() !== '' && !l.startsWith('#')) ?? '';
   const pastedText = (dt: DataTransfer | null): string => {
     if (!dt) return '';
     const plain = dt.getData('text/plain') || dt.getData('text');
     if (plain) return plain;
-    return dt.getData('text/uri-list').split(/\r?\n/).find((l) => l.trim() !== '' && !l.startsWith('#')) ?? '';
+    return firstUri(dt.getData('text/uri-list'));
+  };
+  /**
+   * 📋 でクリップボードを読む。Safari の共有シートの「コピー」は URL を text/uri-list だけに入れるので（2026-12-02 の不具合）、
+   * read() が使えれば text/plain と text/uri-list の両方を見る。read() が無い・失敗した・文字が無いときは readText で読む
+   */
+  const readClipboard = async (): Promise<string> => {
+    if (typeof navigator.clipboard?.read === 'function') {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const type of ['text/plain', 'text/uri-list']) {
+          for (const item of items) {
+            if (!item.types.includes(type)) continue;
+            const raw = await (await item.getType(type)).text();
+            const text = type === 'text/uri-list' ? firstUri(raw) : raw;
+            if (text.trim() !== '') return text;
+          }
+        }
+      } catch {
+        // 許可されない・未対応：readText で読み直す
+      }
+    }
+    if (!navigator.clipboard?.readText) throw new Error('readText がない（https でない、または未対応）');
+    return navigator.clipboard.readText();
   };
   input.addEventListener('paste', (e) => {
     if (avoidMode()) return; // やらないことのタブでは、貼り付けた文字をそのまま入れる
@@ -174,8 +199,7 @@ export function createEntryForm(root: HTMLElement, handlers: EntryHandlers) {
     const failed = '貼り付けできませんでした。タイトル欄を長押しして「ペースト」を選んでください';
     let text: string;
     try {
-      if (!navigator.clipboard?.readText) throw new Error('readText がない（https でない、または未対応）');
-      text = await navigator.clipboard.readText();
+      text = await readClipboard();
     } catch {
       handlers.notify(failed);
       return;
