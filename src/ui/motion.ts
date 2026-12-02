@@ -47,6 +47,79 @@ export function collapseRow(row: HTMLElement): Promise<void> {
   });
 }
 
+/** 星の演出が光り終わるまでの目安（ms）。これを過ぎたら要素を必ず取り除く */
+export const SPARKLE_MS = 1000;
+/** 右スワイプで、行が抜けてから縮み始めるまで待つ時間（ms。星が出始めてから縮むように。37章） */
+export const SPARKLE_LEAD_MS = 160;
+const GOLD = '#f2b632';
+const GOLD_LIGHT = '#ffd76a';
+const STAR_SVG =
+  '<svg viewBox="0 0 24 24" width="100%" height="100%" focusable="false"><path fill="currentColor" d="M12 0c.9 6.6 4.5 10.6 12 12-7.5 1.4-11.1 5.4-12 12-.9-6.6-4.5-10.6-12-12C7.5 10.6 11.1 6.6 12 0z"/></svg>';
+
+function makeStar(kind: 'burst' | 'sparkle', x: number, y: number, size: number, color: string): HTMLElement {
+  const el = document.createElement('span');
+  el.className = 'fx-star';
+  el.dataset.fx = kind;
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = STAR_SVG;
+  el.style.left = `${x - size / 2}px`;
+  el.style.top = `${y - size / 2}px`;
+  el.style.width = el.style.height = `${size}px`;
+  el.style.color = color;
+  document.body.append(el);
+  return el;
+}
+
+/**
+ * 完了したときの星の演出（37章 案C）：from（後ろの印やチェック）から小さな星10個が弾けて飛び、
+ * 少し遅れて行のあたりに金色の星5個がキラキラ光る。飾りなので押せない・読み上げない。動きを減らす設定では呼ばない（main.ts が判断する）
+ */
+export function celebrate(row: HTMLElement, from: Element | null): void {
+  if (typeof document.body.animate !== 'function') return;
+  const wrap = (row.closest('.row-wrap') as HTMLElement | null) ?? row;
+  const area = wrap.getBoundingClientRect();
+  const o = (from ?? row).getBoundingClientRect();
+  const cx = o.left + o.width / 2;
+  const cy = o.top + o.height / 2;
+  const line = getComputedStyle(row).getPropertyValue('--c-line').trim() || GOLD;
+  const stars: HTMLElement[] = [];
+  // 弾ける星：中心から放射状に飛び、回りながら小さくなって消える
+  for (let k = 0; k < 10; k++) {
+    const el = makeStar('burst', cx, cy, 14, k % 3 === 1 ? line : GOLD);
+    stars.push(el);
+    const ang = (Math.PI * 2 * k) / 10 + Math.random() * 0.5;
+    const dist = 26 + Math.random() * 22;
+    const rot = Math.random() * 180 - 90;
+    el.animate(
+      [
+        { transform: 'translate(0, 0) scale(.6) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${Math.cos(ang) * dist * 0.75}px, ${Math.sin(ang) * dist * 0.75}px) scale(1.1) rotate(${rot * 0.7}deg)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist + 6}px) scale(.3) rotate(${rot}deg)`, opacity: 0 },
+      ],
+      { duration: 560, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' },
+    ).onfinish = () => el.remove();
+  }
+  // キラキラ：行のあたりに、ずれながら光っては消える
+  for (let k = 0; k < 5; k++) {
+    const size = 10 + Math.random() * 10;
+    const x = area.left + 12 + Math.random() * Math.max(0, area.width - 24);
+    const y = area.top + 4 + Math.random() * Math.max(0, area.height - 8);
+    const el = makeStar('sparkle', x, y, size, k % 4 === 0 ? GOLD_LIGHT : GOLD);
+    stars.push(el);
+    el.animate(
+      [
+        { transform: 'scale(0) rotate(-45deg)', opacity: 0 },
+        { transform: 'scale(1.15) rotate(0deg)', opacity: 1, offset: 0.4 },
+        { transform: 'scale(.9) rotate(20deg)', opacity: 0.9, offset: 0.6 },
+        { transform: 'scale(0) rotate(45deg)', opacity: 0 },
+      ],
+      { duration: 420, delay: 220 + k * 45 + Math.random() * 60, easing: 'ease-out', fill: 'both' },
+    ).onfinish = () => el.remove();
+  }
+  // 画面が隠れて動きが止まっても、星が残らないように
+  window.setTimeout(() => stars.forEach((el) => el.remove()), SPARKLE_MS);
+}
+
 /** 新しい位置に移った行を、一瞬だけにじませる */
 export function markArrived(row: HTMLElement | null): void {
   if (!row) return;

@@ -37,7 +37,7 @@ import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
 import { openOmakaseSheet } from './ui/omakaseSheet';
-import { collapseRow, markArrived, slideOut } from './ui/motion';
+import { SPARKLE_LEAD_MS, celebrate, collapseRow, markArrived, slideOut } from './ui/motion';
 import { openTagManager, type TagManagerView } from './ui/tagManager';
 import { MAX_FAVORITE_TAGS } from './domain/tags';
 import { saveImage } from './ui/shareSend';
@@ -191,13 +191,20 @@ if (app) {
       else after();
     };
     if (!animate) {
-      // スワイプ：行を指の向きのまま画面の外へ抜いてから（33章 案1）、単発は縮む・またやるは保存してにじむ
-      void slideOut(row, kind === 'once' ? 1 : -1).then(finish);
+      // スワイプ：後ろの印から星が弾け（37章 案C）、行を指の向きのまま画面の外へ抜いてから（33章 案1）、
+      // 単発は星が出始めるのを待って縮む・またやるは保存してにじむ
+      void slideOut(row, kind === 'once' ? 1 : -1).then(() => {
+        if (kind === 'once') window.setTimeout(finish, SPARKLE_LEAD_MS);
+        else finish();
+      });
+      // 星は保存の予約のあとに出す（演出で何かあっても保存は進むように）。位置は行の後ろの印から取る
+      celebrate(row, row.closest('.row-wrap')?.querySelector(kind === 'once' ? '.row-bg.once svg' : '.row-bg.repeat svg') ?? null);
       return;
     }
     // 完了シートから：チェックが付き、行が分野の色で満たされる様子を見せてから（要件 D-3。32章 案A）
     row.classList.add('completing');
     window.setTimeout(finish, 320);
+    celebrate(row, row.querySelector('.check')); // チェックから星が弾ける（37章 案C。保存の予約のあとに出す）
   };
 
   const tagSuggest = (area: Parameters<typeof suggestTags>[1], query: string, chosen: string[]) =>

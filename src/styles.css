@@ -72,6 +72,9 @@ body.dock-open .list { padding-bottom: max(calc(96px + var(--safe-bottom)), calc
 .row.swipe-out { transition: transform .18s cubic-bezier(.3,.6,.4,1); pointer-events: none; }
 .row-bg.pop svg { animation: bg-pop .32s cubic-bezier(.3,1.6,.5,1) both; }
 .row-bg.spin svg { animation: bg-spin .38s cubic-bezier(.3,.7,.3,1) both; }
+/* 完了したときの星（37章 案C）。飾りなので押せない。位置と動きは motion.ts の celebrate が付ける */
+.fx-star { position: fixed; z-index: 60; pointer-events: none; display: block; }
+.fx-star svg { display: block; }
 @keyframes bg-pop { from { transform: scale(.6); } 60% { transform: scale(1.35); } to { transform: scale(1); } }
 @keyframes bg-spin { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
 .check { width: 32px; height: 32px; margin: -6px -2px -6px -8px; display: grid; place-items: center; flex: none; }
