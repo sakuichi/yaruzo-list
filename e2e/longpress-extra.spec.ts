@@ -5,17 +5,21 @@ import { test, expect } from '@playwright/test';
 
 async function seed(page: import('@playwright/test').Page) {
   await page.goto('./');
-  await page.evaluate(() =>
+  await page.evaluate(() => {
+    // 今日（朝4時区切り）を開いた日に入れておき、あいさつの帯を出さない（帯が後から出て一覧がずれ、押す位置が帯に当たるのを防ぐ）
+    const d = new Date(Date.now() - 4 * 3600_000);
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     localStorage.setItem(
       'yaruzo-list:data',
       JSON.stringify({
         version: 1,
         items: [{ id: 'a', title: '記事を読む', tags: [], url: 'https://example.com/article', area: 'private', size: 'short', active: true, createdAt: '2026-11-01T01:00:00.000Z', when: 'any' }],
         logs: [],
+        visit: { days: [today] },
         prefs: { tutorialDone: true, checkHintDone: true },
       }),
-    ),
-  );
+    );
+  });
   await page.reload();
 }
 

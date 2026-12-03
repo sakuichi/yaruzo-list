@@ -18,6 +18,9 @@ async function seedAndReload(page: Page, opts: { area: 'all' | 'avoid'; items?: 
   await page.goto('./');
   await page.evaluate(
     ({ key, area, items, avoids }) => {
+      // 今日（朝4時区切り）を開いた日に入れておき、あいさつの帯を出さない（帯が後から出て一覧がずれ、押す位置が帯に当たるのを防ぐ）
+      const d = new Date(Date.now() - 4 * 3600_000);
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       localStorage.setItem(
         key,
         JSON.stringify({
@@ -33,6 +36,7 @@ async function seedAndReload(page: Page, opts: { area: 'all' | 'avoid'; items?: 
           })),
           logs: [],
           avoids,
+          visit: { days: [today] },
           prefs: { tutorialDone: true, checkHintDone: true, area, sizeFilter: 'all', sort: 'size', lastArea: 'private', lastSize: 'short', dockOpen: true },
         }),
       );
