@@ -36,3 +36,13 @@ export function setLogPhoto(logs: Log[], logId: string, photoId: string | undefi
 export function deleteLog(logs: Log[], logId: string): Log[] {
   return logs.filter((l) => l.id !== logId);
 }
+
+/**
+ * 項目のタイトルを直したとき、その項目の記録の名前（完了したときに控えた名前）もそろえる（43章 A1。打ち間違いの直しを振り返りにも出すため）。
+ * 前後の空白を取る。空白だけなら何も変えない。時間（size・minutes）は変えない（B1）
+ */
+export function renameLogs(logs: Log[], itemId: string, title: string): Log[] {
+  const t = title.trim();
+  if (t === '') return [...logs];
+  return logs.map((l) => (l.itemId === itemId ? { ...l, titleSnapshot: t } : l));
+}

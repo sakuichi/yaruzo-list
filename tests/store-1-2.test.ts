@@ -60,17 +60,21 @@ describe('store：編集（edit）', () => {
     expect(loadState(storage, NOW)).toEqual(before);
   });
 
-  it('#1 edit のあとは元に戻せない（canUndo() が false）', () => {
+  // 2026-12-03 ユーザー承認で書き換え：記録の名前もそろえる edit（43章）は取り消せるようになったため、記録の無い項目で確かめる。
+  // 記録のある項目の場合は tests/history-edit.test.ts で確かめる
+  it('#1 記録の無い項目の edit のあとは元に戻せない（canUndo() が false）', () => {
     const store = makeStore(new FakeStorage());
     store.dispatch({ type: 'add', title: 'A', area: 'work', size: 'short' });
-    const id = store.getState().items[0].id;
-    store.dispatch({ type: 'complete', itemId: id, kind: 'repeat' });
+    store.dispatch({ type: 'add', title: 'X', area: 'work', size: 'short' });
+    const id = store.getState().items.find((i) => i.title === 'A')!.id;
+    const other = store.getState().items.find((i) => i.title === 'X')!.id;
+    store.dispatch({ type: 'complete', itemId: other, kind: 'repeat' });
     expect(store.canUndo()).toBe(true);
 
     store.dispatch({ type: 'edit', itemId: id, patch: { title: 'B' } });
 
     expect(store.canUndo()).toBe(false);
-    expect(store.getState().items[0].title).toBe('B');
+    expect(store.getState().items.find((i) => i.id === id)!.title).toBe('B');
   });
 });
 

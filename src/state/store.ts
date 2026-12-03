@@ -4,7 +4,7 @@ import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restore
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
 import { DAYPARTS, isValidDaypartStarts } from '../domain/daypart';
-import { addLog, deleteLog, isLatestLog, setLogPhoto } from '../domain/logs';
+import { addLog, deleteLog, isLatestLog, renameLogs, setLogPhoto } from '../domain/logs';
 import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, setAvoidShare, toggleAvoidDay } from '../domain/avoids';
 import { logicalDay } from '../domain/day';
 import { daysFromLogs, recordVisit } from '../domain/visits';
@@ -471,7 +471,12 @@ export function createStore(
           const after = items.find((i) => i.id === action.itemId) as Item;
           // 新しく付けたタグだけを最近のタグにする（タイトルだけ直したときに、もとからのタグが「最近」にならないように）
           const newTags = after.tags.filter((t) => !before.tags.includes(t));
-          commit({ ...state, items, prefs: { ...state.prefs, recentTags: rememberTags(state.prefs.recentTags, newTags) } });
+          // タイトルを直したら、その項目の記録の名前もそろえる（43章 A1。一覧・振り返りのどちらから直しても）。記録の時間は変えない（B1）。
+          // 記録の名前が変わるときは、元の名前に戻せるように取り消しを持つ（ほかの直しは今までどおり持たない）
+          const renamed = state.logs.some((l) => l.itemId === action.itemId && l.titleSnapshot !== after.title);
+          if (renamed) undoSnapshot = clone(state);
+          const logs = renamed ? renameLogs(state.logs, action.itemId, after.title) : state.logs;
+          commit({ ...state, items, logs, prefs: { ...state.prefs, recentTags: rememberTags(state.prefs.recentTags, newTags) } });
           return;
         }
         case 'complete': {

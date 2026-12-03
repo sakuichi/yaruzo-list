@@ -212,10 +212,16 @@ if (app) {
   const tagSuggest = (area: Parameters<typeof suggestTags>[1], query: string, chosen: string[]) =>
     suggestTags(store.getState().items, area, query, chosen, store.getState().prefs.recentTags);
 
-  const openDetail = (item: Item) =>
-    openDetailView(item, app, {
+  /** いつもの編集画面。behind は後ろの画面（振り返りから開くときは振り返り。43章） */
+  const openDetail = (item: Item, behind: HTMLElement = app) =>
+    openDetailView(item, behind, {
       suggestTags: tagSuggest,
-      onSave: (patch) => store.dispatch({ type: 'edit', itemId: item.id, patch }),
+      onSave: (patch) => {
+        store.dispatch({ type: 'edit', itemId: item.id, patch });
+        // 記録の名前もそろえたときだけ、取り消せるように知らせる（43章）
+        const after = store.getState().items.find((i) => i.id === item.id);
+        if (store.canUndo() && after) toast.show(`記録の名前も「${after.title}」にそろえました`, () => store.undo());
+      },
       onDelete: () => {
         store.dispatch({ type: 'delete', itemId: item.id });
         toast.show(`「${item.title}」を削除しました`, () => store.undo());
@@ -582,6 +588,7 @@ if (app) {
         store.dispatch({ type: 'restore', itemId: item.id });
         toast.show(`「${item.title}」をリストに戻しました`, () => store.undo());
       },
+      editItem: (item) => openDetail(item, document.querySelector<HTMLElement>('[data-testid="history"]') ?? app),
       onOpenSheet: () => toast.hide(),
       attachPhoto: (log) => attachPhoto(log.id),
       openPhoto: (log) => void openPhoto(log),

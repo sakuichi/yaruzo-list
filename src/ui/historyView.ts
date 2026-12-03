@@ -19,6 +19,8 @@ export interface HistoryHandlers {
   deleteLogAndItem(log: Log, item: Item): void;
   /** もう一度やる（記録は残して一覧に戻す） */
   restore(item: Item): void;
+  /** 項目を編集する（いつもの編集画面を振り返りの上に開く。43章） */
+  editItem(item: Item): void;
   /** 記録のシートを開く直前（前のトーストを消すため） */
   onOpenSheet(): void;
   /** 「今日やったことをシェア」（要件 S-1。19章） */
@@ -147,8 +149,8 @@ export function openHistory(behind: HTMLElement, handlers: HistoryHandlers): His
   const body = view.querySelector('.body') as HTMLElement;
 
   const onKey = (e: KeyboardEvent) => {
-    // 記録のシート・シェアの確認画面・写真の大きい表示が上に出ているときは、そちらが先に閉じる
-    if (e.key === 'Escape' && !document.querySelector('[data-testid="log-sheet"], [data-testid="share-sheet"], [data-testid="photo-viewer"]')) close();
+    // 記録のシート・シェアの確認画面・写真の大きい表示・編集画面が上に出ているときは、そちらが先に閉じる
+    if (e.key === 'Escape' && !document.querySelector('[data-testid="log-sheet"], [data-testid="share-sheet"], [data-testid="photo-viewer"], [data-testid="detail-view"]')) close();
   };
   /** サムネイルの画像（写真のID → object URL）。描き直しのたびに読み直さないよう、開いているあいだ控える */
   const thumbs = new Map<string, Promise<string | null>>();
@@ -304,6 +306,8 @@ function openLogSheet(log: Log, c: LogChoices, behind: HTMLElement, handlers: Hi
         () => handlers.deleteLog(log),
       )
     : button('log-delete', 'この記録を消す', '項目はもう削除してあります', 'choice danger', () => handlers.deleteLog(log));
+  // 項目を編集する（43章）。リストに戻さずに直せる（記録と写真はそのまま）。項目を削除してあれば出さない
+  if (item) button('log-edit', '項目を編集する', 'タグ・メモ・URL などを直す', 'choice', () => handlers.editItem(item));
   // 写真を付ける・付け直す（要件 P-1 ②。20章の案B・案E：過去の記録にも付けられる）。押した処理の中で選択画面を開く
   button('log-photo', log.photoId ? '写真を付け直す' : '写真を付ける', log.photoId ? '今の写真と入れ替える' : 'この記録に写真を1枚添える', 'choice', () => handlers.attachPhoto(log));
   if (c.completedOnce && item) {
