@@ -32,6 +32,13 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      # E2E が落ちたときだけ、やり直しの記録（trace：画面と操作の流れ）を残す。中身はテスト用のデータだけ。7日で消える
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results
+          path: test-results/
+          retention-days: 7
       - if: ${{ !github.event.repository.private }}
         uses: actions/configure-pages@v6
       - if: ${{ !github.event.repository.private }}
