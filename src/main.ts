@@ -30,7 +30,7 @@ import { isAvoidedToday } from './domain/avoids';
 import { isValidDaypartStarts } from './domain/daypart';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
-import { stampArrived } from './domain/stamps';
+import { stampArrived, todayStamp } from './domain/stamps';
 import { stampSvg } from './ui/stampArt';
 import { firstScreen } from './domain/onboarding';
 import { MAX_THEMES } from './domain/themes';
@@ -601,6 +601,7 @@ if (app) {
           cardStats: {
             minutesByKey: todayMinutesByRow(s, now),
             streak: visitStats(s.visit.days, logicalDay(now, s.prefs.dayStartHour)).streak,
+            stamp: todayStamp(s.visit.days, logicalDay(now, s.prefs.dayStartHour)),
           },
           initialMode: s.prefs.shareMode,
           onDone: (result, finalRows, mode) => {

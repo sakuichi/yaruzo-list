@@ -1,6 +1,7 @@
 // 画像カードを描く（要件 S-6。21章の決めごと F）。canvas に描いて 1080×1350 の PNG にする。
 // 文字は端末の文字で描き、外部のフォントは読み込まない。色は今の配色（CSS の変数）を使い、分野は色の帯と文字の印の両方で示す（N-11）。
 import type { CardContent } from '../domain/shareCard';
+import { stampPaths } from './stampArt';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -74,6 +75,8 @@ function draw(content: CardContent): Blob {
   ctx.font = `400 40px ${FONT}`;
   ctx.fillText(content.date, PAD, PAD + 68 + 64);
 
+  if (content.stamp) drawStamp(ctx, content.stamp, CARD_W - PAD - 95, PAD + 82, 166);
+
   // やったことの行（左に分野の色の帯、薄い分野の色の背景、右に分野の文字）
   const rowH = 82;
   const gap = 12;
@@ -118,6 +121,45 @@ function draw(content: CardContent): Blob {
   ctx.fillText(fit(ctx, content.footer, inner), PAD, CARD_H - PAD);
 
   return toPng(canvas);
+}
+
+/**
+ * その日のスタンプを、はんこのように押す（42章 案1）：二重の丸い枠・絵柄・名前を、絵柄の色で少し傾けて描く。
+ * 中心 (cx, cy)・直径 size。やったことの行（PAD + 170 から）には重ならない
+ */
+function drawStamp(ctx: CanvasRenderingContext2D, stamp: NonNullable<CardContent['stamp']>, cx: number, cy: number, size: number): void {
+  const r = size / 2;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((-12 * Math.PI) / 180);
+  ctx.globalAlpha = 0.92; // インクが紙に乗ったように少しだけ透かす
+  ctx.strokeStyle = stamp.color;
+  ctx.fillStyle = stamp.color;
+  ctx.lineWidth = size * 0.035;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - ctx.lineWidth / 2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = size * 0.012;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - size * 0.075, 0, Math.PI * 2);
+  ctx.stroke();
+  // 絵柄（24×24 の線画を、枠の中の少し上に）
+  const art = size * 0.5;
+  const s = art / 24;
+  ctx.save();
+  ctx.translate(-art / 2, -art / 2 - size * 0.07);
+  ctx.scale(s, s);
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const d of stampPaths(stamp.id)) ctx.stroke(new Path2D(d));
+  ctx.restore();
+  // 名前（「花」など）
+  ctx.font = `700 ${Math.round(size * 0.15)}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(stamp.name, 0, size * 0.34);
+  ctx.restore();
 }
 
 /**

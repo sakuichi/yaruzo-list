@@ -2592,6 +2592,51 @@ flowchart TD
 </table>
 <p><b>要注意領域：なし</b>（見た目の動きだけ。保存の仕方は変えない）。</p>
 
+<h2 id="card-stamp">42. シェアの画像にその日のスタンプを押す（実装済み 2026-12-03。案1 右上にはんこ：二重の丸い枠・絵柄・名前を絵柄の色で少し傾けて押す）</h2>
+<p>「今日やったことをシェア」の画像カードに、その日のスタンプ（振り返りのカレンダーで今日に押されるのと同じ絵柄・同じ色）を描く。文章のシェアには付けない。スタンプがまだ1つも無いとき（ふつうは起きない。開いた日にスタンプが届くため）は描かない。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>置き方の案（モック画像あり）</h3>
+<table>
+<tr><th>案</th><th>置き方</th></tr>
+<tr><td>1. 右上にはんこ（おすすめ）</td><td>見出しの右に、丸い二重の枠の中に絵柄と名前（「花」など）を入れ、少し傾けて押す。やったことの行には重ならない大きさにする</td></tr>
+<tr><td>2. 右下に小さく</td><td>「今日 1時間35分・連続7日目」の右に、枠付きで小さく押す</td></tr>
+<tr><td>3. 右上に絵柄だけ</td><td>枠も名前も付けず、見出しの右に絵柄だけを置く</td></tr>
+</table>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Main["シェアを開く：今日のスタンプを求めて渡す&lt;br/&gt;src/main.ts"]
+  Stamps["今日のスタンプ（開いた日の通算 → 集めた絵柄 → 日付で1つ。カレンダーと同じ）&lt;br/&gt;src/domain/stamps.ts"]
+  Sheet["シェアの確認画面（cardStats に stamp を足す）&lt;br/&gt;src/ui/shareSheet.ts"]
+  Content["カードの中身に stamp {id, name, color} を足す&lt;br/&gt;src/domain/shareCard.ts"]
+  Art["絵柄の線を SVG と canvas の両方で使える形にする（stampPaths）&lt;br/&gt;src/ui/stampArt.ts"]
+  Card["カードを描く：決めた場所にスタンプを描く&lt;br/&gt;src/ui/shareCard.ts"]
+
+  Main -->|"visit.days + 今日"| Stamps
+  Stamps -->|"Stamp か null"| Main
+  Main -->|"cardStats {minutesByKey, streak, stamp}"| Sheet
+  Sheet -->|"rows + 今日 + 分 + 連続 + stamp"| Content
+  Content -->|"CardContent（stamp 付き）"| Card
+  Art -->|"絵柄の線（path の文字列）"| Card
+
+  classDef newbox stroke-width:3px
+  class Main,Stamps,Sheet,Content,Art,Card newbox
+</pre>
+</div>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>今日のスタンプ：開いた日と今日から、カレンダーの今日と同じ絵柄を返す。開いた日が無ければ null</td><td>高</td><td>単体（tests/card-stamp.test.ts）</td></tr>
+<tr><td>2</td><td>カードの中身：stamp を渡すと {id, name, color} が入り、渡さなければ入らない。ほかの中身は今までと同じ</td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>絵柄の線：12種類すべてに線があり、SVG（カレンダー・集めた絵柄）の見た目は今までと同じ</td><td>中</td><td>単体</td></tr>
+<tr><td>4</td><td>画像でシェアすると、カードのスタンプの場所に、その日の絵柄の色が描かれている（文字だけのシェアには関係しない）</td><td>高</td><td>E2E（e2e/card-stamp.spec.ts）</td></tr>
+<tr><td>5</td><td>振り返りのカレンダーの今日の絵柄と、カードの絵柄が同じ</td><td>中</td><td>E2E</td></tr>
+<tr><td>6</td><td>iPhone でシェアした画像を見て、スタンプが行や文字と重ならず、きれいに見える</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p><b>要注意領域：なし</b>（画像に描く中身が増えるだけ。外へ送るのは今までどおり利用者が選んだシェア先だけで、新しく送るものは無い）。</p>
+
 </main>
 </div>
 <!-- 図の描画用（このドキュメントの閲覧時のみ CDN から取得。アプリ本体には含めない） -->

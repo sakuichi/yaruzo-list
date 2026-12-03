@@ -1,5 +1,6 @@
 // スタンプの絵柄集め（要件 V-6。31章）。通算の開いた日数の節目で絵柄が増える。保存はせず、開いた日から毎回計算する。
 // 色は絵柄ごとに変える（はんこのインクのような落ち着いた色。どれも白地とのコントラスト比 4.5 以上）。絵柄の形でも見分けられる（N-11）
+import { visitStats } from './visits';
 
 export interface Stamp {
   id: string;
@@ -55,4 +56,10 @@ export function stampForDay(day: string, collected: Stamp[]): Stamp | null {
 export function stampArrived(prevTotal: number, nowTotal: number): Stamp | null {
   const arrived = STAMPS.filter((s) => s.at > prevTotal && s.at <= nowTotal);
   return arrived.length > 0 ? arrived[arrived.length - 1] : null;
+}
+
+/** 今日のスタンプ（振り返りのカレンダーで今日に押すものと同じ。シェアの画像カードに押す。42章）。今日がまだ開いた日に入っていなければ null（カレンダーも押さない） */
+export function todayStamp(visitDays: string[], today: string): Stamp | null {
+  if (!visitDays.includes(today)) return null;
+  return stampForDay(today, collectedStamps(visitStats(visitDays, today).total));
 }

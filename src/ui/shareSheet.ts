@@ -7,6 +7,7 @@
 import { photoNote, shareLine, shareText, SHARE_TAG, SHARE_URL, type ShareRow } from '../domain/shareText';
 import { cardContent, checkedMinutes, type CardContent } from '../domain/shareCard';
 import { drawShareCard } from './shareCard';
+import type { Stamp } from '../domain/stamps';
 import { sendCard, sendShare, type SendResult } from './shareSend';
 import type { ShareMode } from '../domain/types';
 
@@ -28,7 +29,8 @@ export interface ShareSheetHandlers {
   /** 最初に選んでおく形（前回シェアできたときの形） */
   initialMode: ShareMode;
   /** 画像カードに載せる数字。今日の記録の分（行ごと。✓の行だけを足す）と連続日数。開いたときの値 */
-  cardStats: { minutesByKey: Record<string, number>; streak: number };
+  /** stamp はその日のスタンプ（42章。カードの右上に押す） */
+  cardStats: { minutesByKey: Record<string, number>; streak: number; stamp?: Stamp | null };
   /** 写真のサムネイル・本体（IndexedDB から。無ければ undefined） */
   loadThumb(photoId: string): Promise<Blob | undefined>;
   loadFull(photoId: string): Promise<Blob | undefined>;
@@ -143,7 +145,7 @@ export function openShareSheet(behind: HTMLElement, initial: ShareRow[], today: 
     rendering = true;
     cardFile = null;
     showCardError('');
-    const content = cardContent(rows, today, checkedMinutes(rows, handlers.cardStats.minutesByKey), handlers.cardStats.streak);
+    const content = cardContent(rows, today, checkedMinutes(rows, handlers.cardStats.minutesByKey), handlers.cardStats.streak, handlers.cardStats.stamp);
     drawShareCard(content).then(
       (blob) => {
         if (id !== drawing || closed) return;

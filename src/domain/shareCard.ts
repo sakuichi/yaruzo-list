@@ -3,6 +3,7 @@ import { logicalDay } from './day';
 import { logMinutes } from './duration';
 import { shareLine, SHARE_URL, type ShareRow } from './shareText';
 import { formatTotal } from './trip';
+import type { Stamp } from './stamps';
 import type { AppState, Area } from './types';
 
 export interface CardLine {
@@ -21,6 +22,8 @@ export interface CardContent {
   /** 「今日 1時間5分・連続3日目」 */
   stats: string;
   footer: string;
+  /** その日のスタンプ（右上にはんこのように押す。42章）。無ければ押さない */
+  stamp?: { id: string; name: string; color: string };
 }
 
 /** カードに載せる行の上限（これを超えたら「ほか N件」） */
@@ -44,8 +47,8 @@ export function checkedMinutes(rows: ShareRow[], byKey: Record<string, number>):
   return rows.reduce((sum, r) => sum + (r.checked ? (byKey[r.key] ?? 0) : 0), 0);
 }
 
-/** ✓の付いた行・今日・今日の積み上げ（分）・連続日数から、カードの中身を作る */
-export function cardContent(rows: ShareRow[], today: string, todayMinutes: number, streak: number): CardContent {
+/** ✓の付いた行・今日・今日の積み上げ（分）・連続日数・その日のスタンプから、カードの中身を作る */
+export function cardContent(rows: ShareRow[], today: string, todayMinutes: number, streak: number, stamp?: Stamp | null): CardContent {
   const [y, m, d] = today.split('-').map(Number);
   const checked = rows.filter((r) => r.checked);
   const parts = [todayMinutes > 0 ? `今日 ${formatTotal(todayMinutes)}` : '', streak > 0 ? `連続${streak}日目` : ''].filter((s) => s !== '');
@@ -56,5 +59,6 @@ export function cardContent(rows: ShareRow[], today: string, todayMinutes: numbe
     more: Math.max(0, checked.length - CARD_MAX_LINES),
     stats: parts.join('・'),
     footer: `やるぞリスト　${SHARE_URL}`,
+    ...(stamp ? { stamp: { id: stamp.id, name: stamp.name, color: stamp.color } } : {}),
   };
 }
