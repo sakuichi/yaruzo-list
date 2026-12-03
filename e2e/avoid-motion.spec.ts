@@ -32,12 +32,17 @@ const AVOID_ROW = (page: Page, id: string): Locator => page.locator(`[data-testi
 const CHECK = (page: Page, id: string): Locator => AVOID_ROW(page, id).getByTestId('avoid-check');
 const WEEK = (page: Page, id: string): Locator => AVOID_ROW(page, id).getByTestId('avoid-week');
 
-/** やらないことを入れて、やらないことのタブで読み直す（e2e/avoids.spec.ts と同じ形の保存データ） */
+/**
+ * やらないことを入れて、やらないことのタブで読み直す（e2e/avoids.spec.ts と同じ形の保存データ）。
+ * 今日を「開いた日」に入れておき、あいさつの帯を出さない（帯が後から出ると一覧がずれ、押す位置が帯にかかるため。
+ * 2026-12-03 GitHub Actions の記録で確認。ユーザー承認済みの変更）
+ */
 async function seedAndReload(page: Page, now: Date, avoids: SavedAvoid[]): Promise<void> {
   await page.clock.setFixedTime(now);
   await page.goto('./');
+  const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10); // 日本時間の日付（どれも朝4時より後）
   await page.evaluate(
-    ({ key, avoids }) => {
+    ({ key, avoids, today }) => {
       localStorage.setItem(
         key,
         JSON.stringify({
@@ -45,11 +50,12 @@ async function seedAndReload(page: Page, now: Date, avoids: SavedAvoid[]): Promi
           items: [],
           logs: [],
           avoids,
+          visit: { days: [today] },
           prefs: { tutorialDone: true, checkHintDone: true, area: 'avoid', sizeFilter: 'all', sort: 'size', lastArea: 'private', lastSize: 'short', dockOpen: true },
         }),
       );
     },
-    { key: STORAGE_KEY, avoids },
+    { key: STORAGE_KEY, avoids, today },
   );
   await page.reload();
 }
@@ -215,7 +221,7 @@ test.describe('#4 動きを減らす設定（prefers-reduced-motion: reduce）�
 });
 
 test.describe('#5 素早く 付ける→外す→付ける と押しても、最後の状態が保存され、星が残らない', () => {
-  test('#5 四角を人の最速くらい（0.12秒おき）で3回押すと、印あり（aria-pressed=true・保存も今日の印あり）で、1.5秒後に .fx-star が0個', async ({ page }) => {
+  test('#5 四角を間を空けずに3回押すと、印あり（aria-pressed=true・保存も今日の印あり）で、1.5秒後に .fx-star が0個', async ({ page }) => {
     await seedAndReload(page, MONDAY, [NIDONE, KANSHOKU]);
     await expect(CHECK(page, 'v1')).toHaveAttribute('aria-pressed', 'false');
     const box = await CHECK(page, 'v1').boundingBox();
@@ -223,13 +229,9 @@ test.describe('#5 素早く 付ける→外す→付ける と押しても、最
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
-    // 動いている途中（印の動きは約0.6秒）でも待たずに押す（locator.click は動きが止まるのを待つので、位置を決めて続けて押す）。
-    // 間は人の指の最速くらいの 0.12秒。間を空けないと、Linux の WebKit（iPhone 相当）が数ミリ秒差の2回を1回にまとめてしまい、
-    // アプリに届かない（2026-12-03 GitHub Actions の記録で確認。ユーザー承認済みの変更）
+    // 動いている途中でも待たずに押す（locator.click は動きが止まるのを待つので、位置を決めて続けて押す）
     await page.mouse.click(x, y);
-    await page.waitForTimeout(120);
     await page.mouse.click(x, y);
-    await page.waitForTimeout(120);
     await page.mouse.click(x, y);
 
     await expect(CHECK(page, 'v1')).toHaveAttribute('aria-pressed', 'true');
