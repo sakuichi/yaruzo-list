@@ -1,5 +1,6 @@
-// 編集画面（要件 E-8・E-9・E-14・E-15・W-1）。完了シートの「編集する」から開く。削除もここに置く。
+// 編集画面（要件 E-8・E-9・E-14・E-15・W-1、時間帯は40章）。完了シートの「編集する」から開く。削除もここに置く。
 import { isLinkableUrl } from '../domain/bulkParse';
+import type { Daypart } from '../domain/daypart';
 import { MINUTE_CHOICES, durationLabel, itemMinutes } from '../domain/duration';
 import type { ItemPatch } from '../domain/items';
 import type { Area, Item, Size } from '../domain/types';
@@ -17,6 +18,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   let size: Size = item.size;
   let area: Area = item.area;
   let when: Item['when'] = item.when;
+  let daypart: 'any' | Daypart = item.daypart ?? 'any';
   /** 時間ありの所要時間。5分の項目を時間ありにしたときは60分から */
   const initialMinutes = itemMinutes({ size: 'long', minutes: item.minutes });
   let minutes = initialMinutes;
@@ -45,6 +47,11 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
       <button type="button" data-testid="detail-when-any" data-when="any">いつでも</button>
       <button type="button" data-testid="detail-when-weekday" data-when="weekday">平日</button>
       <button type="button" data-testid="detail-when-holiday" data-when="holiday">休日</button></div></div>
+    <div class="field"><span>時間帯</span><div class="seg daypart" role="group" aria-label="時間帯">
+      <button type="button" data-testid="detail-daypart-any" data-daypart="any">いつでも</button>
+      <button type="button" data-testid="detail-daypart-morning" data-daypart="morning">朝</button>
+      <button type="button" data-testid="detail-daypart-noon" data-daypart="noon">昼</button>
+      <button type="button" data-testid="detail-daypart-night" data-daypart="night">夜</button></div></div>
     <div class="field"><span>タグ</span><div class="tags-slot"></div></div>
     <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
     <div class="field memo-field">
@@ -88,6 +95,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     sheet.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
     sheet.querySelectorAll<HTMLButtonElement>('button[data-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
     sheet.querySelectorAll<HTMLButtonElement>('button[data-when]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
+    sheet.querySelectorAll<HTMLButtonElement>('button[data-daypart]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.daypart === daypart)));
     sheet.querySelectorAll<HTMLButtonElement>('button[data-minutes]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === minutes)));
     minutesField.hidden = size !== 'long';
     save.disabled = title.value.trim() === '';
@@ -123,6 +131,12 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
       paint();
     }),
   );
+  sheet.querySelectorAll<HTMLButtonElement>('button[data-daypart]').forEach((b) =>
+    b.addEventListener('click', () => {
+      daypart = b.dataset.daypart as 'any' | Daypart;
+      paint();
+    }),
+  );
   title.addEventListener('input', paint);
   url.addEventListener('input', paint);
 
@@ -136,6 +150,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     (size === 'long' && minutes !== initialMinutes) ||
     area !== item.area ||
     when !== item.when ||
+    daypart !== (item.daypart ?? 'any') ||
     tagEditor.getTags().join('\n') !== item.tags.join('\n');
   /** 保存する所要時間。分数を持たない時間ありの項目で 60分のまま触らなかったときは、持たないまま（60分扱い）にする */
   const savedMinutes = (): number | undefined =>
@@ -155,7 +170,7 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   save.addEventListener('click', () => {
     if (save.disabled) return;
     close();
-    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when, memo: memo.value, share: share.checked });
+    handlers.onSave({ title: title.value, size, area, tags: tagEditor.getTags(), url: url.value, minutes: savedMinutes(), when, daypart, memo: memo.value, share: share.checked });
   });
   sheet.querySelector('[data-testid="detail-delete"]')!.addEventListener('click', () => {
     close();

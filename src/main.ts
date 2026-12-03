@@ -26,6 +26,7 @@ import { createAvoidView } from './ui/avoidView';
 import { createBanner } from './ui/banner';
 import { installKeyboardFix, installSheetKeyboardFix } from './ui/keyboard';
 import { logicalDay } from './domain/day';
+import { isValidDaypartStarts } from './domain/daypart';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
 import { stampArrived } from './domain/stamps';
@@ -520,6 +521,10 @@ if (app) {
       setPalette: (palette) => store.dispatch({ type: 'setPrefs', patch: { palette } }),
       setDayStart: (dayStartHour) => store.dispatch({ type: 'setPrefs', patch: { dayStartHour } }),
       setWeekStart: (weekStart) => store.dispatch({ type: 'setPrefs', patch: { weekStart } }),
+      // 順の崩れた区切りは保存しない（画面では選べないが念のため。40-2章）
+      setDaypartStarts: (daypartStarts) => {
+        if (daypartStarts === undefined || isValidDaypartStarts(daypartStarts)) store.dispatch({ type: 'setPrefs', patch: { daypartStarts } });
+      },
       setOrigin: (origin) => store.dispatch({ type: 'setPrefs', patch: { origin } }),
       openInstallGuide: () => showInstallGuide(),
       openTutorial: startTutorial,

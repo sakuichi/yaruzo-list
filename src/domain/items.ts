@@ -1,4 +1,5 @@
 // 項目の追加・編集・完了・削除。どれも純粋関数で、受け取った配列は変更せず新しい配列を返す。
+import { DAYPARTS, type Daypart } from './daypart';
 import { isValidMinutes } from './duration';
 import { normalizeTags } from './tags';
 import type { Area, CompleteKind, Item, Log, Size } from './types';
@@ -15,6 +16,8 @@ export interface ItemPatch {
   memo?: string;
   /** いつやるか（要件 W-1） */
   when?: Item['when'];
+  /** 時間帯（40章）。'any' なら欄を消す。undefined・変な値なら変えない */
+  daypart?: 'any' | Daypart;
   /** シェアに出すか（要件 S-8）。false なら noShare を付け、true なら外す。undefined なら変えない */
   share?: boolean;
 }
@@ -53,6 +56,8 @@ export function editItem(items: Item[], itemId: string, patch: ItemPatch): Item[
     if (patch.size !== undefined) next.size = patch.size;
     if (patch.area !== undefined) next.area = patch.area;
     if (patch.when === 'any' || patch.when === 'weekday' || patch.when === 'holiday') next.when = patch.when;
+    if (patch.daypart === 'any') delete next.daypart;
+    else if ((DAYPARTS as readonly unknown[]).includes(patch.daypart)) next.daypart = patch.daypart as Daypart;
     if (patch.tags !== undefined) next.tags = normalizeTags(patch.tags);
     if (patch.share === false) next.noShare = true;
     else if (patch.share === true) delete next.noShare;

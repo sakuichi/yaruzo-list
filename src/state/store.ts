@@ -3,6 +3,7 @@
 import { addItem, completeItem, deleteItem, editItem, recomputeLastDone, restoreItem, type ItemPatch } from '../domain/items';
 import { DEFAULT_DAY_START_HOUR } from '../domain/day';
 import { isValidMinutes } from '../domain/duration';
+import { DAYPARTS, isValidDaypartStarts } from '../domain/daypart';
 import { addLog, deleteLog, isLatestLog, setLogPhoto } from '../domain/logs';
 import { addAvoid, deleteAvoid, editAvoid, graduateAvoid, restoreAvoid, setAvoidShare, toggleAvoidDay } from '../domain/avoids';
 import { logicalDay } from '../domain/day';
@@ -157,6 +158,10 @@ function sanitizePrefs(v: unknown, items: Item[]): Prefs {
     weekStart: p.weekStart === 0 || p.weekStart === 1 ? p.weekStart : d.weekStart,
     themeBarCollapsed: typeof p.themeBarCollapsed === 'boolean' ? p.themeBarCollapsed : d.themeBarCollapsed,
     offDay: isStr(p.offDay) && /^\d{4}-\d{2}-\d{2}$/.test(p.offDay) ? p.offDay : undefined,
+    // 時間帯の区切りは、使える値のときだけ3つの時刻を残す（変な値は欄ごと捨てて初期値。40-2章）
+    ...(isValidDaypartStarts(p.daypartStarts)
+      ? { daypartStarts: { morning: p.daypartStarts.morning, noon: p.daypartStarts.noon, night: p.daypartStarts.night } }
+      : {}),
     recentTags: sanitizeRecentTags(p.recentTags, items),
     // この機能より前から使っている人（欄が無い）には、今さらチュートリアルや吹き出しを出さない（2026-12-01 の設計）
     tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : true,
@@ -289,6 +294,13 @@ function dropBadNoShare(item: Item): Item {
   return rest as Item;
 }
 
+/** 時間帯は朝・昼・夜のときだけ残す。変な値は欄だけを取り除いて読む（そのせいで項目を失わないため。40章） */
+function dropBadDaypart(item: Item): Item {
+  if (!('daypart' in item) || isOneOf(item.daypart, DAYPARTS)) return item;
+  const { daypart: _drop, ...rest } = item;
+  return rest as Item;
+}
+
 /** 畳んだグループ。short・long を1つずつ確かめ、boolean でなければ開いている（false）にする */
 function sanitizeCollapsed(v: unknown): Prefs['collapsed'] {
   const c = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
@@ -314,7 +326,7 @@ export function parseStateValue(v: unknown): AppState | null {
   const s = v as Record<string, unknown>;
   if (s.version !== 1 || !Array.isArray(s.items) || !Array.isArray(s.logs)) return null;
   if (!s.items.every(isItem) || !s.logs.every(isLog)) return null;
-  const items = s.items.map(dropBadMinutes).map(dropBadMemo).map(dropBadNoShare);
+  const items = s.items.map(dropBadMinutes).map(dropBadMemo).map(dropBadNoShare).map(dropBadDaypart);
   const logs = s.logs.map(dropBadMinutes).map(dropBadPhotoId);
   const prefs = sanitizePrefs(s.prefs, items);
   return {

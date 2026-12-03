@@ -1,12 +1,13 @@
 // 一覧・分野タブ・時間フィルタ・並び順・スワイプ（要件 L-1〜L-8、D-5、N-10、N-11）。平日・休日（要件 W-2〜W-4）。
 import { daysSince, logicalDay } from '../domain/day';
 import { isWeekend, todayKind, type DayKind } from '../domain/dayKind';
+import { currentDaypart, type Daypart } from '../domain/daypart';
 import { omakaseCandidates } from '../domain/omakase';
 import { installLongPress } from './longPress';
 import { countThisWeek, countToday } from '../domain/history';
 import { isLinkableUrl } from '../domain/bulkParse';
 import { durationLabel, itemMinutes } from '../domain/duration';
-import { queryItems } from '../domain/listQuery';
+import { queryItems, type Section } from '../domain/listQuery';
 import type { AppState, CompleteKind, Item, Prefs, Size } from '../domain/types';
 import { icons } from './icons';
 
@@ -31,6 +32,7 @@ const SECTION_TITLE: Record<Size, string> = { short: '5分あったらやるこ�
 /** 今日に合わない項目の見出し（今日が平日なら休日の項目が、休日なら平日の項目が入る） */
 const LATER_TITLE: Record<DayKind, string> = { weekday: '休日にやること', holiday: '平日にやること' };
 const WHEN_LABEL: Record<Item['when'], string> = { any: '', weekday: '平日', holiday: '休日' };
+const DAYPART_LABEL: Record<Daypart, string> = { morning: '朝', noon: '昼', night: '夜' };
 
 /** 利用者が入力した文字を HTML に埋め込むときは必ずこれを通す */
 function esc(s: string): string {
@@ -60,7 +62,7 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
   let suppressClickUntil = 0;
   /** 一覧のタグをタップしたときの絞り込み。記録しない（再読み込みで解除。要件 L-6） */
   let tagFilter: string | undefined;
-  /** 今日に合わない項目の見出しを開いた区分（'short' | 'long' | 'all'）。記録しない（読み直すと畳む。要件 W-3） */
+  /** 畳んだ項目の見出しを開いたもの（'later-short'・'othertime-long' のように「種類-区分」）。記録しない（読み直すと畳む。要件 W-3・40章） */
   const openLater = new Set<string>();
 
   // テーマの1行（src/ui/themeBar.ts）はタブの上の theme-slot に入る
@@ -113,7 +115,7 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
       const p = current.prefs;
       if (p.area === 'avoid') return;
       const today = todayKind(lastNow, p.dayStartHour, p.offDay);
-      handlers.omakase(omakaseCandidates(current.items, { ...p, area: p.area, tag: tagFilter, today }));
+      handlers.omakase(omakaseCandidates(current.items, { ...p, area: p.area, tag: tagFilter, today, daypart: currentDaypart(lastNow, p.daypartStarts) }));
     }
   });
 
@@ -280,6 +282,8 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
     }
     // 「平日」「休日」の小さなラベル。「いつでも」は出さない（要件 W-4）
     if (item.when !== 'any') meta.push(`<span class="when" data-testid="item-when">${WHEN_LABEL[item.when]}</span>`);
+    // 「朝」「昼」「夜」の小さなラベル。いつでもは出さない（40章）
+    if (item.daypart) meta.push(`<span class="when" data-testid="item-daypart">${DAYPART_LABEL[item.daypart]}</span>`);
     // メモがあることだけを小さな印で示す（中身は出さない。要件 E-15）
     if (item.memo) meta.push(`<span class="memo-mark" data-testid="item-memo" role="img" aria-label="メモあり">${icons.memo()}</span>`);
     if (item.lastCompleteKind === 'repeat' && item.lastDoneAt) meta.push(`<span>またやる</span><span>${lastDoneLabel(item.lastDoneAt, now, dayStartHour)}</span>`);
@@ -301,17 +305,21 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
     const p = state.prefs;
     if (p.area === 'avoid') return; // やらないことは avoidView が描く
     const today = todayKind(now, p.dayStartHour, p.offDay);
-    const sections = queryItems(state.items, { ...p, area: p.area, tag: tagFilter, today });
-    const total = sections.reduce((n, s) => n + s.items.length + s.later.length, 0);
+    const sections = queryItems(state.items, { ...p, area: p.area, tag: tagFilter, today, daypart: currentDaypart(now, p.daypartStarts) });
+    const total = sections.reduce((n, s) => n + s.items.length + s.later.length + s.otherTime.length, 0);
     const rows = (list: Item[]) => list.map((i) => rowHtml(i, showArea, now, p.dayStartHour)).join('');
     /** 区分のいちばん下に、今日に合わない項目を畳んで出す（要件 W-3） */
-    const laterHtml = (key: string, list: Item[]) => {
+    const foldHtml = (kind: 'later' | 'othertime', key: string, title: string, list: Item[]) => {
       if (list.length === 0) return '';
-      const open = openLater.has(key);
-      return `<div class="later"><button type="button" class="later-toggle" data-testid="later-toggle-${key}" data-later="${key}" aria-expanded="${open}" aria-controls="later-${key}">${
+      const id = `${kind}-${key}`; // 開いているかの控え（openLater）と、畳む中身の id
+      const open = openLater.has(id);
+      return `<div class="later"><button type="button" class="later-toggle" data-testid="${kind}-toggle-${key}" data-later="${id}" aria-expanded="${open}" aria-controls="${id}">${
         open ? icons.down(14) : icons.chevron(14)
-      }<span>${LATER_TITLE[today]}（${list.length}）</span></button><div id="later-${key}" class="later-rows"${open ? '' : ' hidden'}>${open ? rows(list) : ''}</div></div>`;
+      }<span>${title}（${list.length}）</span></button><div id="${id}" class="later-rows"${open ? '' : ' hidden'}>${open ? rows(list) : ''}</div></div>`;
     };
+    /** 今日に合わない項目、その下に時間帯だけ合わない項目（40章） */
+    const laterHtml = (key: string, s: Section) =>
+      foldHtml('later', key, LATER_TITLE[today], s.later) + foldHtml('othertime', key, 'ほかの時間帯にやること', s.otherTime);
     const showArea = p.area === 'all';
     let html = '';
     if (total === 0) {
@@ -320,16 +328,16 @@ export function createListView(root: HTMLElement, handlers: ListHandlers, header
         : `<p class="empty">まずは1つ、5分でできることを書いてみよう</p>`;
     }
     for (const s of sections) {
-      if (s.items.length + s.later.length === 0) continue; // 空の区分は見出しも出さない
+      if (s.items.length + s.later.length + s.otherTime.length === 0) continue; // 空の区分は見出しも出さない
       if (!s.size) {
-        html += `<section data-testid="section-all"><h2 class="section-head"><span>登録の新しい順</span><span>${s.items.length}</span></h2>${rows(s.items)}${laterHtml('all', s.later)}</section>`;
+        html += `<section data-testid="section-all"><h2 class="section-head"><span>登録の新しい順</span><span>${s.items.length}</span></h2>${rows(s.items)}${laterHtml('all', s)}</section>`;
         continue;
       }
       // 時間順のグループは、見出しを押すと畳む／開く（要件 L-13）。畳んだら見出しと件数だけ出す
       const open = !p.collapsed[s.size];
       const rowsId = `rows-${s.size}`;
       html += `<section data-testid="section-${s.size}"><h2 class="section-head foldable"><button type="button" class="fold" data-testid="section-toggle-${s.size}" data-fold="${s.size}" aria-expanded="${open}" aria-controls="${rowsId}"><span class="fold-title">${SECTION_TITLE[s.size]}</span><span class="fold-end"><span>${s.items.length}</span>${open ? icons.down(14) : icons.chevron(14)}</span></button></h2><div id="${rowsId}" class="rows"${open ? '' : ' hidden'}>${
-        open ? rows(s.items) + laterHtml(s.size, s.later) : ''
+        open ? rows(s.items) + laterHtml(s.size, s) : ''
       }</div></section>`;
     }
     html += `<p class="local-note">${icons.lock()}データはこの端末の中だけに保存され、外部には送信されません</p>`;

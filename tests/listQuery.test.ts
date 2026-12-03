@@ -90,7 +90,7 @@ describe('queryItems：並び順', () => {
     const onlyLong = items.filter((i) => i.size === 'long');
     const result = queryItems(onlyLong, { area: 'all', sizeFilter: 'all', sort: 'size' });
     expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({ size: 'short', items: [], later: [] });
+    expect(result[0]).toEqual({ size: 'short', items: [], later: [], otherTime: [] });
     expect(result[1].size).toBe('long');
     expect(result[1].items.map((i) => i.id)).toEqual(['l3', 'l1', 'l2']);
   });

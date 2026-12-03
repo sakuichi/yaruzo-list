@@ -1,5 +1,6 @@
 // 設定画面（要件 7章・L-12・N-9・N-10）。右上の⚙から全画面で開く。
 import type { WeekStart } from '../domain/day';
+import { DEFAULT_DAYPART_STARTS, type DaypartStarts } from '../domain/daypart';
 import { PALETTES, type PaletteId } from '../domain/palettes';
 import type { AppState } from '../domain/types';
 import { formatPhotoUsage } from '../domain/photos';
@@ -13,6 +14,8 @@ export interface SettingsHandlers {
   /** 1日の始まり（0〜12時） */
   setDayStart(hour: number): void;
   setWeekStart(weekStart: WeekStart): void;
+  /** 時間帯の区切り（40-2章）。初期値に戻したときは undefined */
+  setDaypartStarts(starts: DaypartStarts | undefined): void;
   /** 積み上げの出発地（30章） */
   setOrigin(origin: Origin): void;
   openInstallGuide(): void;
@@ -64,6 +67,19 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
     </button>`,
   ).join('');
   const hours = Array.from({ length: 13 }, (_, h) => `<option value="${h}"${h === state.prefs.dayStartHour ? ' selected' : ''}>${h}時</option>`).join('');
+  const starts = state.prefs.daypartStarts ?? DEFAULT_DAYPART_STARTS;
+  const DAYPART_ROWS = [
+    ['morning', '朝の始まり'],
+    ['noon', '昼の始まり'],
+    ['night', '夜の始まり'],
+  ] as const;
+  const daypartRows = DAYPART_ROWS.map(
+    ([key, label]) =>
+      `<label class="set-row"><span class="txt"><b>${label}</b></span><select data-testid="settings-daypart-${key}" data-daypart="${key}">${Array.from(
+        { length: 24 },
+        (_, h) => `<option value="${h}"${h === starts[key] ? ' selected' : ''}>${h}時</option>`,
+      ).join('')}</select></label>`,
+  ).join('');
   const weeks = ([[1, 'mon', '月曜'], [0, 'sun', '日曜']] as const)
     .map(([w, id, label]) => `<button type="button" role="radio" data-testid="settings-week-${id}" data-week="${w}" aria-checked="${w === state.prefs.weekStart}">${label}</button>`)
     .join('');
@@ -80,6 +96,8 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
       <label class="set-row"><span class="txt"><b>1日の始まり</b><small>この時刻より前は、前の日として数えます</small></span><select data-testid="settings-day-start">${hours}</select></label>
       <div class="set-row"><span class="txt" id="week-start-label"><b>週の始まり</b><small>「今週やった」の数え始め</small></span><span class="seg" role="radiogroup" aria-labelledby="week-start-label">${weeks}</span></div>
     </div>
+    <h3>時間帯の区切り</h3>
+    <div class="group"><p>項目に付けた朝・昼・夜を、どの時刻から数えるか。夜は翌日の朝の始まりまで続きます</p>${daypartRows}</div>
     <h3>振り返り</h3>
     <div class="group">
       <label class="set-row"><span class="txt"><b>積み上げの出発地</b><small>振り返りの「新幹線なら、◯◯から…」の出発地</small></span><select data-testid="settings-origin">${ORIGINS.map(
@@ -176,6 +194,31 @@ export function openSettings(state: AppState, behind: HTMLElement, handlers: Set
   view.querySelector<HTMLSelectElement>('[data-testid="settings-day-start"]')!.addEventListener('change', (e) =>
     handlers.setDayStart(Number((e.target as HTMLSelectElement).value)),
   );
+  // 時間帯の区切り：朝 < 昼 < 夜 の順を崩す時刻は選べなくする（40-2章）
+  const daypartSelects = [...view.querySelectorAll<HTMLSelectElement>('select[data-daypart]')];
+  const readStarts = (): DaypartStarts => {
+    const v = (key: keyof DaypartStarts) => Number(daypartSelects.find((s) => s.dataset.daypart === key)!.value);
+    return { morning: v('morning'), noon: v('noon'), night: v('night') };
+  };
+  const paintDaypart = () => {
+    const s = readStarts();
+    for (const sel of daypartSelects) {
+      for (const o of sel.options) {
+        const h = Number(o.value);
+        const key = sel.dataset.daypart;
+        o.disabled = key === 'morning' ? h >= s.noon : key === 'noon' ? h <= s.morning || h >= s.night : h <= s.noon;
+      }
+    }
+  };
+  paintDaypart();
+  for (const sel of daypartSelects) {
+    sel.addEventListener('change', () => {
+      paintDaypart();
+      const s = readStarts();
+      const isDefault = s.morning === DEFAULT_DAYPART_STARTS.morning && s.noon === DEFAULT_DAYPART_STARTS.noon && s.night === DEFAULT_DAYPART_STARTS.night;
+      handlers.setDaypartStarts(isDefault ? undefined : s);
+    });
+  }
   document.addEventListener('keydown', onKey);
   document.body.append(view);
   (view.querySelector('[data-testid="settings-close"]') as HTMLButtonElement).focus();

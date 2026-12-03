@@ -96,6 +96,8 @@
 <tr><td class="id">W-3</td><td>今日に合わない項目は隠さない。各区分の一番下に「休日にやること（3）」のように畳んで表示し、タップで開く</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td class="id">W-4</td><td>一覧では「平日」「休日」の小さなラベルを付ける（「いつでも」は表示しない）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr class="later"><td class="id">W-5</td><td>曜日ごとの指定（月・水・金など）</td><td class="st"><span class="b later">後回し</span></td></tr>
+<tr><td class="id">W-6</td><td>項目に「時間帯」：いつでも（初期値）／朝／昼／夜から1つ。詳細画面で後から設定する（登録時・まとめて登録では聞かない）。区切りは朝・昼・夜の始まりの時刻で決め、初期値は 朝4時・昼11時・夜17時（夜は翌日の朝の始まりまで）。1日の始まりとは関係ない。設定画面の「時間帯の区切り」で0〜23時から変えられる（朝＜昼＜夜の順を崩す時刻は選べない）。平日／休日と組み合わせられる（2026-12-03 のユーザーの依頼。構成図40章）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td class="id">W-7</td><td>今の時間帯に合わない項目は隠さない。各区分の「休日にやること」の下に「ほかの時間帯にやること（2）」と畳んで表示し、タップで開く。平日／休日が合わない項目は「休日にやること」側に入れる。一覧では「朝」「昼」「夜」の小さなラベルを付け、おまかせの候補からは外す。並びは次に描き直したとき（開き直す・タブに戻る・操作したとき）に変わる</td><td class="st"><span class="b ok">確定</span></td></tr>
 </table>
 
 <h3>2.3 登録・編集・削除</h3>
@@ -283,6 +285,7 @@
 <tr><th>内容</th><th>状態</th></tr>
 <tr><td>配色（L-12）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>1日の始まり（0時〜12時。初期値 朝4時）・週の始まり（月曜／日曜。初期値 月曜）（N-9）</td><td class="st"><span class="b ok">確定</span></td></tr>
+<tr><td>時間帯の区切り：朝・昼・夜の始まり（0〜23時。初期値 4時・11時・17時。朝＜昼＜夜）（W-6）</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>チュートリアルの再表示</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>ホーム画面追加ガイドの再表示</td><td class="st"><span class="b ok">確定</span></td></tr>
 <tr><td>このアプリのデータをすべて削除（<code>yaruzo-list:</code> のキーだけ消す）</td><td class="st"><span class="b ok">確定</span></td></tr>

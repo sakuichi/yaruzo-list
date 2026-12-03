@@ -3,6 +3,7 @@
 // ただし項目を足すだけのときは version を変えず、読み込み時に足りない所を初期値で補う（store.ts の sanitize）。
 
 import type { WeekStart } from './day';
+import type { Daypart, DaypartStarts } from './daypart';
 import type { PaletteId } from './palettes';
 import type { Origin } from './trip';
 
@@ -32,6 +33,8 @@ export interface Item {
   lastDoneAt?: string;
   lastCompleteKind?: CompleteKind;
   when: 'any' | 'weekday' | 'holiday';
+  /** 時間帯（40章）。無ければいつでも */
+  daypart?: Daypart;
 }
 
 /** テーマ（要件 T-1。分野ごとに3つまで。順番は配列の並び） */
@@ -109,6 +112,8 @@ export interface Prefs {
   themeBarCollapsed: boolean;
   /** 「今日は休み」にした日（要件 W-2。区切りの時刻で分けた日付 'YYYY-MM-DD'）。その日だけ休日の並びになる */
   offDay?: string;
+  /** 時間帯の区切り（朝・昼・夜の始まり。40-2章）。初期値（4・11・17時）のままなら持たない */
+  daypartStarts?: DaypartStarts;
   /** 最近使ったプリセット外のタグ（新しい順・3つまで。タグの候補の先頭に出す）。古いデータに無いときは項目から作る */
   recentTags: string[];
   /** チュートリアルを終えたか（スキップを含む。要件 O-3）。保存データが無い初回だけ false。古いデータに無いときは true */

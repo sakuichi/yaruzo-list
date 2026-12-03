@@ -170,7 +170,7 @@ flowchart LR
     Logs["完了記録&lt;br/&gt;logs.ts"]
     Themes["テーマ・テーマの歩み&lt;br/&gt;themes.ts"]
     Visits["ログボ（場面・連続・最高・通算・月のカレンダー）&lt;br/&gt;visits.ts"]
-    View["一覧の絞り込み・並び替え&lt;br/&gt;（平日・休日の振り分け含む）&lt;br/&gt;listQuery.ts"]
+    View["一覧の絞り込み・並び替え&lt;br/&gt;（平日・休日、時間帯の振り分け含む）&lt;br/&gt;listQuery.ts"]
     Tags["タグ候補（最近のタグ＋プリセット。文字を打ったら使用頻度順）・最近のタグの更新&lt;br/&gt;tags.ts"]
     BulkParse["まとめて登録の行解析&lt;br/&gt;（記号除去・URL分離・重複除外・50行上限）&lt;br/&gt;bulkParse.ts"]
     Stats["日ごとのまとめ・今週の件数・積み上げ時間&lt;br/&gt;history.ts"]
@@ -180,6 +180,7 @@ flowchart LR
     ShareText["今日やったことのシェア文&lt;br/&gt;shareText.ts"]
     Day["日付（1日の始まり・週の始まり）&lt;br/&gt;day.ts"]
     DayKind["今日は平日か休日か（土日・今日は休み）&lt;br/&gt;dayKind.ts"]
+    Daypart["今の時間帯（朝・昼・夜の始まりで区切る。40-2章）&lt;br/&gt;daypart.ts"]
     AvoidsD["やらないこと（追加・今日の印・卒業・今週の日数）&lt;br/&gt;avoids.ts"]
     Onb["最初に出すもの（案内・チュートリアル・なし）&lt;br/&gt;onboarding.ts"]
     PhotosD["写真（使っていない写真・縮小の大きさ・枚数と容量の文字）&lt;br/&gt;photos.ts"]
@@ -200,7 +201,8 @@ flowchart LR
   History -->|"visit.days + 今日 + 月 + 週の始まり"| Visits -->|"連続・最高・通算・カレンダー"| History
   Main -->|"場面 + 連続日数"| Msg -->|"{本文, 小さな文}"| Main
   List -->|"現在時刻 + 1日の始まり + offDay"| DayKind -->|"weekday / holiday"| List
-  List -->|"items + 条件 + 今日（平日/休日）"| View -->|"区分ごとの {合う項目, 合わない項目}"| List
+  List -->|"現在時刻 + 時間帯の区切り（prefs.daypartStarts）"| Daypart -->|"morning / noon / night"| List
+  List -->|"items + 条件 + 今日（平日/休日）+ 今の時間帯"| View -->|"区分ごとの {合う項目, 今日に合わない項目, 時間帯だけ合わない項目}"| List
   Form -->|"items + 最近のタグ + 分野 + 入力中の文字"| Tags -->|"候補一覧"| Form
   Store -->|"最近のタグ + 付けたタグ"| Tags -->|"新しい最近のタグ"| Store
   Bulk -->|"テキスト + 既存items"| BulkParse -->|"{title, url}[] + 飛ばした件数"| Bulk
@@ -253,6 +255,7 @@ type Item = {
   lastDoneAt?: string;
   lastCompleteKind?: 'once' | 'repeat';
   when: 'any' | 'weekday' | 'holiday'; // いつやるか（初期値 any。詳細画面で設定）
+  daypart?: 'morning' | 'noon' | 'night'; // 時間帯（無ければいつでも。詳細画面で設定。40章。区切りは prefs.daypartStarts。無ければ 4・11・17時）
 };
 
 type Avoid = {                     // やらないこと（段階4-2。A-1〜A-8）。分野・時間区分は持たない
@@ -2437,6 +2440,114 @@ flowchart TD
 <tr><td>3</td><td>開いても外への通信が起きない。説明の中にリンクは置かない</td><td>高</td><td>E2E</td></tr>
 </table>
 <p><b>要注意領域：「公開」に関わる文面</b>（誰でも読める説明になるため、文面はユーザーの承認を得てから入れる）。外へ送らない・保存しない・ライブラリも足さない。</p>
+
+<h2 id="daypart">40. 時間帯（朝・昼・夜）（実装済み 2026-12-03。案1 平日／休日と同じ見せ方。時間帯は1つだけ選ぶ・平日／休日と組み合わせられる）</h2>
+<p>項目に「時間帯」を足す。編集画面で「いつでも／朝／昼／夜」から1つ選ぶ（初期値はいつでも。登録時・まとめて登録では聞かない）。一覧では、今の時間帯に合わない項目を各区分のいちばん下に「ほかの時間帯にやること（2）」と畳んで出し、項目には「朝」「夜」などの小さなラベルを付ける。おまかせの候補からも外す。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>時間帯の区切り（最初の案。40-2 で置き換え済み：今は1日の始まりを使わず、朝4・昼11・夜17時が初期値で設定で変えられる）</h3>
+<table>
+<tr><th>時間帯</th><th>始まり</th><th>終わり</th></tr>
+<tr><td>朝</td><td>1日の始まり（初期値 4時）</td><td>11時（1日の始まりが10時以降のときは、始まりの2時間後）</td></tr>
+<tr><td>昼</td><td>朝の終わり</td><td>17時</td></tr>
+<tr><td>夜</td><td>17時</td><td>翌日の1日の始まり</td></tr>
+</table>
+<p>例：初期値なら 朝 4〜11時・昼 11〜17時・夜 17〜翌4時。1日の始まりを12時にしている人は 朝 12〜14時・昼 14〜17時・夜 17〜翌12時。</p>
+
+<h3>平日／休日との組み合わせ</h3>
+<ul>
+<li>「平日・夜」のように両方を設定できる。両方が今に合う項目だけを、ふだんの行に出す。</li>
+<li>今日に合わない項目（平日／休日がずれている）は、これまでどおり「休日にやること」に入れる（時間帯もずれていても、こちらに入れる）。</li>
+<li>今日には合うが時間帯だけがずれている項目を、その下の「ほかの時間帯にやること」に入れる。開け閉めは「休日にやること」と同じ（記録しない）。</li>
+<li>時間帯が変わったとき（例：10:59→11:00）は、次に描き直したとき（開き直す・タブに戻る・完了や絞り込みなどの操作）に並びが変わる。時計だけで勝手に動かすことはしない（平日／休日と同じ）。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Types["項目の形に daypart（morning／noon／night。無ければいつでも）を足す&lt;br/&gt;src/domain/types.ts"]
+  Daypart["今の時間帯を求める（朝・昼・夜の始まりで区切る。初期値 4・11・17時。40-2章）&lt;br/&gt;src/domain/daypart.ts（新規）"]
+  Items["編集で daypart を変える（いつでもなら消す）&lt;br/&gt;src/domain/items.ts"]
+  Query["一覧の絞り込み：今日に合わない→later、時間帯だけ合わない→otherTime&lt;br/&gt;src/domain/listQuery.ts"]
+  Omakase["おまかせの候補（items だけ。later・otherTime は出さない）&lt;br/&gt;src/domain/omakase.ts（変更なし）"]
+  Store["読み込み：変な daypart は欄だけ外す（項目は失わない）&lt;br/&gt;src/state/store.ts"]
+  Detail["編集画面に「時間帯」の行（いつでも／朝／昼／夜）&lt;br/&gt;src/ui/detailView.ts"]
+  List["一覧：「朝」「昼」「夜」のラベル・「ほかの時間帯にやること（N）」の畳み&lt;br/&gt;src/ui/listView.ts"]
+
+  Detail -->|"onSave の daypart"| Items
+  Items -->|"新しい items"| Store
+  Store -->|"items・prefs（daypartStarts）"| List
+  List -->|"now・daypartStarts"| Daypart
+  Daypart -->|"今の時間帯（morning／noon／night）"| Query
+  List -->|"ListQuery（today・daypart）"| Query
+  Query -->|"Section {items, later, otherTime}"| List
+  List -->|"items + ListQuery（today・daypart）"| Omakase
+  Omakase -->|"ListQuery"| Query
+  Query -->|"items（later・otherTime は使わない）"| Omakase
+  Types -.-> Items
+  Types -.-> Query
+
+  classDef newbox stroke-width:3px
+  class Types,Daypart,Items,Query,Store,Detail,List newbox
+</pre>
+</div>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>今の時間帯：初期値（4時区切り）で 4:00・10:59 は朝、11:00・16:59 は昼、17:00・3:59 は夜</td><td>高</td><td>単体（tests/daypart.test.ts）</td></tr>
+<tr><td>2</td><td>1日の始まりを変えたとき：0時なら 0:30 は朝。12時なら 12:00〜13:59 は朝・14:00 は昼・11:59 は夜</td><td>中</td><td>単体</td></tr>
+<tr><td>3</td><td>編集：daypart を朝にすると付き、いつでもにすると欄が消える。変な値は無視する。ほかの欄（平日／休日など）は変わらない</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>絞り込み：時間帯だけずれた項目は otherTime に、平日／休日がずれた項目は（時間帯もずれていても）later に入る。両方合う・いつでもの項目は items</td><td>高</td><td>単体</td></tr>
+<tr><td>5</td><td>おまかせ：時間帯がずれた項目は候補に入らない</td><td>中</td><td>単体</td></tr>
+<tr><td>6</td><td>読み込み：daypart の無い古いデータはそのまま読める。変な daypart は欄だけ外して項目は残る（バックアップの読み込みも同じ）</td><td>高</td><td>単体</td></tr>
+<tr><td>7</td><td>編集画面で「夜」を選んで保存すると、一覧の行に「夜」のラベルが付く。いつでもならラベルは出ない</td><td>高</td><td>E2E（e2e/daypart.spec.ts）</td></tr>
+<tr><td>8</td><td>朝の時刻に開くと、夜の項目は「ほかの時間帯にやること（1）」の中にあり、押すと開く。夜の時刻に開くと、ふだんの行に出る</td><td>高</td><td>E2E</td></tr>
+<tr><td>9</td><td>平日の朝に「休日・夜」の項目は「休日にやること」に入り、「ほかの時間帯にやること」には出ない</td><td>中</td><td>E2E</td></tr>
+<tr><td>10</td><td>iPhone幅で、編集画面の「時間帯」の行と一覧のラベルが崩れない</td><td>中</td><td>手動確認（スクショ）</td></tr>
+</table>
+<p><b>要注意領域：なし</b>（保存データに欄を足すだけ。古いデータはそのまま読めるので移行は不要。外へ送らない・ライブラリも足さない）。独立して進められる作業：ロジック（daypart.ts・listQuery.ts・items.ts・store.ts）と画面（detailView.ts・listView.ts）は分けられるが、小さいので順に進める。</p>
+
+<h3 id="daypart-starts">40-2. 時間帯の区切りを設定で変えられるようにする（実装済み 2026-12-03。案1 3つのプルダウン。ユーザーの依頼：1日の始まりとは切り離し、初期値 4〜11・11〜17・17〜4。設定画面で変えられる）</h3>
+<p>上の「時間帯の区切り」の表（1日の始まりから求める）をやめ、朝・昼・夜それぞれの<b>始まりの時刻</b>で区切る。初期値は 朝4時・昼11時・夜17時（朝 4〜11時・昼 11〜17時・夜 17〜翌4時）。1日の始まりを変えても時間帯は変わらない。</p>
+<ul>
+<li>設定画面の「日付の区切り」の下に「時間帯の区切り」を足し、「朝の始まり」「昼の始まり」「夜の始まり」を時刻（0〜23時、1時間刻み）のプルダウンで選ぶ。</li>
+<li>朝 &lt; 昼 &lt; 夜 の順を崩す時刻は選べない（プルダウンでその時刻を押せなくする）。夜は翌日の朝の始まりまで続く。</li>
+<li>保存：設定に <code>daypartStarts?: { morning, noon, night }</code> を足す。<b>初期値のままなら持たない</b>（「今日は休み」や最後のバックアップ日時と同じ扱い）。読み込み時に、整数でない・0〜23の外・順が崩れている値は欄ごと捨てて初期値に戻す。</li>
+<li>変えると、一覧とおまかせの振り分けにすぐ効く。</li>
+</ul>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  Settings["設定画面：「時間帯の区切り」（朝・昼・夜の始まり）&lt;br/&gt;src/ui/settingsView.ts"]
+  Store["設定の保存と読み込み（変な値は初期値に戻す。初期値なら欄を持たない）&lt;br/&gt;src/state/store.ts"]
+  Daypart["今の時間帯：区切り（初期値 4・11・17）から求める。1日の始まりは使わない&lt;br/&gt;src/domain/daypart.ts"]
+  List["一覧・おまかせ&lt;br/&gt;src/ui/listView.ts"]
+  Query["振り分け（変更なし）&lt;br/&gt;src/domain/listQuery.ts"]
+
+  Settings -->|"setPrefs {daypartStarts}"| Store
+  Store -->|"prefs.daypartStarts（無ければ初期値）"| List
+  List -->|"現在時刻 + 区切り"| Daypart
+  Daypart -->|"morning / noon / night"| List
+  List -->|"ListQuery（today・daypart）"| Query
+
+  classDef newbox stroke-width:3px
+  class Settings,Store,Daypart,List newbox
+</pre>
+</div>
+
+<h4>テスト項目案（40-2）</h4>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>初期値（区切りを渡さない）：4:00・10:59 は朝、11:00・16:59 は昼、17:00・3:59 は夜。<b>既存テスト #1 の呼び方を変える</b>（1日の始まり 4 を渡す → 何も渡さない。期待値は同じ）</td><td>高</td><td>単体（tests/daypart.test.ts）</td></tr>
+<tr><td>2</td><td>区切りを変えたとき（例 朝5・昼10・夜20）：4:59 は夜、5:00 は朝、10:00 は昼、19:59 は昼、20:00 は夜。朝0時にすると 0:00 は朝・23:59 は夜。<b>既存テスト #2（1日の始まりで変わる）は、この内容に置き換える</b></td><td>高</td><td>単体</td></tr>
+<tr><td>3</td><td>読み込み：daypartStarts が無ければ初期値。正しい値は残る。整数でない・範囲外・順が崩れた（朝≧昼など）値は欄ごと捨てる。ほかの設定・項目は失わない</td><td>高</td><td>単体</td></tr>
+<tr><td>4</td><td>設定画面に「朝の始まり」「昼の始まり」「夜の始まり」があり、初期値は 4時・11時・17時。順を崩す時刻は選べない</td><td>高</td><td>E2E（e2e/daypart-settings.spec.ts）</td></tr>
+<tr><td>5</td><td>夜の始まりを 20時にすると、18時に開いた一覧で夜の項目が「ほかの時間帯にやること」に入り、昼の項目がふだんの行に出る。読み直しても設定が残る</td><td>高</td><td>E2E</td></tr>
+<tr><td>6</td><td>1日の始まりを0時にしても、2時は夜のまま（時間帯は1日の始まりで変わらない）</td><td>中</td><td>E2E</td></tr>
+<tr><td>7</td><td>iPhone幅で、設定画面の3つの行が崩れない</td><td>中</td><td>手動確認（スクショ）</td></tr>
+</table>
+<p><b>要注意領域：なし</b>（設定に欄を1つ足すだけ。初期値なら持たないので、今あるデータや設定まわりのテストに影響しない）。<b>既存テストの変更：tests/daypart.test.ts の #1（呼び方だけ）と #2（中身の置き換え）</b>。今回この章で作ったテストだが、承認を得てから変える。</p>
 
 </main>
 </div>
