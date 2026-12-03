@@ -65,6 +65,14 @@ async function openDetail(page: Page, title: string): Promise<Locator> {
   return detail;
 }
 
+/** 「くわしく」が畳まれていたら開く（44章：いつ・時間帯・URL・シェアは「くわしく」の下。最初から開いているときは押さない） */
+async function openMore(detail: Locator): Promise<void> {
+  const toggle = detail.getByTestId('detail-more-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** 時間帯のボタン4つのうち、selected だけが選ばれている */
 async function expectDaypartPressed(detail: Locator, selected: 'any' | 'morning' | 'noon' | 'night'): Promise<void> {
   for (const key of ['any', 'morning', 'noon', 'night'] as const) {
@@ -88,6 +96,7 @@ test.describe('#7 編集画面で「時間帯」を選ぶ', () => {
     await expect(rowOf(page, 'ストレッチ').getByTestId('item-daypart')).toHaveCount(0);
 
     const detail = await openDetail(page, 'ストレッチ');
+    await openMore(detail);
     await expect(detail.getByTestId('detail-daypart-any')).toHaveText('いつでも');
     await expect(detail.getByTestId('detail-daypart-morning')).toHaveText('朝');
     await expect(detail.getByTestId('detail-daypart-noon')).toHaveText('昼');
@@ -109,6 +118,7 @@ test.describe('#7 編集画面で「時間帯」を選ぶ', () => {
 
     // 編集画面を開き直すと「夜」が選ばれている。「いつでも」に戻して保存するとラベルが消える
     const again = await openDetail(page, 'ストレッチ');
+    await openMore(again);
     await expectDaypartPressed(again, 'night');
     await again.getByTestId('detail-daypart-any').click();
     await expectDaypartPressed(again, 'any');

@@ -1,4 +1,4 @@
-// 編集画面（要件 E-8・E-9・E-14・E-15・W-1、時間帯は40章）。完了シートの「編集する」から開く。削除もここに置く。
+// 編集画面（要件 E-8・E-9・E-14・E-15・W-1、時間帯は40章、「くわしく」の畳みは44章）。完了シートの「編集する」から開く。削除もここに置く。
 import { isLinkableUrl } from '../domain/bulkParse';
 import type { Daypart } from '../domain/daypart';
 import { MINUTE_CHOICES, durationLabel, itemMinutes } from '../domain/duration';
@@ -43,22 +43,27 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
     <div class="field"><span>分野</span><div class="seg area" role="group" aria-label="分野">
       <button type="button" class="wk" data-testid="detail-area-work" data-area="work">${icons.bag(13)}仕事・学校</button>
       <button type="button" class="pv" data-testid="detail-area-private" data-area="private">${icons.home(13)}プライベート</button></div></div>
-    <div class="field"><span>いつ</span><div class="seg" role="group" aria-label="いつ">
-      <button type="button" data-testid="detail-when-any" data-when="any">いつでも</button>
-      <button type="button" data-testid="detail-when-weekday" data-when="weekday">平日</button>
-      <button type="button" data-testid="detail-when-holiday" data-when="holiday">休日</button></div></div>
-    <div class="field"><span>時間帯</span><div class="seg daypart" role="group" aria-label="時間帯">
-      <button type="button" data-testid="detail-daypart-any" data-daypart="any">いつでも</button>
-      <button type="button" data-testid="detail-daypart-morning" data-daypart="morning">朝</button>
-      <button type="button" data-testid="detail-daypart-noon" data-daypart="noon">昼</button>
-      <button type="button" data-testid="detail-daypart-night" data-daypart="night">夜</button></div></div>
     <div class="field"><span>タグ</span><div class="tags-slot"></div></div>
-    <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
     <div class="field memo-field">
       <button type="button" class="memo-toggle" data-testid="detail-memo-toggle" aria-expanded="false" aria-controls="detail-memo-body"><span class="chev" aria-hidden="true">${icons.down(14)}</span>メモ</button>
       <div id="detail-memo-body" hidden><textarea data-testid="detail-memo" rows="4" aria-label="メモ" placeholder="なぜやりたいか、どこまでやったか など（任意）"></textarea></div>
     </div>
-    <label class="check-field"><input type="checkbox" data-testid="detail-share"><span>シェアに出す<small>「今日やったことをシェア」の確認画面で、最初から✓を付けます</small></span></label>
+    <div class="field memo-field more-field">
+      <button type="button" class="memo-toggle" data-testid="detail-more-toggle" aria-expanded="false" aria-controls="detail-more-body"><span class="chev" aria-hidden="true">${icons.down(14)}</span>くわしく</button>
+      <div id="detail-more-body" hidden>
+        <div class="field"><span>いつ</span><div class="seg" role="group" aria-label="いつ">
+          <button type="button" data-testid="detail-when-any" data-when="any">いつでも</button>
+          <button type="button" data-testid="detail-when-weekday" data-when="weekday">平日</button>
+          <button type="button" data-testid="detail-when-holiday" data-when="holiday">休日</button></div></div>
+        <div class="field"><span>時間帯</span><div class="seg daypart" role="group" aria-label="時間帯">
+          <button type="button" data-testid="detail-daypart-any" data-daypart="any">いつでも</button>
+          <button type="button" data-testid="detail-daypart-morning" data-daypart="morning">朝</button>
+          <button type="button" data-testid="detail-daypart-noon" data-daypart="noon">昼</button>
+          <button type="button" data-testid="detail-daypart-night" data-daypart="night">夜</button></div></div>
+        <label class="field"><span>URL</span><span class="url-row"><input type="url" data-testid="detail-url" placeholder="https://" autocomplete="off" inputmode="url"><a data-testid="detail-url-open" target="_blank" rel="noopener noreferrer">開く</a></span></label>
+        <label class="check-field"><input type="checkbox" data-testid="detail-share"><span>シェアに出す<small>「今日やったことをシェア」の確認画面で、最初から✓を付けます</small></span></label>
+      </div>
+    </div>
     <button type="button" class="primary" data-testid="detail-save">保存</button>
     <button type="button" class="danger-link" data-testid="detail-delete">この項目を削除</button>`;
 
@@ -86,6 +91,15 @@ export function openDetailView(item: Item, behind: HTMLElement, handlers: Detail
   });
   const share = sheet.querySelector('[data-testid="detail-share"]') as HTMLInputElement;
   share.checked = !item.noShare; // 要件 S-8。初期値は出す
+  // 「くわしく」（いつ・時間帯・URL・シェア）は、どれかを設定してあれば開き、無ければ畳む。開け閉めは覚えない（44章 案2）
+  const moreToggle = sheet.querySelector('[data-testid="detail-more-toggle"]') as HTMLButtonElement;
+  const moreBody = sheet.querySelector('#detail-more-body') as HTMLElement;
+  const setMoreOpen = (open: boolean) => {
+    moreToggle.setAttribute('aria-expanded', String(open));
+    moreBody.hidden = !open;
+  };
+  setMoreOpen(item.when !== 'any' || item.daypart !== undefined || !!item.url || item.noShare === true);
+  moreToggle.addEventListener('click', () => setMoreOpen(moreToggle.getAttribute('aria-expanded') !== 'true'));
   const tagEditor = createTagEditor(sheet.querySelector('.tags-slot') as HTMLElement, 'detail', (q, chosen) =>
     handlers.suggestTags(area, q, chosen),
   );

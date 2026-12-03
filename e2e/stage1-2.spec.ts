@@ -50,6 +50,14 @@ async function openDetail(page: Page, title: string): Promise<Locator> {
   return detail;
 }
 
+/** 「くわしく」が畳まれていたら開く（44章：いつ・時間帯・URL・シェアは「くわしく」の下。最初から開いているときは押さない） */
+async function openMore(detail: Locator): Promise<void> {
+  const toggle = detail.getByTestId('detail-more-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** まとめて登録のシートを開き、その区分の欄（初期値は5分の欄）にテキストを入れる（29章：区分ごとの2つの欄） */
 async function openBulk(page: Page, text: string, size: Size = 'short'): Promise<Locator> {
   await page.getByTestId('entry-bulk').click();
@@ -83,6 +91,7 @@ test.describe('#10 編集画面で編集・削除', () => {
     await detail.getByTestId('detail-tag-input').press('Enter');
     await expect(detail.getByTestId('detail-tag')).toHaveCount(1);
     await expect(detail.getByTestId('detail-tag')).toContainText('調査');
+    await openMore(detail);
     await detail.getByTestId('detail-url').fill('https://example.com/doc');
     await detail.getByTestId('detail-save').click();
 
@@ -187,6 +196,7 @@ test.describe('#7 1件ずつの入力欄で URL を分ける', () => {
 
     const detail = await openDetail(page, '記事');
     await expect(detail.getByTestId('detail-title')).toHaveValue('記事');
+    await openMore(detail);
     await expect(detail.getByTestId('detail-url')).toHaveValue('https://example.com/a');
   });
 
@@ -200,6 +210,7 @@ test.describe('#7 1件ずつの入力欄で URL を分ける', () => {
 
     const detail = await openDetail(page, 'https://example.com/b');
     await expect(detail.getByTestId('detail-title')).toHaveValue('https://example.com/b');
+    await openMore(detail);
     await expect(detail.getByTestId('detail-url')).toHaveValue('https://example.com/b');
   });
 });

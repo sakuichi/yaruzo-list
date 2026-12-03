@@ -320,6 +320,14 @@ async function openDetail(page: Page, title: string): Promise<Locator> {
   return detail;
 }
 
+/** 「くわしく」が畳まれていたら開く（44章：いつ・時間帯・URL・シェアは「くわしく」の下。最初から開いているときは押さない） */
+async function openMore(detail: Locator): Promise<void> {
+  const toggle = detail.getByTestId('detail-more-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** やらないことのタブで、行 → 「編集する」で編集画面を開く */
 async function openAvoidEdit(page: Page, title: string): Promise<Locator> {
   await page.getByTestId('tab-avoid').click();
@@ -352,6 +360,7 @@ test.describe('#8 編集画面の「シェアに出す」', () => {
     await closeShareAndHistory(page);
 
     const detail = await openDetail(page, '本を読む');
+    await openMore(detail);
     const share = detail.getByTestId('detail-share');
     await expect(share).toBeChecked();
     await expect(detail).toContainText('シェアに出す');
@@ -376,6 +385,7 @@ test.describe('#8 編集画面の「シェアに出す」', () => {
     await expect(shareCheck(sheet, 'item:b')).toBeChecked();
     await closeShareAndHistory(page);
     const again = await openDetail(page, '本を読む');
+    await openMore(again);
     await expect(again.getByTestId('detail-share')).not.toBeChecked();
   });
 

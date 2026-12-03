@@ -57,6 +57,14 @@ async function openDetail(page: Page, title: string): Promise<Locator> {
   return detail;
 }
 
+/** 「くわしく」が畳まれていたら開く（44章：いつ・時間帯・URL・シェアは「くわしく」の下。最初から開いているときは押さない） */
+async function openMore(detail: Locator): Promise<void> {
+  const toggle = detail.getByTestId('detail-more-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 test.describe('#5 編集画面で「いつ」を選ぶ', () => {
   test('#5 「休日」にすると保存され、月曜には区分の下の「休日にやること（1）」に畳まれ、押すと開いて行に「休日」と出る', async ({ page }) => {
     await seedAndReload(
@@ -73,6 +81,7 @@ test.describe('#5 編集画面で「いつ」を選ぶ', () => {
     await expect(page.getByTestId('section-toggle-short')).toHaveText(/5分あったらやること\s*2\s*$/);
 
     const detail = await openDetail(page, '洗車する');
+    await openMore(detail);
     await expect(detail.getByTestId('detail-when-any')).toHaveText('いつでも');
     await expect(detail.getByTestId('detail-when-weekday')).toHaveText('平日');
     await expect(detail.getByTestId('detail-when-holiday')).toHaveText('休日');
@@ -112,6 +121,7 @@ test.describe('#5 編集画面で「いつ」を選ぶ', () => {
     // 編集画面を開き直すと「休日」が選ばれている
     await page.getByTestId('later-toggle-short').click();
     const again = await openDetail(page, '洗車する');
+    await openMore(again);
     await expect(again.getByTestId('detail-when-holiday')).toHaveAttribute('aria-pressed', 'true');
     await expect(again.getByTestId('detail-when-any')).toHaveAttribute('aria-pressed', 'false');
     await expect(again.getByTestId('detail-when-weekday')).toHaveAttribute('aria-pressed', 'false');
