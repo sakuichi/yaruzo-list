@@ -8,6 +8,7 @@ import type { Item, Size } from '../src/domain/types';
 // 振り分け：今日（平日／休日）に合わない → later（時間帯のずれは関係なく later）。
 //           それ以外で、時間帯があって今の時間帯と違う → otherTime。それ以外 → items。
 // 並び順は items・later と同じ規則（区分内は orderInSection、sort='created' は登録の新しい順）。
+// ただし items だけは、45章で今の時間帯の項目をいつでもの項目より上に寄せる（tests/daypart-first.test.ts）。
 
 type When = Item['when'];
 
@@ -73,10 +74,11 @@ describe('#4 queryItems：時間帯だけずれた項目は otherTime、平日�
     ]);
   });
 
-  it('#4 today を渡さず daypart だけ渡すときは later は [] で、時間帯だけで分ける', () => {
+  it('#4 today を渡さず daypart だけ渡すときは later は [] で、時間帯だけで分ける（items の並びは45章：今の時間帯の項目が上）', () => {
     const result = queryItems(mixed, { area: 'all', sizeFilter: 'all', sort: 'size', daypart: 'morning' });
     expect(summary(result)).toEqual([
-      { size: 'short', items: ['s-hd', 's-hd-am', 's-wd-am', 's-am', 's-any'], later: [], otherTime: ['s-hd-pm', 's-wd-pm', 's-pm'] },
+      // 45章（2026-12-04 ユーザー承認）で items の並びだけ変更。変更前は ['s-hd', 's-hd-am', 's-wd-am', 's-am', 's-any']
+      { size: 'short', items: ['s-hd-am', 's-wd-am', 's-am', 's-hd', 's-any'], later: [], otherTime: ['s-hd-pm', 's-wd-pm', 's-pm'] },
       { size: 'long', items: ['l-any'], later: [], otherTime: ['l-hd-noon', 'l-noon'] },
     ]);
   });
@@ -98,12 +100,14 @@ describe('#4 queryItems：時間帯だけずれた項目は otherTime、平日�
 });
 
 describe('#4 queryItems：時間帯で分ける（登録順）', () => {
-  it('#4 sort=created では区分は size=null の1つで、items・later・otherTime とも登録の新しい順', () => {
+  // 45章（決めごと A1・ユーザー承認済み）で items の期待値を変更：登録順でも今の時間帯（朝）の項目を上に寄せ、その下にいつでも（それぞれ新しい順）。
+  // 変更前は items も登録の新しい順で ['l-any', 's-wd-am', 's-am', 's-any'] だった。later・otherTime は変えていない。
+  it('#4 sort=created では区分は size=null の1つで、items は今の時間帯の項目が上（45章 A1）、later・otherTime は登録の新しい順', () => {
     const result = queryItems(mixed, { area: 'all', sizeFilter: 'all', sort: 'created', today: 'weekday', daypart: 'morning' });
     expect(summary(result)).toEqual([
       {
         size: null,
-        items: ['l-any', 's-wd-am', 's-am', 's-any'],
+        items: ['s-wd-am', 's-am', 'l-any', 's-any'],
         later: ['l-hd-noon', 's-hd', 's-hd-am', 's-hd-pm'],
         otherTime: ['l-noon', 's-wd-pm', 's-pm'],
       },

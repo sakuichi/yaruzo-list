@@ -27,13 +27,27 @@ export interface Section {
 
 const byCreatedDesc = (a: Item, b: Item) => b.createdAt.localeCompare(a.createdAt);
 
-/** 時間順の区分の中：まだやっていない項目を登録の新しい順、そのあとに「またやる」で完了した項目を、最近やったものほど下にして並べる。 */
-function orderInSection(items: Item[]): Item[] {
-  const notDone = items.filter((i) => !i.lastDoneAt).sort(byCreatedDesc);
+/** 今の時間帯（daypart）を決めてある項目を、いつでもの項目より上に寄せる。それぞれの中の並びはそのまま（45章） */
+function nowFirst(items: Item[], daypart: Daypart | undefined): Item[] {
+  if (daypart === undefined) return items;
+  return [...items.filter((i) => i.daypart === daypart), ...items.filter((i) => i.daypart !== daypart)];
+}
+
+/**
+ * 時間順の区分の中：まだやっていない項目を登録の新しい順、そのあとに「またやる」で完了した項目を、最近やったものほど下にして並べる。
+ * daypart を渡すと、まだやっていない項目の中で今の時間帯の項目を上に寄せる（45章 B1。完了した項目は時間帯に関係なく下のまま）。
+ */
+function orderInSection(items: Item[], daypart?: Daypart): Item[] {
+  const notDone = nowFirst(items.filter((i) => !i.lastDoneAt).sort(byCreatedDesc), daypart);
   const done = items
     .filter((i) => i.lastDoneAt)
     .sort((a, b) => (a.lastDoneAt as string).localeCompare(b.lastDoneAt as string));
   return [...notDone, ...done];
+}
+
+/** 登録順：登録の新しい順。daypart を渡すと、今の時間帯の項目を上に寄せる（45章 A1） */
+function orderCreated(items: Item[], daypart?: Daypart): Item[] {
+  return nowFirst([...items].sort(byCreatedDesc), daypart);
 }
 
 export function queryItems(items: Item[], q: ListQuery): Section[] {
@@ -47,14 +61,15 @@ export function queryItems(items: Item[], q: ListQuery): Section[] {
   const fitsDay = (i: Item) => q.today === undefined || i.when === 'any' || i.when === q.today;
   // 平日／休日が合わない項目は、時間帯に関係なく later に入れる
   const fitsTime = (i: Item) => q.daypart === undefined || i.daypart === undefined || i.daypart === q.daypart;
-  const split = (size: Size | null, list: Item[], order: (l: Item[]) => Item[]): Section => ({
+  // 今の時間帯を上に寄せるのは items だけ。畳んで出す later・otherTime は今までどおりの並び
+  const split = (size: Size | null, list: Item[], order: (l: Item[], daypart?: Daypart) => Item[]): Section => ({
     size,
-    items: order(list.filter((i) => fitsDay(i) && fitsTime(i))),
+    items: order(list.filter((i) => fitsDay(i) && fitsTime(i)), q.daypart),
     later: order(list.filter((i) => !fitsDay(i))),
     otherTime: order(list.filter((i) => fitsDay(i) && !fitsTime(i))),
   });
   if (q.sort === 'created') {
-    return [split(null, visible, (l) => [...l].sort(byCreatedDesc))];
+    return [split(null, visible, orderCreated)];
   }
   const sizes: Size[] = q.sizeFilter === 'all' ? ['short', 'long'] : [q.sizeFilter];
   return sizes.map((size) => split(size, visible.filter((i) => i.size === size), orderInSection));
