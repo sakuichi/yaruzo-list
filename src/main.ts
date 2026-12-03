@@ -26,6 +26,7 @@ import { createAvoidView } from './ui/avoidView';
 import { createBanner } from './ui/banner';
 import { installKeyboardFix, installSheetKeyboardFix } from './ui/keyboard';
 import { logicalDay } from './domain/day';
+import { isAvoidedToday } from './domain/avoids';
 import { isValidDaypartStarts } from './domain/daypart';
 import { visitScene, visitStats } from './domain/visits';
 import { greeting } from './domain/messages';
@@ -38,7 +39,7 @@ import { showCheckHint } from './ui/checkHint';
 import { nextShareWorkOn, shareRows } from './domain/shareText';
 import { openShareSheet } from './ui/shareSheet';
 import { openOmakaseSheet } from './ui/omakaseSheet';
-import { SPARKLE_LEAD_MS, celebrate, collapseRow, markArrived, slideOut } from './ui/motion';
+import { SPARKLE_LEAD_MS, celebrate, collapseRow, markArrived, markAvoided, slideOut } from './ui/motion';
 import { openTagManager, type TagManagerView } from './ui/tagManager';
 import { MAX_FAVORITE_TAGS } from './domain/tags';
 import { saveImage } from './ui/shareSend';
@@ -261,7 +262,17 @@ if (app) {
 
   // ---- 段階4-2：やらないこと（やらないことのタブのときだけ、一覧の所に出す） ----
   const avoidView = createAvoidView(app.querySelector('.avoid-slot') as HTMLElement, app, {
-    toggle: (a) => store.dispatch({ type: 'toggleAvoidDay', avoidId: a.id }),
+    toggle: (a) => {
+      store.dispatch({ type: 'toggleAvoidDay', avoidId: a.id }); // 保存は動きを待たない
+      // 印を付けたときだけ、描き直した行に動きと星を付ける（外したとき・動きを減らす設定では付けない。41章 案B）
+      const s = store.getState();
+      const updated = s.avoids.find((x) => x.id === a.id);
+      if (reduceMotion || !updated || !isAvoidedToday(updated, new Date(), s.prefs.dayStartHour)) return;
+      const row = app.querySelector<HTMLElement>(`.avoid-slot [data-testid="avoid-row"][data-id="${CSS.escape(a.id)}"]`);
+      if (!row) return;
+      markAvoided(row);
+      celebrate(row, row.querySelector('[data-testid="avoid-check"]'));
+    },
     graduate: (a) => {
       store.dispatch({ type: 'graduateAvoid', avoidId: a.id });
       toast.show(`「${a.title}」を卒業しました。よく続けましたね`, () => store.undo());

@@ -177,9 +177,17 @@ body.dock-open .toast { bottom: calc(var(--dock-h, calc(118px + var(--safe-botto
 /* 登録はできるが、気づいてほしい知らせ（タグを省くときなど）。色だけに頼らず太字にもする（N-11） */
 .sheet .count.warn { color: #b4432f; font-weight: 700; }
 
+/* やらないことに印を付けたとき（41章 案B）：四角が縮んでから弾み、✓が描かれ、「今週 N日」が小さく跳ねる。星は .fx-star */
+.row.av.avoided .check i { animation: avoid-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.row.av.avoided .check i svg { animation: check-draw .24s .1s ease-out both; }
+.row.av.avoided [data-testid="avoid-week"] { display: inline-block; animation: avoid-count .4s .15s ease-out both; }
+@keyframes avoid-pop { from { transform: scale(1); } 30% { transform: scale(.72); } 70% { transform: scale(1.18); } to { transform: scale(1); } }
+@keyframes avoid-count { from { transform: none; } 40% { transform: translateY(-3px) scale(1.15); } to { transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .row, .row.swipe-out { transition: none; }
   .row.completing::before, .row.completing .check i, .row.completing .check i::after, .row.arrived, .row-bg.pop svg, .row-bg.spin svg { animation: none; }
+  .row.av.avoided .check i, .row.av.avoided .check i svg, .row.av.avoided [data-testid="avoid-week"] { animation: none; }
 }
 
 /* ---- 段階2：配色・設定画面・ホーム画面追加の案内・📋 ---- */

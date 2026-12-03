@@ -120,6 +120,17 @@ export function celebrate(row: HTMLElement, from: Element | null): void {
   window.setTimeout(() => stars.forEach((el) => el.remove()), SPARKLE_MS);
 }
 
+/** やらないことに印を付けたときの動きの時間（ms。styles.css の avoid-pop・avoid-count と合わせる。41章） */
+export const AVOIDED_MS = 600;
+
+/** やらないことに印を付けたとき：四角を弾ませて✓を描き、「今週 N日」を小さく跳ねさせる（41章 案B。星は celebrate） */
+export function markAvoided(row: HTMLElement): void {
+  row.classList.remove('avoided');
+  void row.offsetWidth; // 続けて呼ばれても、もう一度始まるように
+  row.classList.add('avoided');
+  window.setTimeout(() => row.classList.remove('avoided'), AVOIDED_MS + 50);
+}
+
 /** 新しい位置に移った行を、一瞬だけにじませる */
 export function markArrived(row: HTMLElement | null): void {
   if (!row) return;

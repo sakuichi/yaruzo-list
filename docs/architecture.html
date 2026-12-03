@@ -2549,6 +2549,49 @@ flowchart TD
 </table>
 <p><b>要注意領域：なし</b>（設定に欄を1つ足すだけ。初期値なら持たないので、今あるデータや設定まわりのテストに影響しない）。<b>既存テストの変更：tests/daypart.test.ts の #1（呼び方だけ）と #2（中身の置き換え）</b>。今回この章で作ったテストだが、承認を得てから変える。</p>
 
+<h2 id="avoid-motion">41. やらないことに印を付けたときの動き（実装済み 2026-12-03。案B ぽん＋キラキラ。星のうち分野の色の分は、やらないことでは墨色になる）</h2>
+<p>やらないことの四角を押して「今日はやらなかった」の印を付けたときに、動きを付ける。印を外したときは動かさない（今までどおり消えるだけ）。「動きを減らす」設定の端末では動かさない。行は一覧から消えず、その場に残る（やりたいことの完了とは違う）。<b>太枠</b>は今回変える・足す箱。</p>
+
+<h3>案</h3>
+<table>
+<tr><th>案</th><th>動き</th></tr>
+<tr><td>A. ぽん</td><td>四角が少し縮んでから弾んで戻り、✓が描かれる。「今週 N日」の数字が小さく跳ねる</td></tr>
+<tr><td>B. ぽん＋キラキラ（おすすめ）</td><td>A に加えて、四角から星が弾け、行のあたりで金色の星が光って消える（37章のやりたいことの完了と同じ演出）</td></tr>
+<tr><td>C. 控えめ</td><td>✓がふわっと現れるだけ</td></tr>
+</table>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  AvoidV["やらないことの一覧（四角を押す）&lt;br/&gt;src/ui/avoidView.ts"]
+  Main["toggle：保存してから、描き直した行を探して動きを付ける（印を付けたときだけ）&lt;br/&gt;src/main.ts"]
+  Store["今日の印を付ける／外す（変更なし）&lt;br/&gt;src/state/store.ts"]
+  Motion["動き：四角の弾み・数字の跳ね（新規 markAvoided）、星（既存 celebrate）&lt;br/&gt;src/ui/motion.ts"]
+  Css["四角の弾み・✓・数字の跳ね（動きを減らす設定では止める）&lt;br/&gt;src/styles.css"]
+
+  AvoidV -->|"toggle(avoid)"| Main
+  Main -->|"toggleAvoidDay"| Store
+  Store -->|"新しい state → 描き直し"| AvoidV
+  Main -->|"描き直した行（data-id で探す）"| Motion
+  Motion -->|"クラス付け外し・星の要素"| Css
+
+  classDef newbox stroke-width:3px
+  class Main,Motion,Css newbox
+</pre>
+</div>
+
+<h3>テスト項目案</h3>
+<table>
+<tr><th>#</th><th>内容</th><th>重要度</th><th>種類</th></tr>
+<tr><td>1</td><td>印を付けると、その行の四角に動き（弾み）が付き、「今週 N日」が増える。保存は押した直後に済んでいる（動きを待たない）</td><td>高</td><td>E2E（e2e/avoid-motion.spec.ts）</td></tr>
+<tr><td>2</td><td>（案B）印を付けると星が出て、1秒ほどで消える。星は押せない（下の行をふさがない）・読み上げない</td><td>中</td><td>E2E</td></tr>
+<tr><td>3</td><td>印を外したときは動きも星も出ない</td><td>中</td><td>E2E</td></tr>
+<tr><td>4</td><td>「動きを減らす」設定では、印は付くが動きも星も出ない</td><td>高</td><td>E2E</td></tr>
+<tr><td>5</td><td>続けて素早く押しても（付ける→外す→付ける）、最後の状態が正しく保存され、星が残り続けない</td><td>中</td><td>E2E</td></tr>
+<tr><td>6</td><td>iPhone で見て、気持ちよく感じるか</td><td>中</td><td>手動確認</td></tr>
+</table>
+<p><b>要注意領域：なし</b>（見た目の動きだけ。保存の仕方は変えない）。</p>
+
 </main>
 </div>
 <!-- 図の描画用（このドキュメントの閲覧時のみ CDN から取得。アプリ本体には含めない） -->
